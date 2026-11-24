@@ -32,14 +32,14 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[var(--canvas)] px-4">
+    <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center">
-          <h1 className="text-2xl font-bold text-[var(--ink-primary)] font-['Anek_Bangla',sans-serif]">Student Management</h1>
-          <p className="mt-1 text-sm text-[var(--ink-secondary)]">আপনার অ্যাকাউন্টে লগইন করুন</p>
+          <h1 className="text-2xl font-bold text-primary font-display">Student Management</h1>
+          <p className="mt-1 text-sm text-muted">আপনার অ্যাকাউন্টে লগইন করুন</p>
         </div>
 
-        <Card className="p-6">
+        <Card className="p-8 rounded-3xl shadow-lg">
           <form onSubmit={handleSubmit} className="space-y-4">
             {notice && <Alert type="success">{notice}</Alert>}
             {error && <Alert>{error}</Alert>}

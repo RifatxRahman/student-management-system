@@ -78,7 +78,7 @@ export default function AuditLogsPage() {
                       {log.entityId ? <span className="font-mono text-[var(--ink-tertiary)]"> #{log.entityId}</span> : ''}
                     </Td>
                     <Td className="text-xs">
-                      <div className="font-mono text-[#0E3B2E] dark:text-[#E8A317] font-medium">
+                      <div className="font-mono text-primary font-medium">
                         {log.ipAddress || '127.0.0.1'}
                       </div>
                       <div className="text-[11px] text-[var(--ink-tertiary)] truncate max-w-[140px]" title={log.userAgent}>

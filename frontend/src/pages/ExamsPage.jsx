@@ -78,7 +78,7 @@ export default function ExamsPage() {
                 return (
                   <tr key={exam.id}>
                     <Td className="font-medium text-[var(--ink-primary)]">
-                      <Link to={`/exams/${exam.id}`} className="hover:text-[#E8A317] dark:hover:text-[#F0B232] transition-colors">
+                      <Link to={`/exams/${exam.id}`} className="hover:text-primary hover:underline transition-colors">
                         {exam.name}
                       </Link>
                     </Td>

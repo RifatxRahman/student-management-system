@@ -158,8 +158,8 @@ function MarksEditor({ sheet, onSaved }) {
                           onChange={(event) => setMarks(row.enrollmentId, event.target.value)}
                           placeholder="নম্বর"
                           aria-label={`${row.studentName}-এর নম্বর`}
-                          className={`w-24 rounded-[10px] border px-3 py-1.5 text-sm bg-[var(--surface-subtle)] text-[var(--ink-primary)] placeholder-[var(--ink-tertiary)] outline-none transition focus:border-[#E8A317] focus:ring-2 focus:ring-[#E8A317]/25 disabled:opacity-50 tabular-nums ${
-                            problem ? 'border-[#C8372D]' : 'border-[var(--border-hairline)]'
+                          className={`w-24 rounded-xl border px-3 py-1.5 text-sm bg-subtle text-primary placeholder:text-muted outline-none transition focus-ring disabled:opacity-50 tabular-nums ${
+                            problem ? 'border-status-bad' : 'border-hairline'
                           }`}
                         />
                         <label className="flex items-center gap-1.5 text-sm text-[var(--ink-secondary)] cursor-pointer">
@@ -168,7 +168,7 @@ function MarksEditor({ sheet, onSaved }) {
                             disabled={locked}
                             checked={current.absent}
                             onChange={(event) => setAbsent(row.enrollmentId, event.target.checked)}
-                            className="rounded border-[var(--border-hairline)] text-[#0E3B2E] focus:ring-[#E8A317]"
+                            className="rounded border-hairline text-primary focus-ring"
                           />
                           অনুপস্থিত
                         </label>

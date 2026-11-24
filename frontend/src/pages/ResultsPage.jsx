@@ -123,7 +123,7 @@ export default function ResultsPage() {
                     <Td>
                       <Link
                         to={`/exams/${examId}/marksheets?sectionId=${row.sectionId}&enrollmentId=${row.enrollmentId}`}
-                        className="text-xs font-semibold text-[#E8A317] dark:text-[#F0B232] hover:underline"
+                        className="text-xs font-medium text-muted hover:text-primary hover:underline"
                       >
                         মার্কশিট
                       </Link>

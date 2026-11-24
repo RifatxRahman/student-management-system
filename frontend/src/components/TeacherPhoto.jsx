@@ -28,7 +28,7 @@ export default function TeacherPhoto({ teacherId, name, className = 'h-28 w-28' 
         src={photo.url}
         alt={`${name}-এর ছবি`}
         loading="lazy"
-        className={`${className} rounded-full object-cover ring-1 ring-[var(--border-hairline)] shadow-sm`}
+        className={`${className} rounded-full object-cover ring-1 ring-hairline shadow-xs`}
       />
     )
   }
@@ -37,7 +37,7 @@ export default function TeacherPhoto({ teacherId, name, className = 'h-28 w-28' 
   return (
     <div
       aria-label={photo.status === 'loading' ? 'ছবি লোড হচ্ছে' : 'ছবি নেই'}
-      className={`${className} flex items-center justify-center rounded-full bg-[#0E3B2E]/10 text-3xl font-semibold text-[#0E3B2E] ring-1 ring-[#0E3B2E]/20 shadow-sm`}
+      className={`${className} flex items-center justify-center rounded-full bg-subtle text-3xl font-semibold text-primary ring-1 ring-hairline shadow-xs font-display`}
     >
       {initial}
     </div>

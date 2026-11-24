@@ -259,7 +259,7 @@ export default function PromotionPage() {
                 type="checkbox"
                 checked={meritRoll}
                 onChange={(e) => setMeritRoll(e.target.checked)}
-                className="h-4 w-4 rounded border-[var(--border-hairline)] text-[#0E3B2E] focus:ring-[#E8A317]"
+                className="h-4 w-4 rounded border-hairline text-primary focus-ring"
               />
               <span>ফাইনাল পরীক্ষার মেধা অবস্থান (GPA / প্রাপ্ত নম্বর) অনুযায়ী নতুন রোল বরাদ্দ করুন</span>
             </label>
@@ -360,7 +360,7 @@ export default function PromotionPage() {
                         <select
                           value={row.action}
                           onChange={(e) => updateRow(row.studentId, { action: e.target.value })}
-                          className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-2.5 py-1 text-xs font-semibold text-[var(--ink-primary)] shadow-xs focus:border-[#E8A317] focus:ring-1 focus:ring-[#E8A317] focus:outline-none"
+                          className="rounded-xl border border-hairline bg-subtle px-2.5 py-1 text-xs font-semibold text-primary shadow-xs focus-ring outline-none"
                         >
                           {ACTION_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>
@@ -374,7 +374,7 @@ export default function PromotionPage() {
                           <select
                             value={row.targetSectionId || ''}
                             onChange={(e) => updateRow(row.studentId, { targetSectionId: Number(e.target.value) || null })}
-                            className="rounded-[8px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-2 py-1 text-xs text-[var(--ink-primary)] shadow-xs focus:border-[#E8A317] focus:ring-1 focus:ring-[#E8A317] focus:outline-none"
+                            className="rounded-xl border border-hairline bg-subtle px-2 py-1 text-xs text-primary shadow-xs focus-ring outline-none"
                           >
                             {targetSectionList.map((sec) => (
                               <option key={sec.id} value={sec.id}>
@@ -393,7 +393,7 @@ export default function PromotionPage() {
                             min="1"
                             value={row.newRollNumber || ''}
                             onChange={(e) => updateRow(row.studentId, { newRollNumber: e.target.value ? Number(e.target.value) : '' })}
-                            className="w-16 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-2 py-1 text-center font-bold text-[var(--ink-primary)] shadow-xs focus:border-[#E8A317] focus:ring-1 focus:ring-[#E8A317] focus:outline-none"
+                            className="w-16 rounded-xl border border-hairline bg-subtle px-2 py-1 text-center font-bold text-primary font-display tabular-nums shadow-xs focus-ring outline-none"
                           />
                         ) : (
                           '—'

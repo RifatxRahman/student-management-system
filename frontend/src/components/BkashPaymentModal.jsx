@@ -352,35 +352,35 @@ export function BkashPaymentModal({ invoice, onDone, onClose }) {
           {step === 'SUCCESS' && receiptSummary && (
             <div className="space-y-4">
               <div className="text-center">
-                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 mb-2">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-subtle text-status-ok mb-2">
                   <svg className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
                   </svg>
                 </div>
-                <h4 className="text-base font-bold text-[var(--ink-primary)]">পেমেন্ট সফল হয়েছে!</h4>
-                <p className="text-xs text-[#168754] dark:text-emerald-400 font-medium">ফি সফলভাবে পরিশোধিত ও রসিদ তৈরি হয়েছে</p>
+                <h4 className="text-base font-bold text-primary">পেমেন্ট সফল হয়েছে!</h4>
+                <p className="text-xs text-muted font-medium">ফি সফলভাবে পরিশোধিত ও রসিদ তৈরি হয়েছে</p>
               </div>
 
-              <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-4 space-y-2.5 text-xs">
-                <div className="flex justify-between border-b border-[var(--border-hairline)] pb-2">
-                  <span className="text-[var(--ink-secondary)]">অফিসিয়াল রসিদ নম্বর:</span>
-                  <span className="font-bold text-[#0E3B2E] dark:text-[#E8A317]">{receiptSummary.receiptNumber}</span>
+              <div className="rounded-xl border border-hairline bg-subtle p-4 space-y-2.5 text-xs">
+                <div className="flex justify-between border-b border-hairline pb-2">
+                  <span className="text-muted">অফিসিয়াল রসিদ নম্বর:</span>
+                  <span className="font-bold text-primary">{receiptSummary.receiptNumber}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[var(--ink-secondary)]">বিকাশ TrxID:</span>
-                  <span className="font-mono font-semibold text-[var(--ink-primary)]">{receiptSummary.gatewayTrxId}</span>
+                  <span className="text-muted">বিকাশ TrxID:</span>
+                  <span className="font-mono font-semibold text-primary">{receiptSummary.gatewayTrxId}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[var(--ink-secondary)]">সিস্টেম ট্রানজেকশন ID:</span>
-                  <span className="font-mono text-[var(--ink-primary)]">{receiptSummary.trxId}</span>
+                  <span className="text-muted">সিস্টেম ট্রানজেকশন ID:</span>
+                  <span className="font-mono text-primary">{receiptSummary.trxId}</span>
                 </div>
-                <div className="flex justify-between border-t border-[var(--border-hairline)] pt-2">
-                  <span className="font-medium text-[var(--ink-secondary)]">পরিশোধিত অর্থ:</span>
-                  <span className="text-sm font-bold text-[#168754] dark:text-emerald-400">৳ {plain(receiptSummary.amountPaid)}</span>
+                <div className="flex justify-between border-t border-hairline pt-2">
+                  <span className="font-medium text-muted">পরিশোধিত অর্থ:</span>
+                  <span className="text-sm font-bold text-primary tabular-nums">৳ {plain(receiptSummary.amountPaid)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[var(--ink-secondary)]">অবশিষ্ট বকেয়া:</span>
-                  <span className="font-semibold text-[var(--ink-primary)]">৳ {plain(receiptSummary.remainingDue)}</span>
+                  <span className="text-muted">অবশিষ্ট বকেয়া:</span>
+                  <span className="font-semibold text-primary tabular-nums">৳ {plain(receiptSummary.remainingDue)}</span>
                 </div>
               </div>
 
@@ -388,14 +388,14 @@ export function BkashPaymentModal({ invoice, onDone, onClose }) {
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="w-1/2 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] py-2.5 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--surface-hover)]"
+                  className="w-1/2 rounded-xl border border-hairline bg-subtle py-2.5 text-xs font-semibold text-primary hover:bg-strong focus-ring transition"
                 >
                   🖨️ প্রিন্ট করুন
                 </button>
                 <button
                   type="button"
                   onClick={onDone}
-                  className="w-1/2 rounded-xl bg-[#168754] hover:bg-[#126b42] py-2.5 text-xs font-bold text-white shadow"
+                  className="w-1/2 rounded-xl bg-accent text-accent-contrast hover:opacity-90 py-2.5 text-xs font-bold shadow-xs focus-ring transition"
                 >
                   সম্পন্ন (Done)
                 </button>

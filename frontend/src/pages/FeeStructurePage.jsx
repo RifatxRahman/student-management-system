@@ -93,7 +93,7 @@ function FeeHeadModal({ initial, onDone, onClose }) {
             type="checkbox"
             checked={values.active}
             onChange={(e) => setValues({ ...values, active: e.target.checked })}
-            className="h-4 w-4 rounded border-[var(--border-hairline)] text-[#0E3B2E] focus:ring-[#E8A317]"
+            className="h-4 w-4 rounded border-hairline text-primary focus-ring"
           />
           <label htmlFor="headActive" className="text-sm font-medium text-[var(--ink-secondary)]">
             এই ফি খাত সক্রিয় রাখুন
@@ -242,7 +242,7 @@ function FeeStructureModal({ initial, sessions, classes, feeHeads, defaultSessio
             type="checkbox"
             checked={values.active}
             onChange={(e) => setValues({ ...values, active: e.target.checked })}
-            className="h-4 w-4 rounded border-[var(--border-hairline)] text-[#0E3B2E] focus:ring-[#E8A317]"
+            className="h-4 w-4 rounded border-hairline text-primary focus-ring"
           />
           <label htmlFor="structureActive" className="text-sm font-medium text-[var(--ink-secondary)]">
             এই ফি নিয়ম সক্রিয় রাখুন
@@ -367,14 +367,14 @@ export default function FeeStructurePage() {
       />
 
       {/* Navigation Tabs */}
-      <div className="mb-6 flex border-b border-[var(--border-hairline)]">
+      <div className="mb-6 flex border-b border-hairline">
         <button
           type="button"
           onClick={() => setActiveTab('structure')}
           className={`border-b-2 px-5 py-2.5 text-sm font-semibold transition ${
             activeTab === 'structure'
-              ? 'border-[#E8A317] dark:border-[#F0B232] text-[#E8A317] dark:text-[#F0B232]'
-              : 'border-transparent text-[var(--ink-secondary)] hover:border-[var(--border-hairline)] hover:text-[var(--ink-primary)]'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted hover:border-hairline hover:text-primary'
           }`}
         >
           শ্রেণিভিত্তিক ফি কাঠামো
@@ -384,8 +384,8 @@ export default function FeeStructurePage() {
           onClick={() => setActiveTab('heads')}
           className={`border-b-2 px-5 py-2.5 text-sm font-semibold transition ${
             activeTab === 'heads'
-              ? 'border-[#E8A317] dark:border-[#F0B232] text-[#E8A317] dark:text-[#F0B232]'
-              : 'border-transparent text-[var(--ink-secondary)] hover:border-[var(--border-hairline)] hover:text-[var(--ink-primary)]'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted hover:border-hairline hover:text-primary'
           }`}
         >
           ফি খাতসমূহ ({feeHeads?.length || 0})
@@ -395,8 +395,8 @@ export default function FeeStructurePage() {
           onClick={() => setActiveTab('clone')}
           className={`border-b-2 px-5 py-2.5 text-sm font-semibold transition ${
             activeTab === 'clone'
-              ? 'border-[#E8A317] dark:border-[#F0B232] text-[#E8A317] dark:text-[#F0B232]'
-              : 'border-transparent text-[var(--ink-secondary)] hover:border-[var(--border-hairline)] hover:text-[var(--ink-primary)]'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted hover:border-hairline hover:text-primary'
           }`}
         >
           সেশন অনুলিপি / কপি
@@ -407,16 +407,16 @@ export default function FeeStructurePage() {
       {activeTab === 'structure' && (
         <div className="space-y-6">
           {/* Filter Bar */}
-          <Card className="p-4 bg-[var(--surface-subtle)]">
+          <Card className="p-4 bg-subtle">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 items-end">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)] mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-muted mb-1">
                   শিক্ষাবর্ষ (সেশন)
                 </label>
                 <select
                   value={currentSessionId}
                   onChange={(e) => setSelectedSessionId(e.target.value)}
-                  className="w-full rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-3 py-2 text-sm text-[var(--ink-primary)] focus:border-[#E8A317] focus:ring-2 focus:ring-[#E8A317]/25 focus:outline-none"
+                  className="w-full rounded-xl border border-hairline bg-subtle px-3 py-2 text-sm text-primary focus-ring outline-none"
                 >
                   {sessions?.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -427,13 +427,13 @@ export default function FeeStructurePage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)] mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-muted mb-1">
                   শ্রেণি (ক্লাস)
                 </label>
                 <select
                   value={currentClassId}
                   onChange={(e) => setSelectedClassId(e.target.value)}
-                  className="w-full rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-3 py-2 text-sm text-[var(--ink-primary)] focus:border-[#E8A317] focus:ring-2 focus:ring-[#E8A317]/25 focus:outline-none"
+                  className="w-full rounded-xl border border-hairline bg-subtle px-3 py-2 text-sm text-primary focus-ring outline-none"
                 >
                   {classes?.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -525,7 +525,6 @@ export default function FeeStructurePage() {
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="text-red-600 hover:text-red-700"
                               onClick={() => deleteStructure(fs.id)}
                             >
                               মুছুন
@@ -573,7 +572,6 @@ export default function FeeStructurePage() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="text-red-600 hover:text-red-700"
                             onClick={() => deleteHead(h.id)}
                           >
                             মুছুন
@@ -639,7 +637,7 @@ export default function FeeStructurePage() {
                 type="checkbox"
                 checked={cloneOverwrite}
                 onChange={(e) => setCloneOverwrite(e.target.checked)}
-                className="h-4 w-4 rounded border-[var(--border-hairline)] text-[#0E3B2E] focus:ring-[#E8A317]"
+                className="h-4 w-4 rounded border-hairline text-primary focus-ring"
               />
               <label htmlFor="overwrite" className="text-sm text-[var(--ink-secondary)]">
                 টার্গেট সেশনে ইতিমধ্যে বিদ্যমান ফি কাঠামো থাকলে তা প্রতিস্থাপন (Overwrite) করুন

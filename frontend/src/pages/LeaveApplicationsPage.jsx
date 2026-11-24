@@ -112,7 +112,7 @@ function ApplyLeaveModal({ teachers, isAdmin, onDone, onClose }) {
             rows={3}
             value={values.reason}
             onChange={(e) => setValues((c) => ({ ...c, reason: e.target.value }))}
-            className="w-full rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-2.5 text-sm text-[var(--ink-primary)] placeholder-[var(--ink-tertiary)] shadow-xs focus:border-[#E8A317] focus:ring-2 focus:ring-[#E8A317]/25 focus:outline-none"
+            className="w-full rounded-xl border border-hairline bg-subtle p-2.5 text-sm text-primary placeholder:text-muted shadow-xs focus-ring outline-none"
             placeholder="ছুটির সুনির্দিষ্ট কারণ লিখুন..."
           />
         </div>
@@ -155,7 +155,7 @@ function RejectModal({ leave, onDone, onClose }) {
           rows={3}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          className="w-full rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-2.5 text-sm text-[var(--ink-primary)] placeholder-[var(--ink-tertiary)] shadow-xs focus:border-[#C8372D] focus:ring-2 focus:ring-[#C8372D]/25 focus:outline-none"
+          className="w-full rounded-xl border border-status-bad bg-subtle p-2.5 text-sm text-primary placeholder:text-muted shadow-xs focus-ring outline-none"
           placeholder="প্রত্যাখ্যানের সুস্পষ্ট কারণ লিখুন..."
         />
         <div className="flex justify-end gap-2">
@@ -246,10 +246,10 @@ export default function LeaveApplicationsPage() {
             <button
               key={f.value}
               onClick={() => setStatusFilter(f.value)}
-              className={`rounded-[8px] px-3 py-1.5 text-xs font-semibold transition ${
+              className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
                 statusFilter === f.value
-                  ? 'bg-[#0E3B2E] dark:bg-[#1D4B3C] text-white shadow-xs'
-                  : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] border border-[var(--border-hairline)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)]'
+                  ? 'bg-accent text-accent-contrast shadow-xs'
+                  : 'bg-subtle text-muted border border-hairline hover:bg-strong hover:text-primary'
               }`}
             >
               {f.label}

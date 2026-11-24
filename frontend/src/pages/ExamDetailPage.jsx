@@ -151,12 +151,12 @@ export default function ExamDetailPage() {
                 <h2 className="text-lg font-semibold text-[var(--ink-primary)]">মার্কস এন্ট্রি ও অগ্রগতি</h2>
                 {progress.data && (
                   <div className="flex items-center gap-3 text-xs">
-                    <span className="text-[var(--ink-secondary)]">
-                      অগ্রগতি: <strong className="text-[#E8A317] dark:text-[#F0B232] font-bold">{progress.data.overallCompletionPercentage}%</strong> ({progress.data.completedSheets}/{progress.data.totalSheets} বিষয় সম্পন্ন)
+                    <span className="text-muted">
+                      অগ্রগতি: <strong className="text-primary font-bold font-display tabular-nums">{progress.data.overallCompletionPercentage}%</strong> ({progress.data.completedSheets}/{progress.data.totalSheets} বিষয় সম্পন্ন)
                     </span>
-                    <div className="h-2 w-32 overflow-hidden rounded-full bg-[var(--surface-subtle)] border border-[var(--border-hairline)]">
+                    <div className="h-2 w-32 overflow-hidden rounded-full bg-subtle border border-hairline">
                       <div
-                        className="h-full bg-[#E8A317] dark:bg-[#F0B232] transition-all"
+                        className="h-full bg-primary transition-all"
                         style={{ width: `${progress.data.overallCompletionPercentage}%` }}
                       />
                     </div>
@@ -189,7 +189,7 @@ export default function ExamDetailPage() {
                                 <Link
                                   key={`${target.sectionId}-${target.subjectId}`}
                                   to={`/exams/${id}/marks?sectionId=${target.sectionId}&subjectId=${target.subjectId}`}
-                                  className="flex flex-col justify-between rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-3 hover:border-[#E8A317] hover:shadow-xs transition"
+                                  className="flex flex-col justify-between rounded-xl border border-hairline bg-subtle p-3 hover:border-primary hover:shadow-xs transition"
                                 >
                                   <div className="flex items-start justify-between gap-2">
                                     <div>
@@ -206,7 +206,7 @@ export default function ExamDetailPage() {
                                   {prog?.assignedTeacherName && (
                                     <div className="mt-2 pt-2 border-t border-[var(--border-hairline)] flex items-center justify-between text-xs text-[var(--ink-secondary)]">
                                       <span>শিক্ষক: <strong className="text-[var(--ink-primary)]">{prog.assignedTeacherName}</strong></span>
-                                      <span className="text-[#E8A317] dark:text-[#F0B232] font-semibold">নম্বর দিন →</span>
+                                      <span className="text-primary font-semibold">নম্বর দিন →</span>
                                     </div>
                                   )}
                                 </Link>

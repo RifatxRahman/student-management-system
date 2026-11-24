@@ -83,7 +83,7 @@ function PaymentModal({ invoice, onDone, onClose }) {
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-5 text-center">
             <h2 className="text-xl font-bold text-[var(--ink-primary)]">School Management System</h2>
             <p className="text-xs text-[var(--ink-tertiary)]">অফিসিয়াল ফি আদায় রসিদ</p>
-            <div className="mt-3 inline-block rounded-full bg-[#E8A317]/20 px-3 py-1 text-xs font-semibold text-[#E8A317] dark:text-[#F0B232]">
+            <div className="mt-3 inline-block rounded-full bg-subtle border border-hairline px-3 py-1 text-xs font-semibold text-primary font-mono">
               রসিদ নং: {receipt.receiptNumber}
             </div>
           </div>
@@ -266,7 +266,7 @@ function InvoiceDetailModal({ invoiceId, onClose }) {
                 <div>
                   <h4 className="font-bold text-[var(--ink-primary)] text-base">{inv.title}</h4>
                   <p className="text-xs text-[var(--ink-secondary)] font-mono">ইনভয়েস নং: {inv.invoiceNumber}</p>
-                  <p className="mt-1 text-sm text-[#E8A317] dark:text-[#F0B232] font-semibold">
+                  <p className="mt-1 text-sm text-primary font-semibold">
                     {inv.studentName} ({inv.studentCode}) — {inv.className} ({inv.sectionName})
                   </p>
                 </div>
@@ -633,14 +633,14 @@ export default function FeeCollectionPage() {
       />
 
       {/* Tabs */}
-      <div className="mb-6 flex border-b border-[var(--border-hairline)]">
+      <div className="mb-6 flex border-b border-hairline">
         <button
           type="button"
           onClick={() => setActiveTab('invoices')}
           className={`border-b-2 px-5 py-2.5 text-sm font-semibold transition ${
             activeTab === 'invoices'
-              ? 'border-[#0E3B2E] dark:border-[#E8A317] text-[#0E3B2E] dark:text-[#E8A317]'
-              : 'border-transparent text-[var(--ink-secondary)] hover:border-[var(--border-hairline)] hover:text-[var(--ink-primary)]'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted hover:border-hairline hover:text-primary'
           }`}
         >
           ইনভয়েস ও ফি আদায় ({invoices?.length || 0})
@@ -650,8 +650,8 @@ export default function FeeCollectionPage() {
           onClick={() => setActiveTab('bulk')}
           className={`border-b-2 px-5 py-2.5 text-sm font-semibold transition ${
             activeTab === 'bulk'
-              ? 'border-[#0E3B2E] dark:border-[#E8A317] text-[#0E3B2E] dark:text-[#E8A317]'
-              : 'border-transparent text-[var(--ink-secondary)] hover:border-[var(--border-hairline)] hover:text-[var(--ink-primary)]'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted hover:border-hairline hover:text-primary'
           }`}
         >
           বাল্ক ইনভয়েস জেনারেটর
@@ -661,8 +661,8 @@ export default function FeeCollectionPage() {
           onClick={() => setActiveTab('waivers')}
           className={`border-b-2 px-5 py-2.5 text-sm font-semibold transition ${
             activeTab === 'waivers'
-              ? 'border-[#0E3B2E] dark:border-[#E8A317] text-[#0E3B2E] dark:text-[#E8A317]'
-              : 'border-transparent text-[var(--ink-secondary)] hover:border-[var(--border-hairline)] hover:text-[var(--ink-primary)]'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted hover:border-hairline hover:text-primary'
           }`}
         >
           শিক্ষার্থী ওয়েভার / বৃত্তি ({waivers?.length || 0})
@@ -673,14 +673,14 @@ export default function FeeCollectionPage() {
       {activeTab === 'invoices' && (
         <div className="space-y-6">
           {/* Filter Bar */}
-          <Card className="p-4 bg-[var(--surface-subtle)]">
+          <Card className="p-4 bg-subtle">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5 items-end">
               <div>
-                <label className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1">শিক্ষাবর্ষ</label>
+                <label className="block text-xs font-semibold text-muted mb-1">শিক্ষাবর্ষ</label>
                 <select
                   value={effectiveSessionId}
                   onChange={(e) => setFilterSessionId(e.target.value)}
-                  className="w-full rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink-primary)] focus:border-[#E8A317] focus:ring-2 focus:ring-[#E8A317]/25 focus:outline-none"
+                  className="w-full rounded-xl border border-hairline bg-surface px-3 py-2 text-sm text-primary focus-ring outline-none"
                 >
                   {sessions?.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -691,11 +691,11 @@ export default function FeeCollectionPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1">শ্রেণি (ক্লাস)</label>
+                <label className="block text-xs font-semibold text-muted mb-1">শ্রেণি (ক্লাস)</label>
                 <select
                   value={filterClassId}
                   onChange={(e) => setFilterClassId(e.target.value)}
-                  className="w-full rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink-primary)] focus:border-[#E8A317] focus:ring-2 focus:ring-[#E8A317]/25 focus:outline-none"
+                  className="w-full rounded-xl border border-hairline bg-surface px-3 py-2 text-sm text-primary focus-ring outline-none"
                 >
                   <option value="">সব শ্রেণি</option>
                   {classes?.map((c) => (
@@ -707,11 +707,11 @@ export default function FeeCollectionPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1">পরিশোধের অবস্থা</label>
+                <label className="block text-xs font-semibold text-muted mb-1">পরিশোধের অবস্থা</label>
                 <select
                   value={filterStatus}
                   onChange={(e) => setFilterStatus(e.target.value)}
-                  className="w-full rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink-primary)] focus:border-[#E8A317] focus:ring-2 focus:ring-[#E8A317]/25 focus:outline-none"
+                  className="w-full rounded-xl border border-hairline bg-surface px-3 py-2 text-sm text-primary focus-ring outline-none"
                 >
                   <option value="">সকল অবস্থা</option>
                   <option value="UNPAID">বকেয়া (Unpaid)</option>
@@ -721,12 +721,12 @@ export default function FeeCollectionPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1">বিলিং মাস</label>
+                <label className="block text-xs font-semibold text-muted mb-1">বিলিং মাস</label>
                 <input
                   type="month"
                   value={filterMonth}
                   onChange={(e) => setFilterMonth(e.target.value)}
-                  className="w-full rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink-primary)] focus:border-[#E8A317] focus:ring-2 focus:ring-[#E8A317]/25 focus:outline-none"
+                  className="w-full rounded-xl border border-hairline bg-surface px-3 py-2 text-sm text-primary focus-ring outline-none"
                 />
               </div>
 
@@ -745,7 +745,7 @@ export default function FeeCollectionPage() {
                 </Button>
                 <Button
                   variant="secondary"
-                  className="flex-1 border-[#168754]/30 text-[#168754] dark:text-emerald-400 hover:bg-[#168754]/10"
+                  className="flex-1"
                   onClick={handleExportInvoices}
                   disabled={exporting}
                 >
@@ -757,22 +757,32 @@ export default function FeeCollectionPage() {
 
           {/* Financial KPIs */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="rounded-[16px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">মোট দাবি / বিলিং</p>
-              <p className="mt-1 text-2xl font-bold text-[var(--ink-primary)] font-['Anek_Bangla',sans-serif] tabular-nums">৳ {plain(totalBilled)}</p>
-              <p className="mt-1 text-xs text-[var(--ink-tertiary)]">{invoices?.length || 0} টি ইনভয়েস</p>
+            <div className="solid-panel rounded-2xl p-4">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-muted">মোট দাবি / বিলিং</p>
+              <p className="mt-1 text-2xl font-bold text-primary font-display tabular-nums">৳ {plain(totalBilled)}</p>
+              <p className="mt-1 text-xs text-muted">{invoices?.length || 0} টি ইনভয়েস</p>
             </div>
 
-            <div className="rounded-[16px] border border-[#BDE3CC]/30 dark:border-emerald-500/20 bg-[#EAF5EE]/60 dark:bg-emerald-950/20 p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#168754] dark:text-emerald-400">মোট সংগৃহীত ফি</p>
-              <p className="mt-1 text-2xl font-bold text-[#168754] dark:text-emerald-400 font-['Anek_Bangla',sans-serif] tabular-nums">৳ {plain(totalCollected)}</p>
-              <p className="mt-1 text-xs text-[#168754] dark:text-emerald-400">ক্যাশ ও ডিজিটাল পেমেন্ট</p>
+            <div className="solid-panel rounded-2xl p-4">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-muted flex items-center gap-1.5">
+                <svg className="h-3.5 w-3.5 text-status-ok shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                </svg>
+                মোট সংগৃহীত ফি
+              </p>
+              <p className="mt-1 text-2xl font-bold text-primary font-display tabular-nums">৳ {plain(totalCollected)}</p>
+              <p className="mt-1 text-xs text-muted">ক্যাশ ও ডিজিটাল পেমেন্ট</p>
             </div>
 
-            <div className="rounded-[16px] border border-[#F6C2BE]/30 dark:border-rose-500/20 bg-[#FCECEB]/60 dark:bg-rose-950/20 p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#C8372D] dark:text-rose-400">মোট বকেয়া ফি</p>
-              <p className="mt-1 text-2xl font-bold text-[#C8372D] dark:text-rose-400 font-['Anek_Bangla',sans-serif] tabular-nums">৳ {plain(totalDue)}</p>
-              <p className="mt-1 text-xs text-[#C8372D] dark:text-rose-400">আদায়যোগ্য অবশিষ্ট</p>
+            <div className="solid-panel rounded-2xl p-4">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-muted flex items-center gap-1.5">
+                <svg className="h-3.5 w-3.5 text-status-bad shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+                মোট বকেয়া ফি
+              </p>
+              <p className="mt-1 text-2xl font-bold text-primary font-display tabular-nums">৳ {plain(totalDue)}</p>
+              <p className="mt-1 text-xs text-muted">আদায়যোগ্য অবশিষ্ট</p>
             </div>
           </div>
 
@@ -785,28 +795,28 @@ export default function FeeCollectionPage() {
                 <Table headers={['ইনভয়েস নং', 'শিক্ষার্থী ও শ্রেণি', 'শিরোনাম ও মাস', 'নিট ফি', 'পরিশোধিত', 'বকেয়া', 'স্ট্যাটাস', 'অ্যাকশন']}>
                   {invoices?.map((inv) => (
                     <tr key={inv.id}>
-                      <Td className="font-mono text-xs font-semibold text-[var(--ink-primary)]">
+                      <Td className="font-mono text-xs font-semibold text-primary">
                         <button
                           type="button"
                           onClick={() => setDetailModal({ open: true, invoiceId: inv.id })}
-                          className="hover:text-[#E8A317] underline font-bold"
+                          className="hover:text-primary underline font-bold"
                         >
                           {inv.invoiceNumber}
                         </button>
                       </Td>
                       <Td>
-                        <p className="font-semibold text-[var(--ink-primary)]">{inv.studentName}</p>
-                        <p className="text-xs text-[var(--ink-secondary)] font-mono">
+                        <p className="font-semibold text-primary">{inv.studentName}</p>
+                        <p className="text-xs text-muted font-mono">
                           {inv.studentCode} | {inv.className} ({inv.sectionName})
                         </p>
                       </Td>
                       <Td>
-                        <p className="text-[var(--ink-primary)]">{inv.title}</p>
-                        <p className="text-xs text-[var(--ink-secondary)]">মাস: {inv.billingMonth}</p>
+                        <p className="text-primary">{inv.title}</p>
+                        <p className="text-xs text-muted">মাস: {inv.billingMonth}</p>
                       </Td>
-                      <Td className="font-semibold text-[var(--ink-primary)]">৳ {plain(inv.netAmount)}</Td>
-                      <Td className="text-[#168754] dark:text-emerald-400 font-medium">৳ {plain(inv.paidAmount)}</Td>
-                      <Td className="text-[#C8372D] dark:text-rose-400 font-bold">৳ {plain(inv.dueAmount)}</Td>
+                      <Td className="font-semibold text-primary tabular-nums">৳ {plain(inv.netAmount)}</Td>
+                      <Td className="text-primary font-medium tabular-nums">৳ {plain(inv.paidAmount)}</Td>
+                      <Td className="text-primary font-bold tabular-nums">৳ {plain(inv.dueAmount)}</Td>
                       <Td>{getStatusBadge(inv.status)}</Td>
                       <Td>
                         <div className="flex gap-1.5">
@@ -958,7 +968,7 @@ export default function FeeCollectionPage() {
                     </Td>
                     <Td className="text-[var(--ink-primary)]">{w.sessionName}</Td>
                     <Td className="font-medium text-[var(--ink-primary)]">{w.feeHeadName}</Td>
-                    <Td className="font-bold text-[#168754] dark:text-emerald-400">
+                    <Td className="font-bold text-primary tabular-nums">
                       {w.discountType === 'PERCENTAGE' ? `${plain(w.discountValue)}%` : `৳ ${plain(w.discountValue)}`}
                     </Td>
                     <Td className="text-[var(--ink-secondary)]">{w.reason || '—'}</Td>

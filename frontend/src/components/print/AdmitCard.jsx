@@ -6,46 +6,46 @@ export default function AdmitCard({ institution, exam, student, subjects }) {
   const schoolPhone = institution?.phone || ''
 
   return (
-    <div className="mb-6 rounded-lg border-2 border-[#0E3B2E] bg-white p-5 print:mb-4 print:rounded-none print:border-2 print:border-black print:p-4 print:break-inside-avoid">
+    <div className="mb-6 rounded-lg border-2 border-primary bg-surface p-5 print:mb-4 print:rounded-none print:border-2 print:border-black print:p-4 print:break-inside-avoid text-primary">
       {/* ১. প্রাতিষ্ঠানিক হেডার */}
-      <div className="border-b-2 border-[#0E3B2E] pb-3 text-center print:border-black">
-        <h2 className="text-xl font-bold tracking-tight text-[#0E3B2E] print:text-black">
+      <div className="border-b-2 border-primary pb-3 text-center print:border-black">
+        <h2 className="text-xl font-bold tracking-tight text-primary print:text-black">
           {schoolName}
         </h2>
-        <p className="text-xs text-gray-600 print:text-black">{schoolAddress} {schoolPhone && `· ফোন: ${schoolPhone}`}</p>
+        <p className="text-xs text-muted print:text-black">{schoolAddress} {schoolPhone && `· ফোন: ${schoolPhone}`}</p>
         
         <div className="mt-2 flex items-center justify-center">
-          <span className="rounded-md bg-[#0E3B2E] px-4 py-1 text-xs font-bold uppercase tracking-wider text-white print:bg-black print:text-white">
+          <span className="rounded-md bg-accent px-4 py-1 text-xs font-bold uppercase tracking-wider text-accent-contrast print:bg-black print:text-white">
             প্রবেশপত্র / ADMIT CARD
           </span>
         </div>
-        <p className="mt-1 text-sm font-semibold text-gray-800 print:text-black">
+        <p className="mt-1 text-sm font-semibold text-primary print:text-black">
           {exam.name} ({exam.sessionName || 'শিক্ষাবর্ষ'})
         </p>
       </div>
 
       {/* ২. শিক্ষার্থী ও প্রবেশপত্র বিবরণী */}
       <div className="my-3 flex items-start justify-between gap-4">
-        <div className="grid flex-1 grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-gray-900">
+        <div className="grid flex-1 grid-cols-2 gap-x-4 gap-y-1.5 text-xs text-primary">
           <div>
-            <span className="text-gray-500">শিক্ষার্থীর নাম: </span>
-            <strong className="text-sm font-bold text-gray-950">{student.fullName}</strong>
+            <span className="text-muted">শিক্ষার্থীর নাম: </span>
+            <strong className="text-sm font-bold text-primary">{student.fullName}</strong>
           </div>
           <div>
-            <span className="text-gray-500">শিক্ষার্থী আইডি (Code): </span>
-            <strong className="font-mono text-sm font-bold text-[#0E3B2E] print:text-black">{student.studentCode}</strong>
+            <span className="text-muted">শিক্ষার্থী আইডি (Code): </span>
+            <strong className="font-mono text-sm font-bold text-primary print:text-black">{student.studentCode}</strong>
           </div>
           <div>
-            <span className="text-gray-500">শ্রেণি: </span>
+            <span className="text-muted">শ্রেণি: </span>
             <strong className="font-semibold">{student.className || exam.className}</strong>
           </div>
           <div>
-            <span className="text-gray-500"> শাখা / সেকশন: </span>
+            <span className="text-muted"> শাখা / সেকশন: </span>
             <strong className="font-semibold">{student.sectionName || '—'}</strong>
           </div>
           <div>
-            <span className="text-gray-500">রোল নম্বর: </span>
-            <strong className="text-sm font-bold text-[#0E3B2E] print:text-black">{student.rollNumber ?? '—'}</strong>
+            <span className="text-muted">রোল নম্বর: </span>
+            <strong className="text-sm font-bold text-primary print:text-black">{student.rollNumber ?? '—'}</strong>
           </div>
           <div>
             <span className="text-gray-500">লিঙ্গ: </span>

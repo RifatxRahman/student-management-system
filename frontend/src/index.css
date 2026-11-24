@@ -35,14 +35,20 @@
 
 :root {
   --bg-canvas: #F5F5F7;
+  --canvas: var(--bg-canvas);
   --surface-solid: #FFFFFF;
+  --surface: var(--surface-solid);
   --surface-translucent: rgba(255, 255, 255, 0.90);
   --surface-subtle: rgba(33, 33, 33, 0.04);
+  --surface-hover: rgba(33, 33, 33, 0.08);
   --surface-strong: rgba(33, 33, 33, 0.10);   /* selected rows, pressed states */
   --border-hairline: rgba(33, 33, 33, 0.10);
   --border-strong: rgba(33, 33, 33, 0.55);    /* emphasized outlines */
   --text-primary: #212121;
+  --ink-primary: var(--text-primary);
   --text-muted: rgba(33, 33, 33, 0.66);       /* at least 4.5:1 on canvas and surface */
+  --ink-secondary: var(--text-muted);
+  --ink-tertiary: rgba(33, 33, 33, 0.55);
   --accent-solid: #212121;
   --accent-contrast: #FFFFFF;
   --margin-line: rgba(33, 33, 33, 0.25);      /* signature detail */
@@ -54,14 +60,20 @@
 
 .dark {
   --bg-canvas: #161616;
+  --canvas: var(--bg-canvas);
   --surface-solid: #212121;
+  --surface: var(--surface-solid);
   --surface-translucent: rgba(33, 33, 33, 0.88);
   --surface-subtle: rgba(255, 255, 255, 0.06);
+  --surface-hover: rgba(255, 255, 255, 0.10);
   --surface-strong: rgba(255, 255, 255, 0.12);
   --border-hairline: rgba(255, 255, 255, 0.12);
   --border-strong: rgba(255, 255, 255, 0.60);
   --text-primary: #FFFFFF;
+  --ink-primary: var(--text-primary);
   --text-muted: rgba(255, 255, 255, 0.62);
+  --ink-secondary: var(--text-muted);
+  --ink-tertiary: rgba(255, 255, 255, 0.50);
   --accent-solid: #FFFFFF;
   --accent-contrast: #212121;
   --margin-line: rgba(255, 255, 255, 0.28);
@@ -86,7 +98,18 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 input, select, textarea {
-  color-scheme: inherit;
+  color-scheme: light;
+  color: var(--text-primary);
+}
+
+.dark input, .dark select, .dark textarea {
+  color-scheme: dark;
+  color: var(--text-primary);
+}
+
+select option {
+  background-color: var(--surface-solid);
+  color: var(--text-primary);
 }
 
 /* Translucent: sidebar, sticky topbar, modals ONLY */
@@ -117,6 +140,19 @@ input, select, textarea {
   }
 }
 
+@utility signature-margin {
+  position: relative;
+  padding-inline-start: 1rem;
+  &::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 1px;
+    background: var(--margin-line);
+  }
+}
+
 /* Exception badge: tinted background of the danger color */
 @utility badge-exception {
   background-color: color-mix(in srgb, var(--status-bad) 10%, transparent);
@@ -124,6 +160,13 @@ input, select, textarea {
 
 /* Keyboard focus: visible in both themes */
 @utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--text-primary);
+    outline-offset: 2px;
+  }
+}
+
+@utility focus-ring-apple {
   &:focus-visible {
     outline: 2px solid var(--text-primary);
     outline-offset: 2px;

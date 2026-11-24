@@ -28,7 +28,7 @@ export default function PrintFrame({ title, hint, orientation = 'portrait', back
           <button
             type="button"
             onClick={() => window.print()}
-            className="rounded-[10px] bg-[#E8A317] px-4 py-2 text-sm font-semibold text-[#12231D] hover:bg-[#D49312] transition shadow-sm min-h-[40px]"
+            className="rounded-xl bg-accent px-4 py-2 text-sm font-medium text-accent-contrast hover:opacity-90 transition shadow-xs min-h-11 focus-ring"
           >
             প্রিন্ট / PDF করুন
           </button>

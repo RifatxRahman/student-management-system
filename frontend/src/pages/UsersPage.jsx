@@ -155,11 +155,11 @@ function UserPermissionsModal({ user, onClose, onUpdated }) {
     <Modal title={`${user.fullName} (${user.username}) - পারমিশন নিয়ন্ত্রণ`} onClose={onClose}>
       <div className="space-y-4 max-h-[75vh] overflow-y-auto pr-1">
         {error && <Alert>{error}</Alert>}
-        <div className="bg-[#EAF2EF] dark:bg-[#1D4B3C]/30 border border-[#C7DDD4] dark:border-[#1D4B3C] rounded-[12px] p-3 text-xs text-[#0E3B2E] dark:text-[#EDF4F0] flex justify-between items-center">
+        <div className="bg-subtle border border-hairline rounded-xl p-3 text-xs text-primary flex justify-between items-center">
           <div>
             মূল ভূমিকা: <span className="font-semibold">{roleLabel(user.role)}</span>
           </div>
-          <div className="text-[var(--ink-secondary)]">
+          <div className="text-muted">
             রোল ডিফল্ট পারমিশনের বাইরে নির্দিষ্ট ইউজারের জন্য বিশেষ অনুমতি দিতে বা বাতিল করতে পারবেন।
           </div>
         </div>
@@ -185,7 +185,7 @@ function UserPermissionsModal({ user, onClose, onUpdated }) {
                           <div className="font-medium text-[var(--ink-primary)]">{item.name}</div>
                           <div className="text-xs text-[var(--ink-tertiary)] font-mono">
                             {item.code} • রোলের ডিফল্ট:{' '}
-                            <span className={item.roleDefault ? 'text-green-600 dark:text-emerald-400 font-semibold' : 'text-[var(--ink-tertiary)]'}>
+                            <span className={item.roleDefault ? 'text-primary font-semibold' : 'text-muted'}>
                               {item.roleDefault ? 'অনুমোদিত' : 'অননুমোদিত'}
                             </span>
                           </div>
@@ -198,8 +198,8 @@ function UserPermissionsModal({ user, onClose, onUpdated }) {
                             }
                             className={`px-2.5 py-1 rounded transition ${
                               currentVal === 'DEFAULT'
-                                ? 'bg-[#0E3B2E] dark:bg-[#E8A317] text-white dark:text-[#12231D] font-medium'
-                                : 'bg-[var(--surface)] text-[var(--ink-secondary)] border border-[var(--border-hairline)] hover:bg-[var(--surface-hover)]'
+                                ? 'bg-accent text-accent-contrast font-medium'
+                                : 'bg-surface text-muted border border-hairline hover:bg-subtle'
                             }`}
                           >
                             রোলের মতো
@@ -211,8 +211,8 @@ function UserPermissionsModal({ user, onClose, onUpdated }) {
                             }
                             className={`px-2.5 py-1 rounded transition ${
                               currentVal === 'GRANT'
-                                ? 'bg-green-600 text-white font-medium'
-                                : 'bg-[var(--surface)] text-[var(--ink-secondary)] border border-[var(--border-hairline)] hover:bg-green-50 dark:hover:bg-green-950/30 hover:text-green-700 dark:hover:text-emerald-400'
+                                ? 'bg-accent text-accent-contrast font-medium'
+                                : 'bg-surface text-muted border border-hairline hover:bg-subtle hover:text-primary'
                             }`}
                           >
                             অনুমতি দিন ✓
@@ -224,8 +224,8 @@ function UserPermissionsModal({ user, onClose, onUpdated }) {
                             }
                             className={`px-2.5 py-1 rounded transition ${
                               currentVal === 'REVOKE'
-                                ? 'bg-red-600 text-white font-medium'
-                                : 'bg-[var(--surface)] text-[var(--ink-secondary)] border border-[var(--border-hairline)] hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-700 dark:hover:text-rose-400'
+                                ? 'bg-accent text-accent-contrast font-medium'
+                                : 'bg-surface text-muted border border-hairline hover:bg-subtle hover:text-primary'
                             }`}
                           >
                             বাতিল করুন ✕
@@ -352,10 +352,10 @@ function RoleMatrixTab() {
               setSelectedRole(r.code)
               setSuccess('')
             }}
-            className={`px-4 py-2 rounded-[10px] text-sm font-semibold transition ${
+            className={`px-4 py-2 rounded-xl text-sm font-semibold transition ${
               selectedRole === r.code
-                ? 'bg-[#0E3B2E] dark:bg-[#E8A317] text-white dark:text-[#12231D] shadow-sm'
-                : 'bg-[var(--surface)] text-[var(--ink-secondary)] border border-[var(--border-hairline)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)]'
+                ? 'bg-accent text-accent-contrast shadow-xs'
+                : 'bg-surface text-muted border border-hairline hover:bg-subtle hover:text-primary'
             }`}
           >
             {r.label}
@@ -369,7 +369,7 @@ function RoleMatrixTab() {
             <div>
               <span className="font-semibold text-[var(--ink-primary)]">{roleLabel(selectedRole)}</span> রোলের অনুমোদিত ক্ষমতা
               {selectedRole === 'ADMIN' && (
-                <span className="text-xs text-amber-700 dark:text-amber-400 ml-2 font-medium">(অ্যাডমিনের সব পারমিশন অপরিবর্তনীয়ভাবে চালু থাকে)</span>
+                <span className="text-xs text-muted ml-2 font-medium">(অ্যাডমিনের সব পারমিশন অপরিবর্তনীয়ভাবে চালু থাকে)</span>
               )}
             </div>
             {selectedRole !== 'ADMIN' && (
@@ -392,8 +392,8 @@ function RoleMatrixTab() {
                     return (
                       <label
                         key={p.id}
-                        className={`flex items-start gap-2.5 p-2 rounded-[8px] cursor-pointer transition ${
-                          isChecked ? 'bg-[#EAF2EF] dark:bg-[#1D4B3C]/40 border border-[#C7DDD4]/50 dark:border-[#1D4B3C]' : 'hover:bg-[var(--surface-subtle)] border border-transparent'
+                        className={`flex items-start gap-2.5 p-2 rounded-lg cursor-pointer transition ${
+                          isChecked ? 'bg-subtle border border-hairline' : 'hover:bg-subtle border border-transparent'
                         } ${selectedRole === 'ADMIN' ? 'cursor-not-allowed opacity-80' : ''}`}
                       >
                         <input
@@ -401,7 +401,7 @@ function RoleMatrixTab() {
                           checked={isChecked}
                           disabled={selectedRole === 'ADMIN'}
                           onChange={() => togglePerm(selectedRole, p.id)}
-                          className="mt-0.5 rounded border-gray-300 text-[#0E3B2E] focus:ring-[#E8A317]"
+                          className="mt-0.5 rounded border-hairline text-primary focus-ring"
                         />
                         <div className="text-xs">
                           <div className="font-medium text-[var(--ink-primary)]">{p.name}</div>
@@ -492,8 +492,8 @@ export default function UsersPage() {
           onClick={() => setActiveTab('users')}
           className={`pb-3 text-sm font-semibold transition border-b-2 -mb-px ${
             activeTab === 'users'
-              ? 'border-[#0E3B2E] dark:border-[#E8A317] text-[#0E3B2E] dark:text-[#E8A317]'
-              : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted hover:text-primary'
           }`}
         >
           ইউজার তালিকা ও অ্যাকাউন্ট
@@ -503,8 +503,8 @@ export default function UsersPage() {
           onClick={() => setActiveTab('matrix')}
           className={`pb-3 text-sm font-semibold transition border-b-2 -mb-px ${
             activeTab === 'matrix'
-              ? 'border-[#0E3B2E] dark:border-[#E8A317] text-[#0E3B2E] dark:text-[#E8A317]'
-              : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted hover:text-primary'
           }`}
         >
           রোল ও পারমিশন ম্যাট্রিক্স

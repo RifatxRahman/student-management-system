@@ -89,7 +89,7 @@ function ExpenseCategoryModal({ initial, onDone, onClose }) {
             type="checkbox"
             checked={values.active}
             onChange={(e) => setValues({ ...values, active: e.target.checked })}
-            className="h-4 w-4 rounded border-gray-300 text-[#0E3B2E] focus:ring-[#E8A317]"
+            className="h-4 w-4 rounded border-hairline text-primary focus-ring"
           />
           <label htmlFor="catActive" className="text-sm font-medium text-[var(--ink-secondary)]">
             এই ব্যয়ের খাত সক্রিয় রাখুন
@@ -357,14 +357,14 @@ export default function AccountsPage() {
       />
 
       {/* Tabs */}
-      <div className="mb-6 flex border-b border-[var(--border-hairline)]">
+      <div className="mb-6 flex border-b border-hairline">
         <button
           type="button"
           onClick={() => setActiveTab('summary')}
           className={`border-b-2 px-5 py-2.5 text-sm font-semibold transition ${
             activeTab === 'summary'
-              ? 'border-[#0E3B2E] dark:border-[#E8A317] text-[#0E3B2E] dark:text-[#E8A317]'
-              : 'border-transparent text-[var(--ink-secondary)] hover:border-[var(--border-hairline)] hover:text-[var(--ink-primary)]'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted hover:border-hairline hover:text-primary'
           }`}
         >
           আর্থিক হিসাব ও লাভ-ক্ষতি
@@ -374,8 +374,8 @@ export default function AccountsPage() {
           onClick={() => setActiveTab('expenses')}
           className={`border-b-2 px-5 py-2.5 text-sm font-semibold transition ${
             activeTab === 'expenses'
-              ? 'border-[#0E3B2E] dark:border-[#E8A317] text-[#0E3B2E] dark:text-[#E8A317]'
-              : 'border-transparent text-[var(--ink-secondary)] hover:border-[var(--border-hairline)] hover:text-[var(--ink-primary)]'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted hover:border-hairline hover:text-primary'
           }`}
         >
           খরচ ভাউচারসমূহ ({expenses?.length || 0})
@@ -385,8 +385,8 @@ export default function AccountsPage() {
           onClick={() => setActiveTab('categories')}
           className={`border-b-2 px-5 py-2.5 text-sm font-semibold transition ${
             activeTab === 'categories'
-              ? 'border-[#0E3B2E] dark:border-[#E8A317] text-[#0E3B2E] dark:text-[#E8A317]'
-              : 'border-transparent text-[var(--ink-secondary)] hover:border-[var(--border-hairline)] hover:text-[var(--ink-primary)]'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted hover:border-hairline hover:text-primary'
           }`}
         >
           ব্যয়ের খাতসমূহ ({categories?.length || 0})
@@ -397,22 +397,22 @@ export default function AccountsPage() {
       {activeTab === 'summary' && (
         <div className="space-y-6">
           {/* Date Range Selector Bar */}
-          <Card className="p-4 bg-[var(--surface-subtle)]">
+          <Card className="p-4 bg-subtle">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex flex-wrap items-center gap-3">
-                <span className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">সময়সীমা:</span>
+                <span className="text-xs font-semibold uppercase tracking-wider text-muted">সময়সীমা:</span>
                 <input
                   type="date"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  className="rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface)] px-3 py-1.5 text-sm text-[var(--ink-primary)] focus:border-[#E8A317] focus:ring-2 focus:ring-[#E8A317]/25 focus:outline-none"
+                  className="rounded-xl border border-hairline bg-surface px-3 py-1.5 text-sm text-primary focus-ring outline-none"
                 />
-                <span className="text-[var(--ink-secondary)] text-sm">হতে</span>
+                <span className="text-muted text-sm">হতে</span>
                 <input
                   type="date"
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
-                  className="rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface)] px-3 py-1.5 text-sm text-[var(--ink-primary)] focus:border-[#E8A317] focus:ring-2 focus:ring-[#E8A317]/25 focus:outline-none"
+                  className="rounded-xl border border-hairline bg-surface px-3 py-1.5 text-sm text-primary focus-ring outline-none"
                 />
               </div>
 
@@ -438,52 +438,54 @@ export default function AccountsPage() {
               <>
                 {/* 4 Financial KPI Cards */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <div className="rounded-[16px] border border-[#BDE3CC]/30 dark:border-emerald-500/20 bg-[#EAF5EE]/60 dark:bg-emerald-950/20 p-5 shadow-sm">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-[#168754] dark:text-emerald-400">মোট আয় / ফি সংগ্রহ</p>
-                    <p className="mt-2 text-3xl font-extrabold text-[#168754] dark:text-emerald-300 font-['Anek_Bangla',sans-serif] tabular-nums">৳ {plain(summary.totalIncome)}</p>
-                    <p className="mt-1 text-xs text-[#168754] dark:text-emerald-400">{summary.totalIncomeTransactions} টি ট্রানজ্যাকশন</p>
+                  <div className="solid-panel rounded-2xl p-5">
+                    <p className="text-xs font-medium uppercase tracking-wider text-muted flex items-center gap-1.5">
+                      <svg className="h-3.5 w-3.5 text-status-ok shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                      </svg>
+                      মোট আয় / ফি সংগ্রহ
+                    </p>
+                    <p className="mt-2 text-3xl font-bold text-primary font-display tabular-nums">৳ {plain(summary.totalIncome)}</p>
+                    <p className="mt-1 text-xs text-muted">{summary.totalIncomeTransactions} টি ট্রানজ্যাকশন</p>
                   </div>
 
-                  <div className="rounded-[16px] border border-[#F6C2BE]/30 dark:border-rose-500/20 bg-[#FCECEB]/60 dark:bg-rose-950/20 p-5 shadow-sm">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-[#C8372D] dark:text-rose-400">মোট পরিচালন ব্যয়</p>
-                    <p className="mt-2 text-3xl font-extrabold text-[#C8372D] dark:text-rose-300 font-['Anek_Bangla',sans-serif] tabular-nums">৳ {plain(summary.totalExpense)}</p>
-                    <p className="mt-1 text-xs text-[#C8372D] dark:text-rose-400">{summary.totalExpenseVouchers} টি খরচ ভাউচার</p>
+                  <div className="solid-panel rounded-2xl p-5">
+                    <p className="text-xs font-medium uppercase tracking-wider text-muted flex items-center gap-1.5">
+                      <svg className="h-3.5 w-3.5 text-status-bad shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                      </svg>
+                      মোট পরিচালন ব্যয়
+                    </p>
+                    <p className="mt-2 text-3xl font-bold text-primary font-display tabular-nums">৳ {plain(summary.totalExpense)}</p>
+                    <p className="mt-1 text-xs text-muted">{summary.totalExpenseVouchers} টি খরচ ভাউচার</p>
                   </div>
 
-                  <div
-                    className={`rounded-[16px] border p-5 shadow-sm ${
-                      summary.isSurplus
-                        ? 'border-[#BDE3CC]/30 dark:border-emerald-500/20 bg-[#EAF5EE]/60 dark:bg-emerald-950/20'
-                        : 'border-[#F8E1B9]/30 dark:border-amber-500/20 bg-[#FDF4E7]/60 dark:bg-amber-950/20'
-                    }`}
-                  >
-                    <p
-                      className={`text-[11px] font-semibold uppercase tracking-wider ${
-                        summary.isSurplus ? 'text-[#168754] dark:text-emerald-400' : 'text-[#B36B18] dark:text-amber-400'
-                      }`}
-                    >
+                  <div className="solid-panel rounded-2xl p-5">
+                    <p className="text-xs font-medium uppercase tracking-wider text-muted flex items-center gap-1.5">
+                      {summary.isSurplus ? (
+                        <svg className="h-3.5 w-3.5 text-status-ok shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                        </svg>
+                      ) : (
+                        <svg className="h-3.5 w-3.5 text-status-warn shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                      )}
                       {summary.isSurplus ? 'নিট লাভ / উদ্বৃত্ত (Surplus)' : 'নিট ঘাটতি / লোকসান (Deficit)'}
                     </p>
-                    <p
-                      className={`mt-2 text-3xl font-extrabold font-['Anek_Bangla',sans-serif] tabular-nums ${
-                        summary.isSurplus ? 'text-[#168754] dark:text-emerald-300' : 'text-[#B36B18] dark:text-amber-300'
-                      }`}
-                    >
-                      ৳ {plain(summary.netSurplus)}
-                    </p>
-                    <p
-                      className={`mt-1 text-xs ${
-                        summary.isSurplus ? 'text-[#168754] dark:text-emerald-400' : 'text-[#B36B18] dark:text-amber-400'
-                      }`}
-                    >
-                      {summary.isSurplus ? 'আয় ও ব্যয়ের উদ্বৃত্ত তহবিল' : 'আয়ের চেয়ে অতিরিক্ত ব্যয়'}
-                    </p>
+                    <p className="mt-2 text-3xl font-bold text-primary font-display tabular-nums">৳ {plain(summary.netSurplus)}</p>
+                    <p className="mt-1 text-xs text-muted">{summary.isSurplus ? 'আয় ও ব্যয়ের উদ্বৃত্ত তহবিল' : 'আয়ের চেয়ে অতিরিক্ত ব্যয়'}</p>
                   </div>
 
-                  <div className="rounded-[16px] border border-[#F8E1B9]/30 dark:border-amber-500/20 bg-[#FDF4E7]/60 dark:bg-amber-950/20 p-5 shadow-sm">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-[#B36B18] dark:text-amber-400">মোট শিক্ষার্থী বকেয়া</p>
-                    <p className="mt-2 text-3xl font-extrabold text-[#B36B18] dark:text-amber-300 font-['Anek_Bangla',sans-serif] tabular-nums">৳ {plain(summary.totalOutstandingDues)}</p>
-                    <p className="mt-1 text-xs text-[#B36B18] dark:text-amber-400">সকল শ্রেণির অনাদায়ী ফি</p>
+                  <div className="solid-panel rounded-2xl p-5">
+                    <p className="text-xs font-medium uppercase tracking-wider text-muted flex items-center gap-1.5">
+                      <svg className="h-3.5 w-3.5 text-status-warn shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                      </svg>
+                      মোট শিক্ষার্থী বকেয়া
+                    </p>
+                    <p className="mt-2 text-3xl font-bold text-primary font-display tabular-nums">৳ {plain(summary.totalOutstandingDues)}</p>
+                    <p className="mt-1 text-xs text-muted">সকল শ্রেণির অনাদায়ী ফি</p>
                   </div>
                 </div>
 
@@ -506,7 +508,7 @@ export default function AccountsPage() {
                             </div>
                             <div className="h-2 w-full rounded-full bg-[var(--surface-subtle)] overflow-hidden">
                               <div
-                                className="h-full bg-rose-500 rounded-full"
+                                className="h-full bg-accent rounded-full"
                                 style={{ width: `${Math.min(100, Number(eb.percentage))}%` }}
                               />
                             </div>
@@ -531,9 +533,9 @@ export default function AccountsPage() {
                                 ৳ {plain(ib.amount)} ({plain(ib.percentage)}%)
                               </span>
                             </div>
-                            <div className="h-2 w-full rounded-full bg-[var(--surface-subtle)] overflow-hidden">
+                            <div className="h-2 w-full rounded-full bg-subtle overflow-hidden">
                               <div
-                                className="h-full bg-emerald-500 rounded-full"
+                                className="h-full bg-primary rounded-full"
                                 style={{ width: `${Math.min(100, Number(ib.percentage))}%` }}
                               />
                             </div>
@@ -553,14 +555,14 @@ export default function AccountsPage() {
       {activeTab === 'expenses' && (
         <div className="space-y-6">
           {/* Filters */}
-          <Card className="p-4 bg-[var(--surface-subtle)]">
+          <Card className="p-4 bg-subtle">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 items-end">
               <div>
-                <label className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1">ব্যয়ের খাত</label>
+                <label className="block text-xs font-semibold text-muted mb-1">ব্যয়ের খাত</label>
                 <select
                   value={filterCatId}
                   onChange={(e) => setFilterCatId(e.target.value)}
-                  className="w-full rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink-primary)] focus:border-[#E8A317] focus:ring-2 focus:ring-[#E8A317]/25 focus:outline-none"
+                  className="w-full rounded-xl border border-hairline bg-surface px-3 py-2 text-sm text-primary focus-ring outline-none"
                 >
                   <option value="">সকল খাত</option>
                   {categories?.map((c) => (
@@ -572,22 +574,22 @@ export default function AccountsPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1">শুরুর তারিখ</label>
+                <label className="block text-xs font-semibold text-muted mb-1">শুরুর তারিখ</label>
                 <input
                   type="date"
                   value={filterStartDate}
                   onChange={(e) => setFilterStartDate(e.target.value)}
-                  className="w-full rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink-primary)] focus:border-[#E8A317] focus:ring-2 focus:ring-[#E8A317]/25 focus:outline-none"
+                  className="w-full rounded-xl border border-hairline bg-surface px-3 py-2 text-sm text-primary focus-ring outline-none"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1">শেষ তারিখ</label>
+                <label className="block text-xs font-semibold text-muted mb-1">শেষ তারিখ</label>
                 <input
                   type="date"
                   value={filterEndDate}
                   onChange={(e) => setFilterEndDate(e.target.value)}
-                  className="w-full rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink-primary)] focus:border-[#E8A317] focus:ring-2 focus:ring-[#E8A317]/25 focus:outline-none"
+                  className="w-full rounded-xl border border-hairline bg-surface px-3 py-2 text-sm text-primary focus-ring outline-none"
                 />
               </div>
 
@@ -606,7 +608,7 @@ export default function AccountsPage() {
                 </Button>
                 <Button
                   variant="secondary"
-                  className="flex-1 border-[#168754]/30 text-[#168754] dark:text-emerald-400 hover:bg-[#168754]/10"
+                  className="flex-1"
                   onClick={handleExportExpenses}
                   disabled={exporting}
                 >
@@ -625,16 +627,16 @@ export default function AccountsPage() {
                 <Table headers={['ভাউচার নং', 'তারিখ', 'ব্যয়ের খাত', 'বিবরণ ও প্রাপক', 'টাকার পরিমাণ', 'মাধ্যম', 'অ্যাকশন']}>
                   {expenses?.map((exp) => (
                     <tr key={exp.id}>
-                      <Td className="font-mono text-xs font-semibold text-[#0E3B2E] dark:text-[#E8A317]">{exp.voucherNumber}</Td>
-                      <Td className="text-[var(--ink-secondary)] text-xs">{exp.expenseDate}</Td>
-                      <Td className="font-medium text-[var(--ink-primary)]">{exp.categoryName}</Td>
+                      <Td className="font-mono text-xs font-semibold text-primary">{exp.voucherNumber}</Td>
+                      <Td className="text-muted text-xs">{exp.expenseDate}</Td>
+                      <Td className="font-medium text-primary">{exp.categoryName}</Td>
                       <Td>
-                        <p className="font-medium text-[var(--ink-primary)]">{exp.title}</p>
-                        <p className="text-xs text-[var(--ink-tertiary)]">
+                        <p className="font-medium text-primary">{exp.title}</p>
+                        <p className="text-xs text-muted">
                           প্রাপক: {exp.payeeName} {exp.referenceNo ? `| মেমো: ${exp.referenceNo}` : ''}
                         </p>
                       </Td>
-                      <Td className="font-bold text-[#C8372D] dark:text-rose-400 text-base font-['Anek_Bangla',sans-serif] tabular-nums">৳ {plain(exp.amount)}</Td>
+                      <Td className="font-bold text-primary text-base font-display tabular-nums">৳ {plain(exp.amount)}</Td>
                       <Td>
                         <Badge tone="gray">{exp.paymentMethodBangla}</Badge>
                       </Td>
@@ -651,7 +653,7 @@ export default function AccountsPage() {
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="text-[var(--semantic-danger)] hover:underline"
+                              className="text-status-bad hover:underline"
                               onClick={() => deleteExpense(exp.id)}
                             >
                               মুছুন
@@ -678,8 +680,8 @@ export default function AccountsPage() {
               <Table headers={['খাতের নাম', 'কোড', 'বিবরণ', 'অবস্থা', 'অ্যাকশন']}>
                 {categories?.map((c) => (
                   <tr key={c.id}>
-                    <Td className="font-semibold text-[var(--ink-primary)]">{c.name}</Td>
-                    <Td className="font-mono text-xs font-semibold text-[#0E3B2E] dark:text-[#E8A317]">{c.code}</Td>
+                    <Td className="font-semibold text-primary">{c.name}</Td>
+                    <Td className="font-mono text-xs font-semibold text-primary">{c.code}</Td>
                     <Td className="text-[var(--ink-secondary)]">{c.description || '—'}</Td>
                     <Td>
                       <Badge tone={c.active ? 'green' : 'gray'}>

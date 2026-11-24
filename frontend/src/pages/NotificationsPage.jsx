@@ -162,7 +162,7 @@ function TemplateModal({ initial, onDone, onClose }) {
             rows={4}
             value={values.templateBody}
             onChange={(e) => setValues({ ...values, templateBody: e.target.value })}
-            className="w-full rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-3 text-sm text-[var(--ink-primary)] focus:border-[#E8A317] focus:ring-2 focus:ring-[#E8A317]/25 focus:outline-none"
+            className="w-full rounded-xl border border-hairline bg-subtle p-3 text-sm text-primary placeholder:text-muted focus-ring outline-none"
             required
           />
         </div>
@@ -173,9 +173,9 @@ function TemplateModal({ initial, onDone, onClose }) {
             type="checkbox"
             checked={values.active}
             onChange={(e) => setValues({ ...values, active: e.target.checked })}
-            className="h-4 w-4 rounded border-gray-300 text-[#0E3B2E] focus:ring-[#E8A317]"
+            className="h-4 w-4 rounded border-hairline text-primary focus-ring"
           />
-          <label htmlFor="templateActive" className="text-sm font-medium text-[var(--ink-secondary)]">
+          <label htmlFor="templateActive" className="text-sm font-medium text-muted">
             এই টেমপ্লেট সক্রিয় রাখুন
           </label>
         </div>
@@ -368,7 +368,7 @@ function SendCampaignModal({ classes, templates, onDone, onClose }) {
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder="এসএমএস টেক্সট লিখুন..."
-            className="w-full rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-3 text-sm text-[var(--ink-primary)] focus:border-[#E8A317] focus:ring-2 focus:ring-[#E8A317]/25 focus:outline-none"
+            className="w-full rounded-xl border border-hairline bg-subtle p-3 text-sm text-primary placeholder:text-muted focus-ring outline-none"
             required
           />
         </div>
@@ -546,8 +546,8 @@ export default function NotificationsPage() {
           onClick={() => setActiveTab('campaign')}
           className={`border-b-2 px-5 py-2.5 text-sm font-semibold transition ${
             activeTab === 'campaign'
-              ? 'border-[#0E3B2E] dark:border-[#E8A317] text-[#0E3B2E] dark:text-[#E8A317]'
-              : 'border-transparent text-[var(--ink-secondary)] hover:border-[var(--border-hairline)] hover:text-[var(--ink-primary)]'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted hover:border-hairline hover:text-primary'
           }`}
         >
           বাল্ক এসএমএস প্রেরণ ও ক্যাম্পেইন
@@ -557,8 +557,8 @@ export default function NotificationsPage() {
           onClick={() => setActiveTab('templates')}
           className={`border-b-2 px-5 py-2.5 text-sm font-semibold transition ${
             activeTab === 'templates'
-              ? 'border-[#0E3B2E] dark:border-[#E8A317] text-[#0E3B2E] dark:text-[#E8A317]'
-              : 'border-transparent text-[var(--ink-secondary)] hover:border-[var(--border-hairline)] hover:text-[var(--ink-primary)]'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted hover:border-hairline hover:text-primary'
           }`}
         >
           মেসেজ টেমপ্লেটসমূহ ({templates?.length || 0})
@@ -568,8 +568,8 @@ export default function NotificationsPage() {
           onClick={() => setActiveTab('logs')}
           className={`border-b-2 px-5 py-2.5 text-sm font-semibold transition ${
             activeTab === 'logs'
-              ? 'border-[#0E3B2E] dark:border-[#E8A317] text-[#0E3B2E] dark:text-[#E8A317]'
-              : 'border-transparent text-[var(--ink-secondary)] hover:border-[var(--border-hairline)] hover:text-[var(--ink-primary)]'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted hover:border-hairline hover:text-primary'
           }`}
         >
           ডেলিভারি লগ ও কিউ
@@ -713,7 +713,7 @@ export default function NotificationsPage() {
                     value={campMessage}
                     onChange={(e) => setCampMessage(e.target.value)}
                     placeholder="এসএমএস টেক্সট লিখুন..."
-                    className="w-full rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-3 text-sm text-[var(--ink-primary)] focus:border-[#E8A317] focus:ring-2 focus:ring-[#E8A317]/25 focus:outline-none"
+                    className="w-full rounded-xl border border-hairline bg-subtle p-3 text-sm text-primary placeholder:text-muted focus-ring outline-none"
                     required
                   />
                 </div>
@@ -752,7 +752,7 @@ export default function NotificationsPage() {
                       <p className="text-[var(--ink-secondary)] font-mono line-clamp-2">{c.message}</p>
                       <div className="flex justify-between items-center pt-1 text-[var(--ink-tertiary)]">
                         <span>প্রাপক: {c.totalRecipients} জন</span>
-                        <span className="text-[#168754] dark:text-emerald-400 font-medium">সফল: {c.sentCount}</span>
+                        <span className="text-primary font-medium">সফল: {c.sentCount}</span>
                       </div>
                     </div>
                   ))}
@@ -773,7 +773,7 @@ export default function NotificationsPage() {
               {templates?.map((t) => (
                 <tr key={t.id}>
                   <Td className="font-semibold text-[var(--ink-primary)]">{t.name}</Td>
-                  <Td className="font-mono text-xs text-[#0E3B2E] dark:text-[#E8A317] font-semibold">{t.code}</Td>
+                  <Td className="font-mono text-xs text-primary font-semibold">{t.code}</Td>
                   <Td>{getCategoryBadge(t.category)}</Td>
                   <Td className="text-xs text-[var(--ink-secondary)] max-w-xs truncate">{t.templateBody}</Td>
                   <Td>

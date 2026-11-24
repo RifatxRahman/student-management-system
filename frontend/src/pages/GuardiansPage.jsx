@@ -19,7 +19,7 @@ function ChildrenModal({ guardian, onClose }) {
             {data?.children.map((child) => (
               <li key={child.studentId} className="flex items-center justify-between gap-3 px-3 py-2">
                 <div>
-                  <Link to={`/students/${child.studentId}`} className="text-sm font-semibold text-[var(--ink-primary)] hover:text-[#E8A317] dark:hover:text-[#F0B232] transition">
+                  <Link to={`/students/${child.studentId}`} className="text-sm font-semibold text-primary hover:underline transition">
                     {child.fullName}
                   </Link>
                   <p className="text-xs text-[var(--ink-secondary)]">

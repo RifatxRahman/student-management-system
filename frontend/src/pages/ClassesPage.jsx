@@ -66,7 +66,7 @@ export default function ClassesPage() {
                   <Td>
                     <Link
                       to={`/classes/${schoolClass.id}`}
-                      className="font-semibold text-[#0E3B2E] dark:text-[#E8A317] hover:underline"
+                      className="font-semibold text-primary hover:underline"
                     >
                       {schoolClass.name}
                     </Link>

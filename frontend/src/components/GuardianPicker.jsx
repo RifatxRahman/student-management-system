@@ -19,14 +19,14 @@ export default function GuardianPicker({ onSelect }) {
       {debounced.length >= 2 && (
         <LoadState loading={search.loading} error={search.error}>
           {search.data?.length === 0 ? (
-            <p className="text-sm text-[var(--ink-secondary)]">কাউকে পাওয়া যায়নি।</p>
+            <p className="text-sm text-muted">কাউকে পাওয়া যায়নি।</p>
           ) : (
-            <ul className="divide-y divide-[var(--border-hairline)] rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)]">
+            <ul className="divide-y divide-hairline rounded-xl border border-hairline bg-subtle">
               {search.data?.map((g) => (
                 <li key={g.id} className="flex items-center justify-between gap-3 px-3 py-2">
                   <div>
-                    <p className="text-sm font-medium text-[var(--ink-primary)]">{g.fullName}</p>
-                    <p className="text-xs text-[var(--ink-secondary)]">{g.phone}</p>
+                    <p className="text-sm font-medium text-primary">{g.fullName}</p>
+                    <p className="text-xs text-muted font-mono tabular-nums">{g.phone}</p>
                   </div>
                   <Button size="sm" variant="secondary" onClick={() => onSelect(g)}>
                     বাছুন

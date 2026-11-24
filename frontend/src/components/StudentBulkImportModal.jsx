@@ -179,19 +179,19 @@ export default function StudentBulkImportModal({ onClose, onSuccess }) {
             />
 
             <div>
-              <label className="block text-sm font-semibold text-[var(--ink-primary)] mb-1">
+              <label className="block text-sm font-semibold text-primary mb-1">
                 এক্সেল ফাইল নির্বাচন করুন (.xlsx বা .xls) *
               </label>
               <input
                 type="file"
                 accept=".xlsx, .xls"
                 onChange={(e) => setFile(e.target.files[0] || null)}
-                className="mt-1 block w-full rounded-[10px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-3 py-2 text-sm text-[var(--ink-secondary)] file:mr-3 file:rounded-md file:border-0 file:bg-[#E8A317]/20 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-[#E8A317] dark:file:text-[#F0B232] hover:file:bg-[#E8A317]/30"
+                className="mt-1 block w-full rounded-xl border border-hairline bg-subtle px-3 py-2 text-sm text-muted file:mr-3 file:rounded-lg file:border-0 file:bg-accent file:px-3 file:py-1 file:text-xs file:font-medium file:text-accent-contrast hover:file:opacity-90"
                 required
               />
             </div>
 
-            <div className="mt-6 flex justify-end gap-2 border-t border-[var(--border-hairline)] pt-4">
+            <div className="mt-6 flex justify-end gap-2 border-t border-hairline pt-4">
               <Button variant="secondary" onClick={onClose} disabled={loading}>
                 বাতিল
               </Button>

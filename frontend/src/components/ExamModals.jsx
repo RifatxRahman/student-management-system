@@ -72,7 +72,7 @@ export function ExamCreateModal({ onDone, onClose }) {
         <label className="flex items-start gap-2 text-sm text-[var(--ink-secondary)] cursor-pointer">
           <input
             type="checkbox"
-            className="mt-1 rounded border-[var(--border-hairline)] text-[#0E3B2E] focus:ring-[#E8A317]"
+            className="mt-1 rounded border-hairline text-primary focus-ring"
             checked={values.copySubjects}
             onChange={(event) => setValues((current) => ({ ...current, copySubjects: event.target.checked }))}
           />
@@ -173,7 +173,7 @@ export function SubjectAddModal({ exam, existingSubjectIds, onDone, onClose }) {
         <label className="flex items-center gap-2 text-sm text-[var(--ink-secondary)] cursor-pointer">
           <input
             type="checkbox"
-            className="rounded border-[var(--border-hairline)] text-[#0E3B2E] focus:ring-[#E8A317]"
+            className="rounded border-hairline text-primary focus-ring"
             checked={values.optional}
             onChange={(event) => setValues((current) => ({ ...current, optional: event.target.checked }))}
           />
@@ -234,7 +234,7 @@ export function SubjectEditModal({ subject, onDone, onClose }) {
         <label className="flex items-center gap-2 text-sm text-[var(--ink-secondary)] cursor-pointer">
           <input
             type="checkbox"
-            className="rounded border-[var(--border-hairline)] text-[#0E3B2E] focus:ring-[#E8A317]"
+            className="rounded border-hairline text-primary focus-ring"
             checked={values.optional}
             onChange={(event) => setValues((current) => ({ ...current, optional: event.target.checked }))}
           />

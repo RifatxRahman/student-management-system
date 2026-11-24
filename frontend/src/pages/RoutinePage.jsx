@@ -143,7 +143,7 @@ export default function RoutinePage() {
                   </div>
                   <div className="flex gap-4 text-xs">
                     <span className="font-medium text-[var(--ink-secondary)]">মোট শিক্ষক: <strong className="text-[var(--ink-primary)]">{workload.data?.totalTeachers}</strong></span>
-                    <span className="font-medium text-[var(--ink-secondary)]">মোট বরাদ্দকৃত পিরিয়ড: <strong className="text-[#E8A317] dark:text-[#F0B232] font-bold">{workload.data?.totalAssignedPeriods}</strong></span>
+                    <span className="font-medium text-[var(--ink-secondary)]">মোট বরাদ্দকৃত পিরিয়ড: <strong className="text-primary font-bold font-display tabular-nums">{workload.data?.totalAssignedPeriods}</strong></span>
                   </div>
                 </div>
                 <Table headers={['শিক্ষক ও আইডি', 'পদবি', 'মোট ক্লাস (সপ্তাহে)', 'শনি', 'রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহঃ', 'অবস্থা']}>
@@ -194,7 +194,7 @@ export default function RoutinePage() {
                     {isAdmin && (
                       <>
                         {' '}
-                        <Link to="/routine/setup" className="font-medium text-[#0E3B2E] hover:underline">
+                        <Link to="/routine/setup" className="font-medium text-primary hover:underline">
                           রুম ও পিরিয়ড পাতা থেকে বানান
                         </Link>
                       </>

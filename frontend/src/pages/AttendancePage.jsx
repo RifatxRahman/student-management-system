@@ -6,37 +6,65 @@ import { ATTENDANCE_STATUSES, todayISO } from '../utils/format.js'
 
 const MIN_REASON = 5
 
-// বাছা বোতামের রং (Tailwind-এর ক্লাস পুরোটা লেখা থাকতে হয়, তাই আলাদা করে লেখা)
-const ACTIVE_STYLES = {
-  PRESENT: 'bg-[#168754] text-white font-semibold shadow-xs',
-  ABSENT: 'bg-[#C8372D] text-white font-semibold shadow-xs',
-  LATE: 'bg-[#B36B18] text-white font-semibold shadow-xs',
-  LEAVE: 'bg-[#0E3B2E] dark:bg-[#1D4B3C] text-white font-semibold shadow-xs border border-emerald-400/30',
-}
-const IDLE_STYLE =
-  'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] border border-[var(--border-hairline)] hover:bg-[var(--surface-hover)] hover:text-[var(--ink-primary)] font-semibold'
-
+// বাছা বোতামের স্ট্যাটাস আইকন ও স্টাইল
 function clean(text) {
   return (text ?? '').trim()
 }
 
 function StatusButtons({ value, disabled, onChange }) {
+  const getIcon = (statusValue, isSelected) => {
+    switch (statusValue) {
+      case 'PRESENT':
+        return (
+          <svg className={`h-3.5 w-3.5 shrink-0 ${isSelected ? 'text-status-ok' : 'text-status-ok/70'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+          </svg>
+        )
+      case 'ABSENT':
+        return (
+          <svg className={`h-3.5 w-3.5 shrink-0 ${isSelected ? 'text-status-bad' : 'text-status-bad/70'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        )
+      case 'LATE':
+        return (
+          <svg className={`h-3.5 w-3.5 shrink-0 ${isSelected ? 'text-status-warn' : 'text-status-warn/70'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        )
+      case 'LEAVE':
+        return (
+          <svg className="h-3.5 w-3.5 shrink-0 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+        )
+      default:
+        return null
+    }
+  }
+
   return (
     <div className="flex flex-wrap gap-1.5" role="group" aria-label="হাজিরার অবস্থা">
-      {ATTENDANCE_STATUSES.map((status) => (
-        <button
-          key={status.value}
-          type="button"
-          disabled={disabled}
-          aria-pressed={value === status.value}
-          onClick={() => onChange(status.value)}
-          className={`rounded-lg px-3 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-60 ${
-            value === status.value ? ACTIVE_STYLES[status.value] : IDLE_STYLE
-          }`}
-        >
-          {status.label}
-        </button>
-      ))}
+      {ATTENDANCE_STATUSES.map((status) => {
+        const isSelected = value === status.value
+        return (
+          <button
+            key={status.value}
+            type="button"
+            disabled={disabled}
+            aria-pressed={isSelected}
+            onClick={() => onChange(status.value)}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition duration-150 focus-ring disabled:cursor-not-allowed disabled:opacity-40 ${
+              isSelected
+                ? 'bg-accent text-accent-contrast shadow-xs'
+                : 'bg-subtle text-muted border border-hairline hover:bg-strong hover:text-primary'
+            }`}
+          >
+            {getIcon(status.value, isSelected)}
+            <span>{status.label}</span>
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -151,14 +179,14 @@ function SheetEditor({ sheet, onSaved }) {
       ) : (
         <>
           <Card>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-4 py-3">
               <div className="flex flex-wrap gap-2">
                 <Badge tone="green">উপস্থিত {counts.PRESENT}</Badge>
                 <Badge tone="red">অনুপস্থিত {counts.ABSENT}</Badge>
                 <Badge tone="amber">দেরি {counts.LATE}</Badge>
-                <Badge tone="brand">ছুটি {counts.LEAVE}</Badge>
+                <Badge tone="gray">ছুটি {counts.LEAVE}</Badge>
                 {sheet.finalized && <Badge tone="red">লক করা (Finalized)</Badge>}
-                {unmarked > 0 && <Badge>বাকি {unmarked}</Badge>}
+                {unmarked > 0 && <Badge tone="gray">বাকি {unmarked}</Badge>}
               </div>
               {!locked && unmarked > 0 && (
                 <Button variant="secondary" size="sm" onClick={markRestPresent}>
@@ -167,19 +195,19 @@ function SheetEditor({ sheet, onSaved }) {
               )}
             </div>
 
-            <ul className="divide-y divide-[var(--border-hairline)]">
+            <ul className="divide-y divide-hairline">
               {rows.map((row) => {
                 const current = draft[row.enrollmentId]
                 return (
                   <li key={row.enrollmentId} className="space-y-2 px-4 py-3">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
-                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--surface-subtle)] border border-[var(--border-hairline)] text-sm font-bold text-[var(--ink-primary)] font-['Anek_Bangla',sans-serif] tabular-nums">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-subtle border border-hairline text-sm font-bold text-primary font-display tabular-nums">
                           {row.rollNumber}
                         </span>
                         <div>
-                          <p className="text-sm font-semibold text-[var(--ink-primary)]">{row.studentName}</p>
-                          <p className="font-mono text-xs text-[var(--ink-secondary)]">{row.studentCode}</p>
+                          <p className="text-sm font-semibold text-primary">{row.studentName}</p>
+                          <p className="font-mono text-xs text-muted">{row.studentCode}</p>
                         </div>
                       </div>
                       <StatusButtons
@@ -197,7 +225,7 @@ function SheetEditor({ sheet, onSaved }) {
                         onChange={(event) => setRemark(row.enrollmentId, event.target.value)}
                         placeholder="মন্তব্য (ঐচ্ছিক)"
                         aria-label={`${row.studentName}-এর মন্তব্য`}
-                        className="block w-full min-h-[38px] rounded-[10px] border border-[var(--border-hairline)] px-3 py-1.5 text-sm bg-[var(--surface-subtle)] text-[var(--ink-primary)] placeholder-[var(--ink-tertiary)] outline-none focus:border-[#E8A317] focus:ring-2 focus:ring-[#E8A317]/25 disabled:opacity-50"
+                        className="block w-full min-h-10 rounded-xl border border-hairline px-3.5 py-2 text-sm bg-subtle text-primary placeholder:text-muted outline-none focus-ring disabled:opacity-50"
                       />
                     )}
                   </li>
@@ -224,9 +252,9 @@ function SheetEditor({ sheet, onSaved }) {
                 </>
               )}
               {error && <Alert>{error}</Alert>}
-              {unmarked > 0 && <p className="text-xs text-[var(--ink-secondary)] font-medium">সবার হাজিরা বাছা বাকি: {unmarked} জন।</p>}
+              {unmarked > 0 && <p className="text-xs text-muted font-medium">সবার হাজিরা বাছা বাকি: {unmarked} জন।</p>}
               {counts.ABSENT > 0 && (
-                <p className="text-xs text-[var(--ink-secondary)]">
+                <p className="text-xs text-muted">
                   অনুপস্থিত শিক্ষার্থীর প্রধান অভিভাবকের জন্য একটা বার্তা জমা হবে (Admin পরে পাঠাবেন)।
                 </p>
               )}
@@ -313,7 +341,7 @@ export default function AttendancePage() {
               <button
                 type="button"
                 onClick={() => changeDate(today)}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E8A317] dark:text-[#F0B232] hover:underline focus-ring-apple rounded px-1 py-0.5"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-muted hover:text-primary hover:underline focus-ring rounded-lg px-2 py-1"
               >
                 <span aria-hidden="true">📅</span> আজকের তারিখ নির্বাচন করুন
               </button>

@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router'
 import { useAuth } from '../auth/useAuth.js'
+import { useTheme } from '../hooks/useTheme.js'
 import { roleLabel } from '../utils/format.js'
 import { Badge, Button } from './ui.jsx'
 
@@ -231,26 +232,26 @@ const LINKS = [
 
 export default function Sidebar({ open, onClose }) {
   const { user, logout } = useAuth()
+  const { theme, toggleTheme } = useTheme()
   const items = LINKS.filter((link) => !link.roles || link.roles.includes(user.role))
 
   return (
     <>
       {open && (
         <div
-          className="fixed inset-0 z-30 bg-black/55 backdrop-blur-sm lg:hidden transition-opacity"
+          className="fixed inset-0 z-30 bg-black/40 backdrop-blur-[2px] lg:hidden transition-opacity"
           onClick={onClose}
         />
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-[264px] flex-col border-r border-[#164E3D] bg-[#0E3B2E] text-[#F3F5F2] transition-transform duration-200 lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex w-[264px] flex-col crisp-panel border-r border-hairline text-primary transition-transform duration-200 lg:translate-x-0 ${
           open ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        {/* Header with Bengali School Brand Mark in Marigold */}
-        <div className="flex items-center gap-3 border-b border-[#164E3D] px-5 py-4 shrink-0">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[#164E3D] border border-[#1F634E] text-[#E8A317] shadow-sm">
-            {/* Geometric Marigold emblem: open book & torch flame */}
+        {/* Header with Monochrome Emblem */}
+        <div className="flex items-center gap-3 border-b border-hairline px-5 py-4 shrink-0">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-contrast shadow-xs">
             <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor">
               <path
                 strokeLinecap="round"
@@ -261,15 +262,15 @@ export default function Sidebar({ open, onClose }) {
             </svg>
           </div>
           <div className="min-w-0">
-            <p className="truncate text-[15px] font-bold text-white tracking-normal font-['Anek_Bangla',sans-serif]">
+            <p className="truncate text-[15px] font-bold text-primary tracking-normal font-display">
               School Management
             </p>
-            <p className="truncate text-xs text-[#F3F5F2]/75">স্কুল পরিচালনা ব্যবস্থা</p>
+            <p className="truncate text-xs text-muted">স্কুল পরিচালনা ব্যবস্থা</p>
           </div>
         </div>
 
-        {/* Navigation list with 42px rows, active marigold dot marker, slim scrollbar */}
-        <nav className="flex-1 space-y-0.5 overflow-y-auto px-2.5 py-3 sidebar-scroll">
+        {/* Navigation list with 44px rows, active monochrome fill, slim scrollbar */}
+        <nav className="flex-1 space-y-1 overflow-y-auto px-2.5 py-3 sidebar-scroll">
           {items.map((item) => (
             <NavLink
               key={item.to}
@@ -277,55 +278,63 @@ export default function Sidebar({ open, onClose }) {
               end={item.end}
               onClick={onClose}
               className={({ isActive }) =>
-                `group flex min-h-[42px] items-center gap-3 rounded-[10px] px-3 py-2 text-[15px] font-medium transition-colors duration-150 focus-ring-apple-dark ${
+                `group flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors duration-150 focus-ring ${
                   isActive
-                    ? 'bg-[#1F634E] text-white font-semibold'
-                    : 'text-[#F3F5F2]/80 hover:bg-[#164E3D] hover:text-white'
+                    ? 'bg-accent text-accent-contrast font-medium'
+                    : 'text-muted hover:bg-subtle hover:text-primary font-normal'
                 }`
               }
             >
               {({ isActive }) => (
                 <>
-                  <span
-                    className={`shrink-0 transition-colors ${
-                      isActive ? 'text-[#E8A317]' : 'text-[#F3F5F2]/65 group-hover:text-white'
-                    }`}
-                  >
+                  <span className={`shrink-0 transition-colors ${isActive ? 'text-accent-contrast' : 'text-muted group-hover:text-primary'}`}>
                     {item.icon}
                   </span>
                   <span className="flex-1 truncate">{item.label}</span>
-                  {isActive && (
-                    <span
-                      className="h-2 w-2 rounded-full bg-[#E8A317] shrink-0"
-                      aria-hidden="true"
-                    />
-                  )}
                 </>
               )}
             </NavLink>
           ))}
         </nav>
 
-        {/* Footer with high-contrast text and crisp logout button */}
-        <div className="space-y-3 border-t border-[#164E3D] bg-[#0A2E24] p-4 shrink-0">
-          <div>
-            <p className="truncate text-sm font-semibold text-white">{user.fullName}</p>
-            <div className="mt-1 flex items-center gap-2">
-              <Badge tone="brand">{roleLabel(user.role)}</Badge>
-              <span className="truncate text-xs text-[#F3F5F2]/65 font-mono">{user.username}</span>
+        {/* Footer with crisp typography, theme toggle, and logout button */}
+        <div className="space-y-3 border-t border-hairline p-4 shrink-0 bg-transparent">
+          <div className="flex items-center justify-between">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-primary">{user.fullName}</p>
+              <div className="mt-1 flex items-center gap-2">
+                <Badge tone="gray">{roleLabel(user.role)}</Badge>
+                <span className="truncate text-xs text-muted font-mono">{user.username}</span>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label="থিম পরিবর্তন"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-hairline bg-subtle text-muted hover:text-primary transition-colors focus-ring shrink-0 ml-2"
+            >
+              {theme === 'dark' ? (
+                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                </svg>
+              ) : (
+                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                </svg>
+              )}
+            </button>
           </div>
           <NavLink
             to="/change-password"
             onClick={onClose}
-            className="block text-xs text-[#F3F5F2]/80 hover:text-[#E8A317] transition-colors"
+            className="block text-xs text-muted hover:text-primary transition-colors"
           >
             পাসওয়ার্ড বদলান
           </NavLink>
           <Button
             variant="secondary"
             size="sm"
-            className="w-full bg-transparent hover:bg-[#164E3D] text-[#F3F5F2] border border-[#F3F5F2]/25 font-semibold focus-ring-apple-dark"
+            className="w-full"
             onClick={logout}
           >
             লগআউট
