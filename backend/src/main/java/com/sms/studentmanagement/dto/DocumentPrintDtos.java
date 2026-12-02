@@ -254,4 +254,36 @@ public final class DocumentPrintDtos {
             int dayOffDays,
             List<TeacherMonthlyReportRow> rows) {
     }
+
+    // ---------- Phase 5: Student ID Cards ----------
+    public record IdCardStudentRow(
+            Long enrollmentId,
+            Long studentId,
+            String studentCode,
+            String fullName,
+            boolean hasPhoto,
+            String fatherName,
+            String motherName,
+            String phone,
+            LocalDate dateOfBirth,
+            String address,
+            String className,
+            Long sectionId,
+            String sectionName,
+            String medium,
+            String shift,
+            String groupName,
+            int rollNumber,
+            int qrSize,
+            String qrPathData) {
+    }
+
+    public record IdCardBundleResponse(
+            InstitutionResponse institution,
+            DocumentTemplateResponse template,
+            String sessionName,
+            String className,
+            String sectionName,
+            List<IdCardStudentRow> students) {
+    }
 }

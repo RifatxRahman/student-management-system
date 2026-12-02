@@ -4,6 +4,7 @@ import com.sms.studentmanagement.dto.DocumentPrintDtos.AdmitBundleResponse;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.CombinedMarksheetBundleResponse;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.DueListResponse;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.FeeReceiptBundleResponse;
+import com.sms.studentmanagement.dto.DocumentPrintDtos.IdCardBundleResponse;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.MarksheetBundleResponse;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.ResultSummaryResponse;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.TeacherMonthlyReportResponse;
@@ -104,6 +105,20 @@ public class DocumentPrintController {
             @RequestParam(required = false) Long institutionId,
             @RequestParam(required = false) Long templateId) {
         return printService.getTeacherMonthlyReport(year, month, institutionId, templateId);
+    }
+
+    @GetMapping("/id-cards")
+    public IdCardBundleResponse idCards(
+            Authentication authentication,
+            @RequestParam Long sessionId,
+            @RequestParam Long classId,
+            @RequestParam(required = false) Long sectionId,
+            @RequestParam(required = false) Long institutionId,
+            @RequestParam(required = false) Long templateId) {
+        boolean isStaff = authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_STAFF".equals(a.getAuthority()));
+        return printService.getIdCardBundle(
+                Actor.from(authentication), isStaff, sessionId, classId, sectionId, institutionId, templateId);
     }
 
     @GetMapping("/students/{studentId}/photo")

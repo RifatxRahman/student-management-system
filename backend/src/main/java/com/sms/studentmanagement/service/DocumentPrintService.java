@@ -13,6 +13,8 @@ import com.sms.studentmanagement.dto.DocumentPrintDtos.DueListResponse;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.DueListStudentRow;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.FeeReceiptBundleResponse;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.GenderCount;
+import com.sms.studentmanagement.dto.DocumentPrintDtos.IdCardBundleResponse;
+import com.sms.studentmanagement.dto.DocumentPrintDtos.IdCardStudentRow;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.MarksheetBundleResponse;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.MarksheetStudentRow;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.ResultSummaryClassRow;
@@ -75,6 +77,8 @@ import com.sms.studentmanagement.repository.TeacherRepository;
 import com.sms.studentmanagement.security.Actor;
 import com.sms.studentmanagement.util.GradeBand;
 import com.sms.studentmanagement.util.MeritRanker;
+import com.sms.studentmanagement.util.QrCodeSvg;
+import com.sms.studentmanagement.util.QrCodeSvg.QrData;
 import com.sms.studentmanagement.util.ResultCalculator;
 import com.sms.studentmanagement.util.ResultCalculator.SubjectInput;
 import com.sms.studentmanagement.util.ResultCalculator.SubjectResult;
@@ -1005,6 +1009,82 @@ public class DocumentPrintService {
                 totalDays,
                 workingDays,
                 dayOffDays,
+                rows);
+    }
+
+    @Transactional(readOnly = true)
+    public IdCardBundleResponse getIdCardBundle(
+            Actor actor, boolean isStaff, Long sessionId, Long classId, Long sectionId, Long institutionId, Long templateId) {
+        if (!actor.admin() && !isStaff) {
+            if (sectionId == null) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "সেকশন বাছুন");
+            }
+            Teacher teacher = access.activeTeacher(actor);
+            if (!assignmentRepository.existsByTeacherIdAndSessionIdAndSectionId(
+                    teacher.getId(), sessionId, sectionId)) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "এই সেকশনের তথ্য দেখার অনুমতি আপনার নেই");
+            }
+        }
+
+        AcademicSession session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new NotFoundException("শিক্ষাবর্ষ পাওয়া যায়নি"));
+        SchoolClass schoolClass = classRepository.findById(classId)
+                .orElseThrow(() -> new NotFoundException("শ্রেণি পাওয়া যায়নি"));
+        Section selectedSection = sectionId != null ? sectionRepository.findById(sectionId).orElse(null) : null;
+
+        Institution institution = resolveInstitutionForSection(institutionId, sectionId);
+        DocumentTemplateResponse template = templateService.resolveTemplate(
+                institution.getId(), DocumentType.STUDENT_ID_CARD, templateId);
+
+        List<Enrollment> enrollments = sectionId != null
+                ? enrollmentRepository.findBySessionIdAndSectionIdAndStatus(
+                        sessionId, sectionId, EnrollmentStatus.ACTIVE)
+                : enrollmentRepository.findInClassAndSession(
+                        sessionId, classId, EnrollmentStatus.ACTIVE);
+
+        List<Long> studentIds = enrollments.stream().map(e -> e.getStudent().getId()).distinct().toList();
+        Map<Long, Parents> parentsMap = studentIds.isEmpty() ? Map.of() : loadParents(studentIds);
+
+        List<IdCardStudentRow> rows = enrollments.stream()
+                .sorted(Comparator.comparing((Enrollment e) -> e.getSection().getName())
+                        .thenComparingInt(Enrollment::getRollNumber))
+                .map(e -> {
+                    Student st = e.getStudent();
+                    Section sec = e.getSection();
+                    Parents parents = parentsMap.getOrDefault(st.getId(), new Parents(null, null));
+                    String medium = sec.getMedium() != null ? sec.getMedium() : institution.getDefaultMedium();
+                    String shift = sec.getShift() != null ? sec.getShift() : institution.getDefaultShift();
+                    String group = e.getGroupName() != null ? e.getGroupName() : sec.getGroupName();
+                    QrData qr = QrCodeSvg.generate(st.getStudentCode());
+                    return new IdCardStudentRow(
+                            e.getId(),
+                            st.getId(),
+                            st.getStudentCode(),
+                            st.getFullName(),
+                            st.getPhotoPath() != null && !st.getPhotoPath().isBlank(),
+                            parents.father(),
+                            parents.mother(),
+                            st.getPhone(),
+                            st.getDateOfBirth(),
+                            st.getAddress(),
+                            schoolClass.getName(),
+                            sec.getId(),
+                            sec.getName(),
+                            medium,
+                            shift,
+                            group,
+                            e.getRollNumber(),
+                            qr.size(),
+                            qr.pathData());
+                })
+                .toList();
+
+        return new IdCardBundleResponse(
+                InstitutionResponse.from(institution),
+                template,
+                session.getName(),
+                schoolClass.getName(),
+                selectedSection != null ? selectedSection.getName() : "সকল সেকশন",
                 rows);
     }
 

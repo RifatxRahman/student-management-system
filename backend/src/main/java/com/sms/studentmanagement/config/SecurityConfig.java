@@ -76,6 +76,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/documents/students/*/photo").authenticated()
                         .requestMatchers("/api/documents/due-list", "/api/documents/invoices/*/receipt-bundle")
                         .hasAnyRole("ADMIN", "ACCOUNTANT", "STAFF")
+                        .requestMatchers("/api/documents/id-cards")
+                        .hasAnyRole("ADMIN", "TEACHER", "STAFF")
                         .requestMatchers("/api/certificates/**").hasAnyRole("ADMIN", "STAFF")
                         .requestMatchers("/api/documents/teacher-attendance-report").hasRole("ADMIN")
                         .requestMatchers("/api/documents/**")

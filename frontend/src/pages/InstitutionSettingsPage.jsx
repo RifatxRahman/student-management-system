@@ -4,6 +4,7 @@ import AdmitCard from '../components/print/AdmitCard.jsx'
 import CombinedMarksheet from '../components/print/CombinedMarksheet.jsx'
 import Marksheet from '../components/print/Marksheet.jsx'
 import SeatPlanCard from '../components/print/SeatPlan.jsx'
+import StudentIdCardPrint from '../components/print/StudentIdCardPrint.jsx'
 import { useInstitutionAssets } from '../components/print/printUtils.js'
 import {
   Alert,
@@ -32,6 +33,7 @@ const DOC_TYPES = [
   { value: 'TESTIMONIAL', label: 'প্রশংসাপত্র (Testimonial)' },
   { value: 'TRANSFER_CERTIFICATE', label: 'ছাড়পত্র (Transfer Certificate)' },
   { value: 'BONAFIDE_CERTIFICATE', label: 'প্রত্যয়নপত্র (Bonafide / Studentship)' },
+  { value: 'STUDENT_ID_CARD', label: 'শিক্ষার্থী আইডি কার্ড (ID Card)' },
 ]
 
 const ASSET_SLOTS = [
@@ -686,12 +688,13 @@ function TemplateStudioTab({ institutions }) {
                       ['showInstructions', 'পরীক্ষার নির্দেশাবলী'],
                     ]
                   : []),
-                ...(docType === 'DUE_LIST'
+                ...(docType === 'DUE_LIST' || docType === 'STUDENT_ID_CARD'
                   ? [['showPhone', 'অভিভাবকের মোবাইল নম্বর']]
                   : []),
                 ...(docType === 'TESTIMONIAL' ||
                 docType === 'TRANSFER_CERTIFICATE' ||
                 docType === 'BONAFIDE_CERTIFICATE' ||
+                docType === 'STUDENT_ID_CARD' ||
                 docType === 'MARKSHEET'
                   ? [['showQr', 'QR ভেরিফিকেশন কোড']]
                   : []),
@@ -906,6 +909,22 @@ function TemplateStudioTab({ institutions }) {
                   exams={SAMPLE_COMBINED_EXAMS}
                   gradeScale={SAMPLE_GRADE_SCALE}
                   student={SAMPLE_COMBINED_STUDENT}
+                  template={previewTemplateObj}
+                  assets={assets}
+                />
+              </div>
+            )}
+            {docType === 'STUDENT_ID_CARD' && (
+              <div className="max-w-sm mx-auto">
+                <StudentIdCardPrint
+                  institution={activeInst}
+                  sessionName="2025"
+                  student={{
+                    ...SAMPLE_ADMIT_STUDENT,
+                    phone: '01711-000000',
+                    qrSize: 0,
+                    qrPathData: '',
+                  }}
                   template={previewTemplateObj}
                   assets={assets}
                 />

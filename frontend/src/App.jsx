@@ -37,8 +37,11 @@ const CombinedMarksheetPage = lazy(() => import('./pages/CombinedMarksheetPage.j
 const DueListPage = lazy(() => import('./pages/DueListPage.jsx'))
 const FeeReceiptPage = lazy(() => import('./pages/FeeReceiptPage.jsx'))
 const InstitutionSettingsPage = lazy(() => import('./pages/InstitutionSettingsPage.jsx'))
+const PhotoHealthPage = lazy(() => import('./pages/PhotoHealthPage.jsx'))
+const ReportsPage = lazy(() => import('./pages/ReportsPage.jsx'))
 const ResultSummaryPage = lazy(() => import('./pages/ResultSummaryPage.jsx'))
 const SeatPlanPage = lazy(() => import('./pages/SeatPlanPage.jsx'))
+const StudentIdCardsPage = lazy(() => import('./pages/StudentIdCardsPage.jsx'))
 const VerifyCertificatePage = lazy(() => import('./pages/VerifyCertificatePage.jsx'))
 const SessionsPage = lazy(() => import('./pages/SessionsPage.jsx'))
 const StudentDetailPage = lazy(() => import('./pages/StudentDetailPage.jsx'))
@@ -157,6 +160,14 @@ export default function App() {
         element={
           <Only roles={['ADMIN', 'STAFF']}>
             <CertificatePrintPage />
+          </Only>
+        }
+      />
+      <Route
+        path="/documents/id-cards"
+        element={
+          <Only roles={['ADMIN', 'TEACHER', 'STAFF']}>
+            <StudentIdCardsPage />
           </Only>
         }
       />
@@ -363,6 +374,15 @@ export default function App() {
           element={
             <Only roles={['ADMIN', 'STAFF']}>
               <CertificatesPage />
+            </Only>
+          }
+        />
+        <Route path="reports" element={<ReportsPage />} />
+        <Route
+          path="photo-health"
+          element={
+            <Only roles={ADMIN}>
+              <PhotoHealthPage />
             </Only>
           }
         />
