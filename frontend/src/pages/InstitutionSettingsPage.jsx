@@ -26,6 +26,9 @@ const DOC_TYPES = [
   { value: 'RESULT_SUMMARY', label: 'ফলাফল সামারি (Boys/Girls)' },
   { value: 'ADMIT_CARD', label: 'প্রবেশপত্র (Admit Card)' },
   { value: 'SEAT_PLAN', label: 'আসন বিন্যাস (Seat Plan)' },
+  { value: 'FEE_RECEIPT', label: 'ফি রসিদ (Money Receipt)' },
+  { value: 'DUE_LIST', label: '১২ মাসের বকেয়া তালিকা (Due List)' },
+  { value: 'TEACHER_ATTENDANCE_REPORT', label: 'শিক্ষক মাসিক হাজিরা রিপোর্ট' },
   { value: 'TESTIMONIAL', label: 'প্রশংসাপত্র (Testimonial)' },
   { value: 'TRANSFER_CERTIFICATE', label: 'ছাড়পত্র (Transfer Certificate)' },
 ]
@@ -682,6 +685,9 @@ function TemplateStudioTab({ institutions }) {
                       ['showInstructions', 'পরীক্ষার নির্দেশাবলী'],
                     ]
                   : []),
+                ...(docType === 'DUE_LIST'
+                  ? [['showPhone', 'অভিভাবকের মোবাইল নম্বর']]
+                  : []),
               ].map(([key, label]) => (
                 <label key={key} className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -700,6 +706,8 @@ function TemplateStudioTab({ institutions }) {
             docType === 'COMBINED_MARKSHEET' ||
             docType === 'RESULT_SHEET' ||
             docType === 'RESULT_SUMMARY' ||
+            docType === 'FEE_RECEIPT' ||
+            docType === 'TEACHER_ATTENDANCE_REPORT' ||
             docType === 'ADMIT_CARD') && (
             <div className="grid gap-2 sm:grid-cols-2">
               <TextField
@@ -707,7 +715,10 @@ function TemplateStudioTab({ institutions }) {
                 value={cfg.leftSignatureLabel || ''}
                 onChange={(e) => setCfgVal('leftSignatureLabel', e.target.value)}
               />
-              {docType !== 'ADMIT_CARD' && docType !== 'RESULT_SUMMARY' && (
+              {docType !== 'ADMIT_CARD' &&
+                docType !== 'RESULT_SUMMARY' &&
+                docType !== 'FEE_RECEIPT' &&
+                docType !== 'TEACHER_ATTENDANCE_REPORT' && (
                 <TextField
                   label="মাঝের স্বাক্ষর লেবেল"
                   value={cfg.centerSignatureLabel || ''}
@@ -844,7 +855,11 @@ function TemplateStudioTab({ institutions }) {
                 </div>
               </div>
             )}
-            {(docType === 'RESULT_SHEET' || docType === 'RESULT_SUMMARY') && (
+            {(docType === 'RESULT_SHEET' ||
+              docType === 'RESULT_SUMMARY' ||
+              docType === 'FEE_RECEIPT' ||
+              docType === 'DUE_LIST' ||
+              docType === 'TEACHER_ATTENDANCE_REPORT') && (
               <div className="bg-white p-6 text-gray-900 border border-gray-300 text-xs">
                 <div className="text-center border-b border-gray-400 pb-2 mb-3">
                   {cfg.showLogo && assets.logo && (
@@ -861,7 +876,13 @@ function TemplateStudioTab({ institutions }) {
                 <p className="text-center text-gray-500 py-6">
                   {docType === 'RESULT_SUMMARY'
                     ? 'শ্রেণিভিত্তিক Boys/Girls গ্রেড সামারি প্রিভিউ — প্রিন্ট পাতায় সব ক্লাসের পরিসংখ্যান দেখাবে।'
-                    : 'ট্যাবুলেশন শিট প্রিভিউ — প্রিন্ট করার সময় শ্রেণির সব শিক্ষার্থী ও বিষয় কলাম আকারে দেখাবে।'}
+                    : docType === 'FEE_RECEIPT'
+                      ? 'অফিশিয়াল ফি রসিদ প্রিভিউ — শিক্ষার্থীর ছবি, পেমেন্ট হিস্ট্রি ও ফি খাতসহ প্রিন্ট হবে।'
+                      : docType === 'DUE_LIST'
+                        ? '১২ মাসের বকেয়া ম্যাট্রিক্স (Jan–Dec) প্রিভিউ।'
+                        : docType === 'TEACHER_ATTENDANCE_REPORT'
+                          ? 'শিক্ষকদের মাসিক উপস্থিতি, Early Out ও Payable Days রিপোর্ট প্রিভিউ।'
+                          : 'ট্যাবুলেশন শিট প্রিভিউ — প্রিন্ট করার সময় শ্রেণির সব শিক্ষার্থী ও বিষয় কলাম আকারে দেখাবে।'}
                 </p>
               </div>
             )}

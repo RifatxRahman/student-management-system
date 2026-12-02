@@ -2,8 +2,11 @@ package com.sms.studentmanagement.controller;
 
 import com.sms.studentmanagement.dto.DocumentPrintDtos.AdmitBundleResponse;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.CombinedMarksheetBundleResponse;
+import com.sms.studentmanagement.dto.DocumentPrintDtos.DueListResponse;
+import com.sms.studentmanagement.dto.DocumentPrintDtos.FeeReceiptBundleResponse;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.MarksheetBundleResponse;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.ResultSummaryResponse;
+import com.sms.studentmanagement.dto.DocumentPrintDtos.TeacherMonthlyReportResponse;
 import com.sms.studentmanagement.entity.DocumentType;
 import com.sms.studentmanagement.entity.ExamType;
 import com.sms.studentmanagement.security.Actor;
@@ -72,6 +75,35 @@ public class DocumentPrintController {
             @RequestParam(required = false) Long institutionId,
             @RequestParam(required = false) Long templateId) {
         return printService.getResultSummary(sessionId, examType, examName, institutionId, templateId);
+    }
+
+    @GetMapping("/due-list")
+    public DueListResponse dueList(
+            @RequestParam Long sessionId,
+            @RequestParam Long classId,
+            @RequestParam(required = false) Long sectionId,
+            @RequestParam(required = false) String year,
+            @RequestParam(defaultValue = "false") boolean onlyWithDue,
+            @RequestParam(required = false) Long institutionId,
+            @RequestParam(required = false) Long templateId) {
+        return printService.getDueList(sessionId, classId, sectionId, year, onlyWithDue, institutionId, templateId);
+    }
+
+    @GetMapping("/invoices/{invoiceId}/receipt-bundle")
+    public FeeReceiptBundleResponse feeReceiptBundle(
+            @PathVariable Long invoiceId,
+            @RequestParam(required = false) Long institutionId,
+            @RequestParam(required = false) Long templateId) {
+        return printService.getFeeReceiptBundle(invoiceId, institutionId, templateId);
+    }
+
+    @GetMapping("/teacher-attendance-report")
+    public TeacherMonthlyReportResponse teacherAttendanceReport(
+            @RequestParam int year,
+            @RequestParam int month,
+            @RequestParam(required = false) Long institutionId,
+            @RequestParam(required = false) Long templateId) {
+        return printService.getTeacherMonthlyReport(year, month, institutionId, templateId);
     }
 
     @GetMapping("/students/{studentId}/photo")

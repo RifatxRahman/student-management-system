@@ -9,13 +9,21 @@ import com.sms.studentmanagement.dto.DocumentPrintDtos.CombinedMarksheetBundleRe
 import com.sms.studentmanagement.dto.DocumentPrintDtos.CombinedStudentRow;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.CombinedSubjectExamPart;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.CombinedSubjectRow;
+import com.sms.studentmanagement.dto.DocumentPrintDtos.DueListResponse;
+import com.sms.studentmanagement.dto.DocumentPrintDtos.DueListStudentRow;
+import com.sms.studentmanagement.dto.DocumentPrintDtos.FeeReceiptBundleResponse;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.GenderCount;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.MarksheetBundleResponse;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.MarksheetStudentRow;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.ResultSummaryClassRow;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.ResultSummaryResponse;
+import com.sms.studentmanagement.dto.DocumentPrintDtos.TeacherMonthlyReportResponse;
+import com.sms.studentmanagement.dto.DocumentPrintDtos.TeacherMonthlyReportRow;
 import com.sms.studentmanagement.dto.ExamDtos.ExamDetail;
 import com.sms.studentmanagement.dto.ExamDtos.ExamResponse;
+import com.sms.studentmanagement.dto.FeeCollectionDtos.InvoiceItemResponse;
+import com.sms.studentmanagement.dto.FeeCollectionDtos.InvoiceResponse;
+import com.sms.studentmanagement.dto.FeeCollectionDtos.PaymentReceiptResponse;
 import com.sms.studentmanagement.dto.GradeScaleDtos.GradeBandResponse;
 import com.sms.studentmanagement.dto.InstitutionDtos.DocumentTemplateResponse;
 import com.sms.studentmanagement.dto.InstitutionDtos.InstitutionResponse;
@@ -30,15 +38,21 @@ import com.sms.studentmanagement.entity.ExamResult;
 import com.sms.studentmanagement.entity.ExamStatus;
 import com.sms.studentmanagement.entity.ExamSubject;
 import com.sms.studentmanagement.entity.ExamType;
+import com.sms.studentmanagement.entity.FeePayment;
 import com.sms.studentmanagement.entity.Gender;
 import com.sms.studentmanagement.entity.GuardianRelation;
+import com.sms.studentmanagement.entity.Holiday;
 import com.sms.studentmanagement.entity.Institution;
+import com.sms.studentmanagement.entity.Invoice;
+import com.sms.studentmanagement.entity.InvoiceStatus;
 import com.sms.studentmanagement.entity.ResultSubject;
 import com.sms.studentmanagement.entity.SchoolClass;
 import com.sms.studentmanagement.entity.Section;
 import com.sms.studentmanagement.entity.Student;
 import com.sms.studentmanagement.entity.StudentGuardian;
 import com.sms.studentmanagement.entity.Teacher;
+import com.sms.studentmanagement.entity.TeacherAttendance;
+import com.sms.studentmanagement.entity.TeacherAttendanceStatus;
 import com.sms.studentmanagement.exception.ApiException;
 import com.sms.studentmanagement.exception.NotFoundException;
 import com.sms.studentmanagement.repository.AcademicSessionRepository;
@@ -47,12 +61,17 @@ import com.sms.studentmanagement.repository.EnrollmentRepository;
 import com.sms.studentmanagement.repository.ExamRepository;
 import com.sms.studentmanagement.repository.ExamResultRepository;
 import com.sms.studentmanagement.repository.ExamSubjectRepository;
+import com.sms.studentmanagement.repository.FeePaymentRepository;
+import com.sms.studentmanagement.repository.HolidayRepository;
+import com.sms.studentmanagement.repository.InvoiceRepository;
 import com.sms.studentmanagement.repository.ResultSubjectRepository;
 import com.sms.studentmanagement.repository.SchoolClassRepository;
 import com.sms.studentmanagement.repository.SectionRepository;
 import com.sms.studentmanagement.repository.StudentGuardianRepository;
 import com.sms.studentmanagement.repository.StudentRepository;
 import com.sms.studentmanagement.repository.TeacherAssignmentRepository;
+import com.sms.studentmanagement.repository.TeacherAttendanceRepository;
+import com.sms.studentmanagement.repository.TeacherRepository;
 import com.sms.studentmanagement.security.Actor;
 import com.sms.studentmanagement.util.GradeBand;
 import com.sms.studentmanagement.util.MeritRanker;
@@ -61,14 +80,19 @@ import com.sms.studentmanagement.util.ResultCalculator.SubjectInput;
 import com.sms.studentmanagement.util.ResultCalculator.SubjectResult;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -97,7 +121,15 @@ public class DocumentPrintService {
     private final SectionRepository sectionRepository;
     private final AttendanceRepository attendanceRepository;
     private final TeacherAssignmentRepository assignmentRepository;
+    private final InvoiceRepository invoiceRepository;
+    private final FeePaymentRepository feePaymentRepository;
+    private final TeacherRepository teacherRepository;
+    private final TeacherAttendanceRepository teacherAttendanceRepository;
+    private final HolidayRepository holidayRepository;
     private final AttendanceAccess access;
+
+    private static final Pattern BILLING_MONTH_PATTERN = Pattern.compile("^(\\d{4})-(\\d{2})$");
+    private static final LocalTime EARLY_OUT_CUTOFF = LocalTime.of(15, 0);
 
     @Transactional(readOnly = true)
     public MarksheetBundleResponse getMarksheetBundle(
@@ -696,6 +728,284 @@ public class DocumentPrintService {
 
     private static BigDecimal valOrZero(BigDecimal v) {
         return v == null ? BigDecimal.ZERO : v;
+    }
+
+    // ---------- Phase 3: 12-Month Due List Matrix (Jan-Dec) ----------
+    @Transactional(readOnly = true)
+    public DueListResponse getDueList(
+            Long sessionId, Long classId, Long sectionId, String yearFilter,
+            boolean onlyWithDue, Long institutionId, Long templateId) {
+        AcademicSession session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new NotFoundException("সেশন পাওয়া যায়নি"));
+        SchoolClass schoolClass = classRepository.findById(classId)
+                .orElseThrow(() -> new NotFoundException("ক্লাস পাওয়া যায়নি"));
+        Section section = sectionId != null ? sectionRepository.findById(sectionId).orElse(null) : null;
+
+        Institution institution = resolveInstitutionForSection(institutionId, sectionId);
+        DocumentTemplateResponse template = templateService.resolveTemplate(
+                institution.getId(), DocumentType.DUE_LIST, templateId);
+
+        List<Enrollment> roster = sectionId != null
+                ? enrollmentRepository.findBySessionIdAndSectionIdAndStatus(sessionId, sectionId, EnrollmentStatus.ACTIVE)
+                : enrollmentRepository.findInClassAndSession(sessionId, classId, EnrollmentStatus.ACTIVE);
+
+        roster = roster.stream()
+                .sorted(Comparator.comparing((Enrollment e) -> e.getSection().getName())
+                        .thenComparingInt(Enrollment::getRollNumber))
+                .toList();
+
+        List<Invoice> invoices = invoiceRepository.searchInvoices(sessionId, classId, sectionId, null, null, null);
+        Map<Long, List<Invoice>> invoicesByStudent = new HashMap<>();
+        for (Invoice inv : invoices) {
+            if (inv.getStatus() == InvoiceStatus.CANCELLED) continue;
+            if (inv.getDueAmount() == null || inv.getDueAmount().signum() <= 0) continue;
+            invoicesByStudent.computeIfAbsent(inv.getStudent().getId(), k -> new ArrayList<>()).add(inv);
+        }
+
+        List<Long> studentIds = roster.stream().map(e -> e.getStudent().getId()).distinct().toList();
+        Map<Long, String> primaryPhoneByStudent = new HashMap<>();
+        if (!studentIds.isEmpty()) {
+            for (StudentGuardian sg : studentGuardianRepository.findAllWithGuardianByStudentIds(studentIds)) {
+                primaryPhoneByStudent.putIfAbsent(sg.getStudent().getId(), sg.getGuardian().getPhone());
+            }
+        }
+
+        String trimmedYear = yearFilter != null && !yearFilter.isBlank() ? yearFilter.trim() : null;
+        BigDecimal[] colTotals = new BigDecimal[12];
+        for (int i = 0; i < 12; i++) colTotals[i] = BigDecimal.ZERO;
+        BigDecimal grandTotal = BigDecimal.ZERO;
+
+        List<DueListStudentRow> rows = new ArrayList<>();
+        for (Enrollment en : roster) {
+            Student st = en.getStudent();
+            BigDecimal[] months = new BigDecimal[12];
+            for (int i = 0; i < 12; i++) months[i] = BigDecimal.ZERO;
+            BigDecimal otherDue = BigDecimal.ZERO;
+
+            for (Invoice inv : invoicesByStudent.getOrDefault(st.getId(), List.of())) {
+                String bm = inv.getBillingMonth() == null ? "" : inv.getBillingMonth().trim();
+                Matcher m = BILLING_MONTH_PATTERN.matcher(bm);
+                if (m.matches() && (trimmedYear == null || m.group(1).equals(trimmedYear))) {
+                    int monthIdx = Integer.parseInt(m.group(2)) - 1;
+                    if (monthIdx >= 0 && monthIdx < 12) {
+                        months[monthIdx] = months[monthIdx].add(inv.getDueAmount());
+                        continue;
+                    }
+                }
+                if (trimmedYear == null || bm.startsWith(trimmedYear)) {
+                    otherDue = otherDue.add(inv.getDueAmount());
+                }
+            }
+
+            BigDecimal studentTotal = otherDue;
+            for (int i = 0; i < 12; i++) {
+                studentTotal = studentTotal.add(months[i]);
+            }
+            if (onlyWithDue && studentTotal.signum() <= 0) {
+                continue;
+            }
+
+            for (int i = 0; i < 12; i++) {
+                colTotals[i] = colTotals[i].add(months[i]);
+            }
+            grandTotal = grandTotal.add(studentTotal);
+
+            String phone = st.getPhone() != null && !st.getPhone().isBlank()
+                    ? st.getPhone()
+                    : primaryPhoneByStudent.getOrDefault(st.getId(), "—");
+
+            rows.add(new DueListStudentRow(
+                    st.getId(),
+                    st.getStudentCode(),
+                    st.getFullName(),
+                    st.getPhotoPath() != null && !st.getPhotoPath().isBlank(),
+                    phone,
+                    en.getSection().getName(),
+                    en.getRollNumber(),
+                    List.of(months),
+                    otherDue,
+                    studentTotal));
+        }
+
+        String medium = section != null && section.getMedium() != null
+                ? section.getMedium() : institution.getDefaultMedium();
+        String shift = section != null && section.getShift() != null
+                ? section.getShift() : institution.getDefaultShift();
+
+        return new DueListResponse(
+                InstitutionResponse.from(institution),
+                template,
+                session.getName(),
+                schoolClass.getName(),
+                section != null ? section.getName() : "সব শাখা",
+                medium,
+                shift,
+                trimmedYear != null ? trimmedYear : session.getName(),
+                rows,
+                List.of(colTotals),
+                grandTotal);
+    }
+
+    // ---------- Phase 3: Official Printable Fee Receipt ----------
+    @Transactional(readOnly = true)
+    public FeeReceiptBundleResponse getFeeReceiptBundle(Long invoiceId, Long institutionId, Long templateId) {
+        Invoice inv = invoiceRepository.findByIdWithDetails(invoiceId)
+                .orElseThrow(() -> new NotFoundException("ইনভয়েস পাওয়া যায়নি"));
+        Long secId = inv.getSection() != null ? inv.getSection().getId() : null;
+        Institution institution = resolveInstitutionForSection(institutionId, secId);
+        DocumentTemplateResponse template = templateService.resolveTemplate(
+                institution.getId(), DocumentType.FEE_RECEIPT, templateId);
+
+        List<FeePayment> payments = feePaymentRepository.findByInvoiceId(invoiceId);
+        List<PaymentReceiptResponse> paymentDtos = payments.stream()
+                .map(PaymentReceiptResponse::from)
+                .toList();
+        List<InvoiceItemResponse> itemDtos = inv.getItems() == null ? List.of()
+                : inv.getItems().stream().map(InvoiceItemResponse::from).toList();
+
+        InvoiceResponse invDto = new InvoiceResponse(
+                inv.getId(),
+                inv.getInvoiceNumber(),
+                inv.getStudent().getId(),
+                inv.getStudent().getStudentCode(),
+                inv.getStudent().getFullName(),
+                inv.getSession().getId(),
+                inv.getSession().getName(),
+                inv.getSchoolClass().getId(),
+                inv.getSchoolClass().getName(),
+                secId,
+                inv.getSection() != null ? inv.getSection().getName() : null,
+                inv.getTitle(),
+                inv.getBillingMonth(),
+                inv.getIssueDate(),
+                inv.getDueDate(),
+                inv.getSubtotalAmount(),
+                inv.getWaiverAmount(),
+                inv.getFineAmount(),
+                inv.getNetAmount(),
+                inv.getPaidAmount(),
+                inv.getDueAmount(),
+                inv.getStatus(),
+                inv.getStatus().getBanglaLabel(),
+                inv.getNotes(),
+                itemDtos,
+                paymentDtos);
+
+        Student st = inv.getStudent();
+        Section sec = inv.getSection();
+        List<Enrollment> enrollments = enrollmentRepository.findForStudents(
+                List.of(st.getId()), inv.getSession().getId(), EnrollmentStatus.ACTIVE);
+        Enrollment en = enrollments.isEmpty() ? null : enrollments.get(0);
+
+        String medium = sec != null && sec.getMedium() != null ? sec.getMedium() : institution.getDefaultMedium();
+        String shift = sec != null && sec.getShift() != null ? sec.getShift() : institution.getDefaultShift();
+        String group = en != null && en.getGroupName() != null ? en.getGroupName() : (sec != null ? sec.getGroupName() : null);
+
+        return new FeeReceiptBundleResponse(
+                InstitutionResponse.from(institution),
+                template,
+                invDto,
+                st.getPhotoPath() != null && !st.getPhotoPath().isBlank(),
+                medium,
+                shift,
+                group,
+                en != null ? en.getRollNumber() : null);
+    }
+
+    // ---------- Phase 3: Teacher Attendance Monthly Report Details ----------
+    @Transactional(readOnly = true)
+    public TeacherMonthlyReportResponse getTeacherMonthlyReport(
+            int year, int month, Long institutionId, Long templateId) {
+        Institution institution = institutionService.resolveOrDefault(institutionId);
+        DocumentTemplateResponse template = templateService.resolveTemplate(
+                institution.getId(), DocumentType.TEACHER_ATTENDANCE_REPORT, templateId);
+
+        LocalDate start = LocalDate.of(year, month, 1);
+        LocalDate end = start.plusMonths(1).minusDays(1);
+        int totalDays = end.getDayOfMonth();
+
+        Set<LocalDate> holidayDates = new HashSet<>();
+        for (Holiday h : holidayRepository.findByHolidayDateBetweenOrderByHolidayDate(start, end)) {
+            holidayDates.add(h.getHolidayDate());
+        }
+
+        int workingDays = 0;
+        for (LocalDate d = start; !d.isAfter(end); d = d.plusDays(1)) {
+            if (d.getDayOfWeek() != DayOfWeek.FRIDAY && !holidayDates.contains(d)) {
+                workingDays++;
+            }
+        }
+        int dayOffDays = Math.max(0, totalDays - workingDays);
+
+        List<TeacherAttendance> allAtt = teacherAttendanceRepository.findByAttendanceDateBetween(start, end);
+        Map<Long, List<TeacherAttendance>> byTeacher = allAtt.stream()
+                .collect(Collectors.groupingBy(a -> a.getTeacher().getId()));
+
+        List<Teacher> teachers = teacherRepository.findAllWithUser().stream()
+                .filter(Teacher::isActive)
+                .sorted(Comparator.comparing(Teacher::getEmployeeId, Comparator.nullsLast(String::compareTo)))
+                .toList();
+
+        List<TeacherMonthlyReportRow> rows = new ArrayList<>();
+        for (Teacher t : teachers) {
+            int present = 0, absent = 0, leave = 0, late = 0, earlyOut = 0, halfDay = 0;
+            for (TeacherAttendance ta : byTeacher.getOrDefault(t.getId(), List.of())) {
+                switch (ta.getStatus()) {
+                    case PRESENT -> present++;
+                    case LATE -> {
+                        present++;
+                        late++;
+                    }
+                    case ABSENT -> absent++;
+                    case LEAVE -> leave++;
+                    case HALF_DAY -> halfDay++;
+                }
+                if (ta.getStatus() == TeacherAttendanceStatus.HALF_DAY
+                        || (ta.getOutTime() != null && ta.getOutTime().isBefore(EARLY_OUT_CUTOFF))) {
+                    earlyOut++;
+                }
+            }
+
+            BigDecimal pct;
+            if (workingDays == 0) {
+                pct = new BigDecimal("100.00");
+            } else {
+                BigDecimal attended = BigDecimal.valueOf(present)
+                        .add(BigDecimal.valueOf(halfDay).multiply(new BigDecimal("0.5")));
+                pct = attended.multiply(new BigDecimal("100"))
+                        .divide(BigDecimal.valueOf(workingDays), 2, RoundingMode.HALF_UP);
+            }
+
+            BigDecimal payable = BigDecimal.valueOf(present + leave)
+                    .add(BigDecimal.valueOf(halfDay).multiply(new BigDecimal("0.5")))
+                    .add((present + leave + halfDay) > 0 ? BigDecimal.valueOf(dayOffDays) : BigDecimal.ZERO);
+
+            rows.add(new TeacherMonthlyReportRow(
+                    t.getId(),
+                    t.getEmployeeId(),
+                    t.getFullName(),
+                    t.getDesignation(),
+                    workingDays,
+                    dayOffDays,
+                    present,
+                    absent,
+                    leave,
+                    late,
+                    earlyOut,
+                    halfDay,
+                    payable,
+                    pct));
+        }
+
+        return new TeacherMonthlyReportResponse(
+                InstitutionResponse.from(institution),
+                template,
+                year,
+                month,
+                totalDays,
+                workingDays,
+                dayOffDays,
+                rows);
     }
 
     private Institution resolveInstitutionForSection(Long institutionId, Long sectionId) {

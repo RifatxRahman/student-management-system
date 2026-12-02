@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router'
 import { api } from '../api/client.js'
+import { useAuth } from '../auth/useAuth.js'
 import TeacherPhoto from '../components/TeacherPhoto.jsx'
 import { Alert, Badge, Button, Card, EmptyState, LoadState, PageHeader, Table, Td } from '../components/ui.jsx'
 import { useQuery } from '../hooks/useQuery.js'
@@ -13,6 +15,9 @@ const STATUSES = [
 ]
 
 export default function TeacherAttendancePage() {
+  const navigate = useNavigate()
+  const { user } = useAuth()
+  const isAdmin = user?.role === 'ADMIN'
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
   const sheet = useQuery(`/api/teacher-attendance/sheet?date=${date}`)
   const [rows, setRows] = useState([])
@@ -92,7 +97,12 @@ export default function TeacherAttendancePage() {
         title="শিক্ষক ও স্টাফ হাজিরা"
         subtitle="দৈনিক শিক্ষক উপস্থিতি, বিলম্ব ও ছুটির খতিয়ান"
         action={
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            {isAdmin && (
+              <Button variant="secondary" size="sm" onClick={() => navigate('/documents/teacher-attendance-report')}>
+                মাসিক রিপোর্ট ও প্রিন্ট
+              </Button>
+            )}
             <input
               type="date"
               value={date}

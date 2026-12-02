@@ -2,6 +2,7 @@ package com.sms.studentmanagement.dto;
 
 import com.sms.studentmanagement.dto.ExamDtos.ExamResponse;
 import com.sms.studentmanagement.dto.ExamDtos.ExamSubjectResponse;
+import com.sms.studentmanagement.dto.FeeCollectionDtos.InvoiceResponse;
 import com.sms.studentmanagement.dto.GradeScaleDtos.GradeBandResponse;
 import com.sms.studentmanagement.dto.InstitutionDtos.DocumentTemplateResponse;
 import com.sms.studentmanagement.dto.InstitutionDtos.InstitutionResponse;
@@ -183,5 +184,74 @@ public final class DocumentPrintDtos {
             List<String> gradeColumns,
             List<ResultSummaryClassRow> rows,
             ResultSummaryClassRow totals) {
+    }
+
+    // ---------- Phase 3: 12-Month Due Matrix ----------
+    public record DueListStudentRow(
+            Long studentId,
+            String studentCode,
+            String studentName,
+            boolean hasPhoto,
+            String phone,
+            String sectionName,
+            int rollNumber,
+            List<BigDecimal> monthlyDues, // Jan..Dec (12 items)
+            BigDecimal otherDue,
+            BigDecimal totalDue) {
+    }
+
+    public record DueListResponse(
+            InstitutionResponse institution,
+            DocumentTemplateResponse template,
+            String sessionName,
+            String className,
+            String sectionName,
+            String medium,
+            String shift,
+            String yearLabel,
+            List<DueListStudentRow> rows,
+            List<BigDecimal> monthlyTotals,
+            BigDecimal grandTotalDue) {
+    }
+
+    // ---------- Phase 3: Official Printable Fee Receipt ----------
+    public record FeeReceiptBundleResponse(
+            InstitutionResponse institution,
+            DocumentTemplateResponse template,
+            InvoiceResponse invoice,
+            boolean hasPhoto,
+            String medium,
+            String shift,
+            String groupName,
+            Integer rollNumber) {
+    }
+
+    // ---------- Phase 3: Teacher Attendance Monthly Report ----------
+    public record TeacherMonthlyReportRow(
+            Long teacherId,
+            String employeeId,
+            String teacherName,
+            String designation,
+            int workingDays,
+            int dayOffDays,
+            int presentDays,
+            int absentDays,
+            int leaveDays,
+            int lateDays,
+            int earlyOutDays,
+            int halfDayDays,
+            BigDecimal payableDays,
+            BigDecimal attendancePercentage) {
+    }
+
+    public record TeacherMonthlyReportResponse(
+            InstitutionResponse institution,
+            DocumentTemplateResponse template,
+            int year,
+            int month,
+            int totalDays,
+            int workingDays,
+            int dayOffDays,
+            List<TeacherMonthlyReportRow> rows) {
     }
 }

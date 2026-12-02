@@ -32,6 +32,8 @@ const RoutineSetupPage = lazy(() => import('./pages/RoutineSetupPage.jsx'))
 const AcademicCalendarPage = lazy(() => import('./pages/AcademicCalendarPage.jsx'))
 const AdmitCardPage = lazy(() => import('./pages/AdmitCardPage.jsx'))
 const CombinedMarksheetPage = lazy(() => import('./pages/CombinedMarksheetPage.jsx'))
+const DueListPage = lazy(() => import('./pages/DueListPage.jsx'))
+const FeeReceiptPage = lazy(() => import('./pages/FeeReceiptPage.jsx'))
 const InstitutionSettingsPage = lazy(() => import('./pages/InstitutionSettingsPage.jsx'))
 const ResultSummaryPage = lazy(() => import('./pages/ResultSummaryPage.jsx'))
 const SeatPlanPage = lazy(() => import('./pages/SeatPlanPage.jsx'))
@@ -41,6 +43,7 @@ const StudentNewPage = lazy(() => import('./pages/StudentNewPage.jsx'))
 const StudentsPage = lazy(() => import('./pages/StudentsPage.jsx'))
 const SubjectsPage = lazy(() => import('./pages/SubjectsPage.jsx'))
 const TeacherAttendancePage = lazy(() => import('./pages/TeacherAttendancePage.jsx'))
+const TeacherAttendanceReportPage = lazy(() => import('./pages/TeacherAttendanceReportPage.jsx'))
 const TeacherDetailPage = lazy(() => import('./pages/TeacherDetailPage.jsx'))
 const TeachersPage = lazy(() => import('./pages/TeachersPage.jsx'))
 const LeaveApplicationsPage = lazy(() => import('./pages/LeaveApplicationsPage.jsx'))
@@ -117,6 +120,30 @@ export default function App() {
         element={
           <Only roles={ATTENDANCE_ROLES}>
             <ResultSummaryPage />
+          </Only>
+        }
+      />
+      <Route
+        path="/documents/due-list"
+        element={
+          <Only roles={['ADMIN', 'ACCOUNTANT', 'STAFF']}>
+            <DueListPage />
+          </Only>
+        }
+      />
+      <Route
+        path="/documents/invoices/:invoiceId/receipt"
+        element={
+          <Only roles={['ADMIN', 'ACCOUNTANT', 'STAFF']}>
+            <FeeReceiptPage />
+          </Only>
+        }
+      />
+      <Route
+        path="/documents/teacher-attendance-report"
+        element={
+          <Only roles={ADMIN}>
+            <TeacherAttendanceReportPage />
           </Only>
         }
       />

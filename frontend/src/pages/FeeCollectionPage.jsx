@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { api } from '../api/client.js'
 import { useAuth } from '../auth/useAuth.js'
 import { BkashPaymentModal } from '../components/BkashPaymentModal.jsx'
@@ -132,9 +133,12 @@ function PaymentModal({ invoice, onDone, onClose }) {
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="secondary" onClick={() => window.print()}>
-              রসিদ প্রিন্ট করুন
-            </Button>
+            <Link
+              to={`/documents/invoices/${invoice.id}/receipt`}
+              className="inline-flex min-h-11 items-center rounded-xl border border-hairline bg-subtle px-4 py-2 text-sm font-medium text-primary hover:bg-strong"
+            >
+              অফিশিয়াল রসিদ প্রিন্ট
+            </Link>
             <Button onClick={onDone}>
               সম্পন্ন
             </Button>
@@ -361,6 +365,14 @@ function InvoiceDetailModal({ invoiceId, onClose }) {
                 </div>
               </div>
             )}
+            <div className="flex justify-end pt-2 border-t border-hairline">
+              <Link
+                to={`/documents/invoices/${inv.id}/receipt`}
+                className="inline-flex min-h-9 items-center rounded-xl bg-accent px-4 py-1.5 text-xs font-medium text-accent-contrast hover:opacity-90"
+              >
+                অফিশিয়াল রসিদ প্রিন্ট / PDF
+              </Link>
+            </div>
           </div>
         )}
       </LoadState>
@@ -488,6 +500,7 @@ function StudentWaiverModal({ sessions, students, feeHeads, onDone, onClose }) {
 // ----------------- Main Page Component -----------------
 export default function FeeCollectionPage() {
   const { user } = useAuth()
+  const navigate = useNavigate()
   const isAdmin = user.role === 'ADMIN'
 
   const [activeTab, setActiveTab] = useState('invoices') // 'invoices' | 'bulk' | 'waivers'
@@ -619,16 +632,21 @@ export default function FeeCollectionPage() {
         title="ফি আদায় ও শিক্ষার্থী ইনভয়েস"
         subtitle="মাসিক ও সাময়িক ইনভয়েস তৈরি, ফি আদায়, রশিদ প্রিন্ট এবং ওয়েভার পলিসি"
         action={
-          isAdmin && (
-            <div className="flex gap-2">
-              <Button variant="secondary" onClick={() => setWaiverModal(true)}>
-                + বিশেষ ওয়েভার
-              </Button>
-              <Button onClick={() => setActiveTab('bulk')}>
-                + বাল্ক ইনভয়েস তৈরি
-              </Button>
-            </div>
-          )
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => navigate('/documents/due-list')}>
+              ১২ মাসের বকেয়া তালিকা (Due List)
+            </Button>
+            {isAdmin && (
+              <>
+                <Button variant="secondary" onClick={() => setWaiverModal(true)}>
+                  + বিশেষ ওয়েভার
+                </Button>
+                <Button onClick={() => setActiveTab('bulk')}>
+                  + বাল্ক ইনভয়েস তৈরি
+                </Button>
+              </>
+            )}
+          </div>
         }
       />
 
