@@ -195,3 +195,16 @@ select option {
 .sidebar-scroll:hover::-webkit-scrollbar-thumb {
   background: var(--border-strong);
 }
+
+@keyframes sms-marquee {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
+}
+.sms-marquee-track {
+  display: inline-flex;
+  white-space: nowrap;
+  animation: sms-marquee 28s linear infinite;
+}
+.sms-marquee-wrap:hover .sms-marquee-track {
+  animation-play-state: paused;
+}

@@ -110,11 +110,13 @@ function AttendanceChart({ data }) {
 export default function DashboardPage() {
   const { user } = useAuth()
   const { data, loading, error } = useQuery('/api/dashboard/summary')
+  const notices = useQuery('/api/notices/active')
 
   const stats = data?.stats
   const trend = data?.attendanceTrend ?? []
   const activities = data?.recentActivities ?? []
   const holidays = data?.upcomingHolidays ?? []
+  const activeNotices = notices.data ?? []
 
   return (
     <div className="space-y-6">
@@ -122,6 +124,25 @@ export default function DashboardPage() {
         title={`স্বাগতম, ${user.fullName}`}
         subtitle={`সেশন: ${stats?.currentSessionName ?? '...'} · আজকের সম্পূর্ণ চিত্র`}
       />
+
+      {activeNotices.length > 0 && (
+        <div className="flex items-center gap-3 overflow-hidden rounded-xl border border-hairline bg-surface px-3 py-2 text-xs">
+          <span className="shrink-0 rounded-md bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-contrast">
+            নোটিশ
+          </span>
+          <div className="sms-marquee-wrap min-w-0 flex-1 overflow-hidden">
+            <div className="sms-marquee-track gap-12 text-primary font-medium">
+              <span>{activeNotices.map((n) => n.title).join('   ★   ')}</span>
+              <span aria-hidden="true">{activeNotices.map((n) => n.title).join('   ★   ')}</span>
+            </div>
+          </div>
+          {user.role === 'ADMIN' && (
+            <Link to="/notices" className="shrink-0 text-[11px] font-semibold text-muted hover:text-primary">
+              পরিচালনা →
+            </Link>
+          )}
+        </div>
+      )}
 
       <LoadState loading={loading} error={error}>
         {data && (

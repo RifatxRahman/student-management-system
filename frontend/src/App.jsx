@@ -37,10 +37,12 @@ const CertificatesPage = lazy(() => import('./pages/CertificatesPage.jsx'))
 const CombinedMarksheetPage = lazy(() => import('./pages/CombinedMarksheetPage.jsx'))
 const DueListPage = lazy(() => import('./pages/DueListPage.jsx'))
 const FeeReceiptPage = lazy(() => import('./pages/FeeReceiptPage.jsx'))
+const HeadmasterMonitoringPage = lazy(() => import('./pages/HeadmasterMonitoringPage.jsx'))
 const InstitutionSettingsPage = lazy(() => import('./pages/InstitutionSettingsPage.jsx'))
 const PhotoHealthPage = lazy(() => import('./pages/PhotoHealthPage.jsx'))
 const ReportsPage = lazy(() => import('./pages/ReportsPage.jsx'))
 const ResultSummaryPage = lazy(() => import('./pages/ResultSummaryPage.jsx'))
+const ScrollingNoticesPage = lazy(() => import('./pages/ScrollingNoticesPage.jsx'))
 const SeatPlanPage = lazy(() => import('./pages/SeatPlanPage.jsx'))
 const StudentIdCardsPage = lazy(() => import('./pages/StudentIdCardsPage.jsx'))
 const VerifyCertificatePage = lazy(() => import('./pages/VerifyCertificatePage.jsx'))
@@ -392,6 +394,22 @@ export default function App() {
           element={
             <Only roles={ADMIN}>
               <BackupCenterPage />
+            </Only>
+          }
+        />
+        <Route
+          path="monitoring"
+          element={
+            <Only roles={ADMIN}>
+              <HeadmasterMonitoringPage />
+            </Only>
+          }
+        />
+        <Route
+          path="notices"
+          element={
+            <Only roles={ADMIN}>
+              <ScrollingNoticesPage />
             </Only>
           }
         />

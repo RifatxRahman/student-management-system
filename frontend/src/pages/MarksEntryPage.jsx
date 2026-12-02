@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { api } from '../api/client.js'
 import { Alert, Badge, Button, Card, EmptyState, LoadState, PageHeader, SelectField, TextField } from '../components/ui.jsx'
@@ -21,9 +21,10 @@ function MarksEditor({ sheet, onSaved }) {
   const full = Number(sheet.fullMarks)
   const pass = Number(sheet.passMarks)
   const hasComp = Boolean(sheet.hasComponents)
+  const draftKey = `sms-marks-draft:${sheet.examId}:${sheet.sectionId}:${sheet.subjectId}`
 
-  const [draft, setDraft] = useState(() =>
-    Object.fromEntries(
+  function buildInitialDraft() {
+    return Object.fromEntries(
       rows.map((row) => [
         row.enrollmentId,
         {
@@ -35,13 +36,61 @@ function MarksEditor({ sheet, onSaved }) {
           absent: row.absent,
         },
       ]),
-    ),
-  )
+    )
+  }
+
+  const [initialState] = useState(() => {
+    const base = buildInitialDraft()
+    if (!sheet.editable) return { data: base, restored: false }
+    try {
+      const saved = localStorage.getItem(draftKey)
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        if (parsed && typeof parsed === 'object') {
+          const merged = { ...base }
+          for (const row of rows) {
+            if (parsed[row.enrollmentId]) {
+              merged[row.enrollmentId] = { ...merged[row.enrollmentId], ...parsed[row.enrollmentId] }
+            }
+          }
+          return { data: merged, restored: true }
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return { data: base, restored: false }
+  })
+
+  const [draft, setDraft] = useState(initialState.data)
+  const [restoredFromCache, setRestoredFromCache] = useState(initialState.restored)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
   const locked = !sheet.editable
+
+  useEffect(() => {
+    if (locked) return
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(draftKey, JSON.stringify(draft))
+      } catch {
+        // ignore quota errors
+      }
+    }, 400)
+    return () => clearTimeout(timer)
+  }, [draft, draftKey, locked])
+
+  function discardLocalDraft() {
+    try {
+      localStorage.removeItem(draftKey)
+    } catch {
+      // ignore
+    }
+    setDraft(buildInitialDraft())
+    setRestoredFromCache(false)
+  }
 
   const problems = {}
   const changedRows = []
@@ -185,6 +234,12 @@ function MarksEditor({ sheet, onSaved }) {
         },
       })
       setReason('')
+      try {
+        localStorage.removeItem(draftKey)
+      } catch {
+        // ignore
+      }
+      setRestoredFromCache(false)
       onSaved(result)
     } catch (err) {
       setError(err.message)
@@ -196,6 +251,14 @@ function MarksEditor({ sheet, onSaved }) {
   return (
     <div className="space-y-4">
       {locked && <Alert type="info">{sheet.lockReason}</Alert>}
+      {restoredFromCache && !locked && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-subtle px-4 py-2.5 text-xs text-primary">
+          <span>অসংরক্ষিত লোকাল ড্রাফট স্বয়ংক্রিয়ভাবে রিস্টোর করা হয়েছে (Auto-Save)।</span>
+          <Button size="sm" variant="secondary" onClick={discardLocalDraft}>
+            ড্রাফট বাতিল করুন
+          </Button>
+        </div>
+      )}
       {sheet.requiresReason && !locked && (
         <Alert type="info">
           ফল প্রকাশিত হয়ে গেছে। এখন যেকোনো বদলে কারণ লিখতে হবে। প্রতিটা বদল অডিট লগে থাকবে আর ফল ও মেধাক্রম নিজে নতুন করে হিসাব হবে।
