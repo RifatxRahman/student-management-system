@@ -1,35 +1,35 @@
 import { bnNumber, plain, toBanglaDigits } from '../../utils/format.js'
 import PrintStudentPhoto from './PrintStudentPhoto.jsx'
-import { getBorderWrapperStyle, parseTemplateConfig } from './printUtils.js'
+import { parseTemplateConfig } from './printUtils.js'
 
 const DEFAULT_CFG = {
   language: 'BILINGUAL',
-  borderStyle: 'classic',
-  accentColor: '#212121',
-  titleText: 'প্রবেশপত্র / ADMIT CARD',
+  borderStyle: 'double',
+  accentColor: '#111414',
+  titleText: 'প্রবেশপত্র',
   showLogo: true,
   showWatermark: false,
   showStudentPhoto: true,
-  showFatherMother: false,
+  showFatherMother: true,
   showSubjects: true,
   showInstructions: true,
   showDigitalSignature: true,
-  leftSignatureLabel: 'শ্রেণি শিক্ষকের স্বাক্ষর',
-  rightSignatureLabel: 'অধ্যক্ষ / প্রধান শিক্ষকের স্বাক্ষর',
+  leftSignatureLabel: 'হিসাব শাখা (বকেয়া পরিশোধিত)',
+  centerSignatureLabel: 'শ্রেণি শিক্ষকের স্বাক্ষর',
+  rightSignatureLabel: 'প্রধান শিক্ষকের স্বাক্ষর ও সিল',
   instructionsText:
-    '১. পরীক্ষা শুরুর অন্তত ২০ মিনিট পূর্বে নিজ নিজ আসনে প্রবেশ করতে হবে। প্রবেশপত্র ছাড়া পরীক্ষা কক্ষে প্রবেশ নিষেধ।\n২. পরীক্ষা কক্ষে মোবাইল ফোন বা অননুমোদিত ইলেকট্রনিক ডিভাইস বহন সম্পূর্ণ নিষিদ্ধ।',
+    '১. পরীক্ষা শুরুর অন্তত ৩০ মিনিট পূর্বে নির্ধারিত কক্ষে আসন গ্রহণ করতে হবে।\n২. মূল প্রবেশপত্র ও কলম-পেন্সিল ব্যতীত কোনো কাগজ, নোট বা বই পরীক্ষার কক্ষে আনা যাবে না।\n৩. পরীক্ষার কক্ষে মোবাইল ফোন, স্মার্টওয়াচ বা যেকোনো ইলেকট্রনিক ডিভাইস সম্পূর্ণ নিষিদ্ধ।\n৪. উত্তরপত্রের নির্ধারিত স্থানে রোল নম্বর, স্টুডেন্ট আইডি ও বিষয় কোড স্পষ্টভাবে লিখতে হবে।',
 }
 
 export default function AdmitCard({ institution, exam, student, subjects = [], template, assets = {} }) {
   const cfg = parseTemplateConfig(template, DEFAULT_CFG)
   const isEn = cfg.language === 'EN'
-  const accent = cfg.accentColor || '#212121'
+  const accent = cfg.accentColor || '#111414'
   const fmtNum = (val) => (isEn ? plain(val) : bnNumber(val))
   const fmtDigits = (val) => (isEn ? String(val ?? '') : toBanglaDigits(val ?? ''))
 
-  const schoolName = isEn && institution?.nameEn ? institution.nameEn : institution?.name || 'আদর্শ উচ্চ বিদ্যালয়'
+  const schoolName = isEn && institution?.nameEn ? institution.nameEn : institution?.name || 'প্রতিষ্ঠানের নাম'
   const schoolAddress = isEn && institution?.addressEn ? institution.addressEn : institution?.address || ''
-  const borderStyle = getBorderWrapperStyle(cfg.borderStyle, accent)
   const instructionLines = String(cfg.instructionsText || '')
     .split('\n')
     .map((l) => l.trim())
@@ -37,157 +37,203 @@ export default function AdmitCard({ institution, exam, student, subjects = [], t
 
   return (
     <div
-      style={borderStyle}
-      className="admit-card relative mb-5 overflow-hidden bg-white p-4 text-gray-900 print:mb-4 print:break-inside-avoid"
+      style={{ border: `2px solid ${accent}`, padding: '4px' }}
+      className="admit-card relative mb-6 bg-white text-[#111414] print:mb-4 print:break-inside-avoid"
     >
-      {cfg.showWatermark && (assets.watermark || assets.logo) && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.06]">
-          <img src={assets.watermark || assets.logo} alt="" className="max-h-[55mm] max-w-[55mm] object-contain" />
-        </div>
-      )}
-
-      <div className="relative z-10">
-        {/* ১. প্রাতিষ্ঠানিক হেডার */}
-        <div className="flex items-center justify-between gap-3 border-b border-gray-300 pb-2">
-          <div className="w-14 shrink-0">
-            {cfg.showLogo && assets.logo && (
-              <img src={assets.logo} alt="লোগো" className="h-12 w-12 object-contain" />
-            )}
+      <div
+        style={{ border: `1px solid ${accent}` }}
+        className="relative overflow-hidden p-4 sm:p-5"
+      >
+        {cfg.showWatermark && (assets.watermark || assets.logo) && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.06]">
+            <img src={assets.watermark || assets.logo} alt="" className="max-h-[55mm] max-w-[55mm] object-contain" />
           </div>
+        )}
 
-          <div className="flex-1 text-center">
-            <h2 className="text-lg font-bold text-gray-900">{schoolName}</h2>
-            {schoolAddress && (
-              <p className="text-[11px] text-gray-600">
-                {schoolAddress} {institution?.phone ? `· ${institution.phone}` : ''}
-              </p>
-            )}
-            <div className="mt-1.5 flex items-center justify-center">
-              <span
-                style={{ backgroundColor: accent }}
-                className="rounded px-3.5 py-0.5 text-[11px] font-bold text-white"
-              >
-                {cfg.titleText || 'Admit Card'}
-              </span>
+        <div className="relative z-10 space-y-4">
+          {/* ১. হেডার: লোগো + প্রতিষ্ঠান + ডানে ডাবল-বর্ডার প্রবেশপত্র বক্স */}
+          <div
+            style={{ borderBottom: `1px solid ${accent}` }}
+            className="flex flex-col sm:flex-row items-center justify-between gap-3 pb-3"
+          >
+            <div className="flex items-center gap-3">
+              {cfg.showLogo && assets.logo && (
+                <img src={assets.logo} alt="লোগো" className="h-14 w-14 shrink-0 object-contain" />
+              )}
+              <div>
+                <h1 className="text-xl font-bold leading-snug text-[#111414]">{schoolName}</h1>
+                <p className="text-xs text-[#374151]">
+                  {schoolAddress}
+                  {institution?.estdYear ? ` | স্থাপিত: ${institution.estdYear}` : ''}
+                  {institution?.eiin ? (
+                    <span>
+                      {' '}| <span className="num font-semibold text-[#111414]">EIIN: {institution.eiin}</span>
+                    </span>
+                  ) : null}
+                </p>
+                <p className="mt-0.5 text-xs font-semibold text-[#111414]">
+                  {exam.name} · {exam.sessionName}
+                </p>
+              </div>
             </div>
-            <p className="mt-1 text-xs font-semibold text-gray-800">
-              {isEn ? 'Exam' : 'পরীক্ষা'}: {exam.name} ({fmtDigits(exam.sessionName || '')})
-            </p>
+
+            <div
+              style={{ border: `2px solid ${accent}` }}
+              className="bg-[#F5F7F7] px-5 py-1.5 text-sm font-bold text-[#111414] shrink-0"
+            >
+              {cfg.titleText || (isEn ? 'ADMIT CARD' : 'প্রবেশপত্র')}
+            </div>
           </div>
 
-          <div className="flex w-20 shrink-0 justify-end">
+          {/* ২. শিক্ষার্থীর তথ্য টেবিল (বামে) + পাসপোর্ট ছবি ও পরীক্ষার্থীর স্বাক্ষর (ডানে) */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start">
+            <div className="sm:col-span-9">
+              <table className="w-full border-collapse text-xs">
+                <tbody>
+                  <tr>
+                    <td className="w-[24%] border border-[#4B5563] bg-[#F5F7F7] px-2 py-1.5 font-semibold">
+                      {isEn ? "Examinee's Name" : 'শিক্ষার্থীর নাম'}
+                    </td>
+                    <td className="w-[36%] border border-[#4B5563] px-2 py-1.5 font-bold">
+                      {student.fullName}
+                    </td>
+                    <td className="w-[18%] border border-[#4B5563] bg-[#F5F7F7] px-2 py-1.5 font-semibold">
+                      {isEn ? 'Roll No' : 'রোল নম্বর'}
+                    </td>
+                    <td className="w-[22%] border border-[#4B5563] px-2 py-1.5 num font-bold text-sm">
+                      {student.rollNumber != null ? fmtNum(student.rollNumber) : '—'}
+                    </td>
+                  </tr>
+                  {cfg.showFatherMother && (
+                    <tr>
+                      <td className="border border-[#4B5563] bg-[#F5F7F7] px-2 py-1.5 font-semibold">
+                        {isEn ? "Father's Name" : 'পিতার নাম'}
+                      </td>
+                      <td className="border border-[#4B5563] px-2 py-1.5">{student.fatherName || '—'}</td>
+                      <td className="border border-[#4B5563] bg-[#F5F7F7] px-2 py-1.5 font-semibold">
+                        {isEn ? 'Student ID' : 'স্টুডেন্ট আইডি'}
+                      </td>
+                      <td className="border border-[#4B5563] px-2 py-1.5 num font-medium">
+                        {fmtDigits(student.studentCode)}
+                      </td>
+                    </tr>
+                  )}
+                  <tr>
+                    <td className="border border-[#4B5563] bg-[#F5F7F7] px-2 py-1.5 font-semibold">
+                      {isEn ? "Mother's Name" : 'মাতার নাম'}
+                    </td>
+                    <td className="border border-[#4B5563] px-2 py-1.5">{student.motherName || '—'}</td>
+                    <td className="border border-[#4B5563] bg-[#F5F7F7] px-2 py-1.5 font-semibold">
+                      {isEn ? 'Class & Section' : 'শ্রেণি ও শাখা'}
+                    </td>
+                    <td className="border border-[#4B5563] px-2 py-1.5 font-semibold">
+                      {student.className || exam.className} ({student.sectionName || '—'})
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="border border-[#4B5563] bg-[#F5F7F7] px-2 py-1.5 font-semibold">
+                      {isEn ? 'Group / Shift' : 'বিভাগ / শিফট'}
+                    </td>
+                    <td className="border border-[#4B5563] px-2 py-1.5">
+                      {student.groupName || 'সাধারণ'} · {student.shift || institution?.defaultShift || '—'}
+                    </td>
+                    <td className="border border-[#4B5563] bg-[#F5F7F7] px-2 py-1.5 font-semibold">
+                      {isEn ? 'Session' : 'শিক্ষাবর্ষ'}
+                    </td>
+                    <td className="border border-[#4B5563] px-2 py-1.5 num">{exam.sessionName}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
             {cfg.showStudentPhoto && (
-              <PrintStudentPhoto
-                studentId={student.studentId || student.id}
-                hasPhoto={student.hasPhoto}
-                name={student.fullName}
-                className="h-20 w-16"
-                placeholderText={isEn ? 'Photo' : 'ছবি'}
-              />
+              <div className="sm:col-span-3 flex flex-col items-center">
+                <PrintStudentPhoto
+                  studentId={student.studentId}
+                  hasPhoto={student.hasPhoto}
+                  name={student.fullName}
+                  className="h-[36mm] w-[28mm] border border-dashed border-[#374151] bg-[#FAFAFA] object-cover"
+                  placeholderText="সত্যায়িত ছবি"
+                />
+                <div className="mt-5 w-[28mm] border-t border-[#111414] pt-1 text-center text-[10px] font-medium">
+                  {isEn ? 'Candidate Signature' : 'পরীক্ষার্থীর স্বাক্ষর'}
+                </div>
+              </div>
             )}
           </div>
-        </div>
 
-        {/* ২. শিক্ষার্থী বিবরণী */}
-        <div className="my-2.5 grid grid-cols-12 gap-x-3 gap-y-1 text-xs">
-          <div className="col-span-7 space-y-1">
-            <p>
-              <span className="inline-block w-28 text-gray-600">{isEn ? 'Name' : 'শিক্ষার্থীর নাম'}</span>
-              <strong className="font-bold">: {student.fullName}</strong>
-            </p>
-            <p>
-              <span className="inline-block w-28 text-gray-600">{isEn ? 'Student ID' : 'শিক্ষার্থী আইডি'}</span>
-              <span className="font-mono font-semibold tabular-nums">: {fmtDigits(student.studentCode)}</span>
-            </p>
-            {cfg.showFatherMother && (
-              <p>
-                <span className="inline-block w-28 text-gray-600">{isEn ? "Father's Name" : 'পিতার নাম'}</span>
-                <span>: {student.fatherName || '—'}</span>
+          {/* ৩. বিষয় তালিকা টেবিল */}
+          {cfg.showSubjects && subjects.length > 0 && (
+            <div>
+              <p className="mb-1 text-xs font-bold text-[#111414]">
+                {isEn ? 'Exam Subjects' : 'পরীক্ষার বিষয় তালিকা'}
               </p>
-            )}
-            <p>
-              <span className="inline-block w-28 text-gray-600">{isEn ? 'Medium / Shift' : 'মাধ্যম / শিফট'}</span>
-              <span>
-                : {student.medium || institution?.defaultMedium || '—'} /{' '}
-                {student.shift || institution?.defaultShift || '—'}
-              </span>
-            </p>
-          </div>
+              <table className="w-full border-collapse text-[11px]">
+                <thead>
+                  <tr className="bg-[#F5F7F7]">
+                    <th className="border border-[#4B5563] px-2 py-1 text-center w-12">ক্রমিক</th>
+                    <th className="border border-[#4B5563] px-2 py-1 text-center w-20">বিষয় কোড</th>
+                    <th className="border border-[#4B5563] px-2 py-1 text-left">বিষয়ের নাম</th>
+                    <th className="border border-[#4B5563] px-2 py-1 text-center w-20">পূর্ণমান</th>
+                    <th className="border border-[#4B5563] px-2 py-1 text-center w-36">কক্ষ পরিদর্শকের স্বাক্ষর</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {subjects.map((sub, idx) => (
+                    <tr key={sub.id || idx}>
+                      <td className="border border-[#4B5563] px-2 py-1 text-center num">{idx + 1}</td>
+                      <td className="border border-[#4B5563] px-2 py-1 text-center num">{sub.subjectCode || '—'}</td>
+                      <td className="border border-[#4B5563] px-2 py-1 font-medium">
+                        {sub.subjectName}
+                        {sub.optional ? ' (ঐচ্ছিক)' : ''}
+                      </td>
+                      <td className="border border-[#4B5563] px-2 py-1 text-center num">{fmtNum(sub.fullMarks)}</td>
+                      <td className="border border-[#4B5563] px-2 py-1"></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
 
-          <div className="col-span-5 space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="w-16 text-gray-600">{isEn ? 'Roll' : 'রোল নং'}</span>
-              <span className="flex-1 border border-gray-400 px-2 py-0.5 font-bold tabular-nums">
-                {student.rollNumber != null ? fmtNum(student.rollNumber) : '—'}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-16 text-gray-600">{isEn ? 'Class' : 'শ্রেণি'}</span>
-              <span className="flex-1 border border-gray-400 px-2 py-0.5 font-semibold">
-                {student.className || exam.className}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-16 text-gray-600">{isEn ? 'Group' : 'বিভাগ'}</span>
-              <span className="flex-1 border border-gray-400 px-2 py-0.5">{student.groupName || '—'}</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="w-16 text-gray-600">{isEn ? 'Section' : 'শাখা'}</span>
-              <span className="flex-1 border border-gray-400 px-2 py-0.5 font-semibold">
-                {student.sectionName || '—'}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* ৩. পরীক্ষার বিষয়সমূহ */}
-        {cfg.showSubjects && (
-          <div className="my-2 border-t border-gray-200 pt-2">
-            <p className="mb-1 text-[11px] font-semibold text-gray-700">
-              {isEn ? 'Subject Code and Name' : 'পরীক্ষার বিষয়সমূহ ও কোড'}
-            </p>
-            {subjects.length > 0 ? (
-              <div className="grid grid-cols-3 gap-x-4 gap-y-0.5 text-[11px] text-gray-800">
-                {subjects.map((sub, idx) => (
-                  <div key={sub.id || idx} className="truncate">
-                    {sub.subjectName} <span className="text-[10px] text-gray-500">({sub.subjectCode})</span>
-                  </div>
+          {/* ৪. জরুরি নির্দেশাবলী */}
+          {cfg.showInstructions && instructionLines.length > 0 && (
+            <div className="border border-[#4B5563] bg-[#FAFAFA] p-2.5 text-[11px] leading-relaxed text-[#1F2937] print:bg-white">
+              <p className="font-bold text-[#111414] mb-1">
+                {isEn ? 'Important Instructions:' : 'পরীক্ষার্থীদের জন্য জরুরি নির্দেশাবলী:'}
+              </p>
+              <div className="space-y-0.5">
+                {instructionLines.map((line, i) => (
+                  <p key={i}>{line}</p>
                 ))}
               </div>
-            ) : (
-              <p className="text-[11px] text-gray-400">পরীক্ষার বিষয় তালিকা যুক্ত করা হয়নি</p>
-            )}
-          </div>
-        )}
-
-        {/* ৪. নির্দেশাবলী */}
-        {cfg.showInstructions && instructionLines.length > 0 && (
-          <div className="mt-2 rounded bg-gray-50 p-2 text-[10px] leading-snug text-gray-700 print:bg-white">
-            <p className="font-semibold mb-0.5">{isEn ? 'Instructions:' : 'পরীক্ষার্থীদের জন্য নির্দেশাবলী:'}</p>
-            {instructionLines.map((line, i) => (
-              <p key={i}>{line}</p>
-            ))}
-          </div>
-        )}
-
-        {/* ৫. স্বাক্ষর */}
-        <div className="mt-6 flex items-end justify-between px-4 text-[11px] font-semibold text-gray-800">
-          <div className="text-center">
-            <div className="w-36 border-t border-dotted border-gray-500 pt-1">
-              {cfg.leftSignatureLabel || (isEn ? "Class Teacher's Signature" : 'শ্রেণি শিক্ষকের স্বাক্ষর')}
             </div>
-          </div>
-          {assets.seal && (
-            <img src={assets.seal} alt="সিল" className="h-10 w-10 object-contain opacity-80" />
           )}
-          <div className="flex flex-col items-center text-center">
-            {cfg.showDigitalSignature && assets.signature && (
-              <img src={assets.signature} alt="স্বাক্ষর" className="mb-1 h-8 max-w-[100px] object-contain" />
-            )}
-            <div className="w-40 border-t border-dotted border-gray-500 pt-1">
-              {cfg.rightSignatureLabel ||
-                (isEn ? institution?.headTitleEn : institution?.headTitleBn) ||
-                'অধ্যক্ষ / প্রধান শিক্ষকের স্বাক্ষর'}
+
+          {/* ৫. ৩টি স্বাক্ষর সারি */}
+          <div className="grid grid-cols-3 gap-6 pt-8 text-center text-[11px] font-semibold text-[#111414]">
+            <div>
+              <div className="border-t border-[#111414] pt-1">
+                {cfg.leftSignatureLabel || 'শ্রেণি শিক্ষকের স্বাক্ষর'}
+              </div>
+            </div>
+            <div className="flex flex-col items-center">
+              {assets.seal && (
+                <img src={assets.seal} alt="সিল" className="-mt-7 mb-1 h-8 w-8 object-contain opacity-80" />
+              )}
+              <div className="w-full border-t border-[#111414] pt-1">
+                {cfg.centerSignatureLabel || 'হিসাব / পরীক্ষা নিয়ন্ত্রক'}
+              </div>
+            </div>
+            <div className="flex flex-col items-center">
+              {cfg.showDigitalSignature && assets.signature && (
+                <img src={assets.signature} alt="স্বাক্ষর" className="-mt-7 mb-1 h-7 max-w-[90px] object-contain" />
+              )}
+              <div className="w-full border-t border-[#111414] pt-1">
+                {cfg.rightSignatureLabel ||
+                  (isEn ? institution?.headTitleEn : institution?.headTitleBn) ||
+                  'প্রধান শিক্ষকের স্বাক্ষর ও সিল'}
+              </div>
             </div>
           </div>
         </div>

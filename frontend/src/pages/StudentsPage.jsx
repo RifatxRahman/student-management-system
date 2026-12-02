@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import ClassSectionFields from '../components/ClassSectionFields.jsx'
 import StudentBulkImportModal from '../components/StudentBulkImportModal.jsx'
+import PrintStudentPhoto from '../components/print/PrintStudentPhoto.jsx'
 import { Pagination } from '../components/extra.jsx'
 import { Badge, Button, Card, EmptyState, LoadState, PageHeader, SelectField, Table, TextField, Td } from '../components/ui.jsx'
 import { useDebounce } from '../hooks/useDebounce.js'
 import { useQuery } from '../hooks/useQuery.js'
-import { genderLabel, STUDENT_STATUS_OPTIONS, studentStatusInfo } from '../utils/format.js'
+import { STUDENT_STATUS_OPTIONS, studentStatusInfo } from '../utils/format.js'
 
 const STATUS_FILTER = [{ value: '', label: 'সব' }, ...STUDENT_STATUS_OPTIONS]
 const EMPTY_FILTERS = { q: '', status: '', classId: '', sectionId: '' }
@@ -34,7 +35,7 @@ export default function StudentsPage() {
   if (filters.classId) params.set('classId', filters.classId)
   if (filters.sectionId) params.set('sectionId', filters.sectionId)
 
-  const { data, error, loading, refetch } = useQuery(`/api/students?${params}`)
+  const { data, error, loading, reload } = useQuery(`/api/students?${params}`)
 
   async function handleExport() {
     if (!filters.classId) {
@@ -137,22 +138,60 @@ export default function StudentsPage() {
             <EmptyState>কোনো শিক্ষার্থী পাওয়া যায়নি।</EmptyState>
           ) : (
             <>
-              <Table headers={['আইডি', 'নাম', 'লিঙ্গ', 'ক্লাস / সেকশন', 'রোল', 'অবস্থা']}>
+              <Table headers={['শিক্ষার্থী', 'ID / রোল', 'শ্রেণি', 'অভিভাবক', 'মোবাইল', 'অবস্থা', 'কাজ']}>
                 {data?.items.map((s) => {
                   const info = studentStatusInfo(s.status)
                   return (
                     <tr key={s.id}>
-                      <Td className="font-mono text-xs">{s.studentCode}</Td>
-                      <Td className="font-medium text-[var(--ink-primary)]">
-                        <Link to={`/students/${s.id}`} className="hover:text-primary hover:underline transition-colors">
-                          {s.fullName}
-                        </Link>
+                      <Td>
+                        <div className="flex items-center gap-2.5">
+                          <PrintStudentPhoto
+                            studentId={s.id}
+                            hasPhoto={s.hasPhoto}
+                            name={s.fullName}
+                            className="h-9 w-9 rounded-lg border border-hairline object-cover shrink-0"
+                            placeholderText="ছবি"
+                          />
+                          <div className="min-w-0">
+                            <Link
+                              to={`/students/${s.id}`}
+                              className="font-semibold text-primary hover:underline block truncate"
+                            >
+                              {s.fullName}
+                            </Link>
+                            {s.fullNameEn && (
+                              <span className="text-[11px] text-muted num block truncate">{s.fullNameEn}</span>
+                            )}
+                          </div>
+                        </div>
                       </Td>
-                      <Td>{genderLabel(s.gender)}</Td>
-                      <Td>{s.className ? `${s.className} / ${s.sectionName}` : '—'}</Td>
-                      <Td>{s.rollNumber ?? '—'}</Td>
+                      <Td>
+                        <div className="num text-xs font-semibold">{s.studentCode}</div>
+                        <div className="num text-[11px] text-muted">
+                          {s.rollNumber != null ? `Roll: ${s.rollNumber}` : '—'}
+                        </div>
+                      </Td>
+                      <Td>{s.className ? `${s.className} - ${s.sectionName}` : '—'}</Td>
+                      <Td>{s.guardianName || '—'}</Td>
+                      <Td className="num text-xs">{s.guardianPhone || '—'}</Td>
                       <Td>
                         <Badge tone={info.tone}>{info.label}</Badge>
+                      </Td>
+                      <Td>
+                        <div className="flex flex-wrap gap-1.5">
+                          <Link
+                            to={`/students/${s.id}`}
+                            className="rounded border border-hairline bg-subtle px-2 py-1 text-xs font-medium text-primary hover:bg-strong"
+                          >
+                            ছবি / সম্পাদনা
+                          </Link>
+                          <Link
+                            to="/documents/id-cards"
+                            className="rounded border border-hairline bg-subtle px-2 py-1 text-xs font-medium text-primary hover:bg-strong"
+                          >
+                            ID
+                          </Link>
+                        </div>
                       </Td>
                     </tr>
                   )
@@ -175,7 +214,7 @@ export default function StudentsPage() {
         <StudentBulkImportModal
           onClose={() => setShowImportModal(false)}
           onSuccess={() => {
-            if (refetch) refetch()
+            if (reload) reload()
           }}
         />
       )}
