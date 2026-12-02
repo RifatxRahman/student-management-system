@@ -31,12 +31,15 @@ const RoutinePage = lazy(() => import('./pages/RoutinePage.jsx'))
 const RoutineSetupPage = lazy(() => import('./pages/RoutineSetupPage.jsx'))
 const AcademicCalendarPage = lazy(() => import('./pages/AcademicCalendarPage.jsx'))
 const AdmitCardPage = lazy(() => import('./pages/AdmitCardPage.jsx'))
+const CertificatePrintPage = lazy(() => import('./pages/CertificatePrintPage.jsx'))
+const CertificatesPage = lazy(() => import('./pages/CertificatesPage.jsx'))
 const CombinedMarksheetPage = lazy(() => import('./pages/CombinedMarksheetPage.jsx'))
 const DueListPage = lazy(() => import('./pages/DueListPage.jsx'))
 const FeeReceiptPage = lazy(() => import('./pages/FeeReceiptPage.jsx'))
 const InstitutionSettingsPage = lazy(() => import('./pages/InstitutionSettingsPage.jsx'))
 const ResultSummaryPage = lazy(() => import('./pages/ResultSummaryPage.jsx'))
 const SeatPlanPage = lazy(() => import('./pages/SeatPlanPage.jsx'))
+const VerifyCertificatePage = lazy(() => import('./pages/VerifyCertificatePage.jsx'))
 const SessionsPage = lazy(() => import('./pages/SessionsPage.jsx'))
 const StudentDetailPage = lazy(() => import('./pages/StudentDetailPage.jsx'))
 const StudentNewPage = lazy(() => import('./pages/StudentNewPage.jsx'))
@@ -64,6 +67,8 @@ export default function App() {
     <Suspense fallback={<FullPageSpinner />}>
       <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/verify" element={<VerifyCertificatePage />} />
+      <Route path="/verify/:code" element={<VerifyCertificatePage />} />
 
       <Route
         path="/change-password"
@@ -144,6 +149,14 @@ export default function App() {
         element={
           <Only roles={ADMIN}>
             <TeacherAttendanceReportPage />
+          </Only>
+        }
+      />
+      <Route
+        path="/documents/certificates/:id"
+        element={
+          <Only roles={['ADMIN', 'STAFF']}>
+            <CertificatePrintPage />
           </Only>
         }
       />
@@ -342,6 +355,14 @@ export default function App() {
           element={
             <Only roles={ADMIN}>
               <UsersPage />
+            </Only>
+          }
+        />
+        <Route
+          path="certificates"
+          element={
+            <Only roles={['ADMIN', 'STAFF']}>
+              <CertificatesPage />
             </Only>
           }
         />

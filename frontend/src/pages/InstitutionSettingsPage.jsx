@@ -31,6 +31,7 @@ const DOC_TYPES = [
   { value: 'TEACHER_ATTENDANCE_REPORT', label: 'শিক্ষক মাসিক হাজিরা রিপোর্ট' },
   { value: 'TESTIMONIAL', label: 'প্রশংসাপত্র (Testimonial)' },
   { value: 'TRANSFER_CERTIFICATE', label: 'ছাড়পত্র (Transfer Certificate)' },
+  { value: 'BONAFIDE_CERTIFICATE', label: 'প্রত্যয়নপত্র (Bonafide / Studentship)' },
 ]
 
 const ASSET_SLOTS = [
@@ -688,6 +689,12 @@ function TemplateStudioTab({ institutions }) {
                 ...(docType === 'DUE_LIST'
                   ? [['showPhone', 'অভিভাবকের মোবাইল নম্বর']]
                   : []),
+                ...(docType === 'TESTIMONIAL' ||
+                docType === 'TRANSFER_CERTIFICATE' ||
+                docType === 'BONAFIDE_CERTIFICATE' ||
+                docType === 'MARKSHEET'
+                  ? [['showQr', 'QR ভেরিফিকেশন কোড']]
+                  : []),
               ].map(([key, label]) => (
                 <label key={key} className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -747,7 +754,9 @@ function TemplateStudioTab({ institutions }) {
             </div>
           )}
 
-          {(docType === 'TESTIMONIAL' || docType === 'TRANSFER_CERTIFICATE') && (
+          {(docType === 'TESTIMONIAL' ||
+            docType === 'TRANSFER_CERTIFICATE' ||
+            docType === 'BONAFIDE_CERTIFICATE') && (
             <div>
               <label className="block text-[13px] font-semibold text-primary mb-1.5">
                 সার্টিফিকেটের মূল বক্তব্য (Placeholder ট্যাগসহ)
@@ -822,7 +831,9 @@ function TemplateStudioTab({ institutions }) {
                 />
               </div>
             )}
-            {(docType === 'TESTIMONIAL' || docType === 'TRANSFER_CERTIFICATE') && (
+            {(docType === 'TESTIMONIAL' ||
+            docType === 'TRANSFER_CERTIFICATE' ||
+            docType === 'BONAFIDE_CERTIFICATE') && (
               <div
                 style={{
                   border:

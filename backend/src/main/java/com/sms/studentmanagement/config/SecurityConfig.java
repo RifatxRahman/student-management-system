@@ -49,6 +49,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // ১) সবার জন্য খোলা
                         .requestMatchers("/api/ping").permitAll()
+                        .requestMatchers("/api/public/verify/**").permitAll()
                         .requestMatchers("/api/auth/login", "/api/auth/refresh", "/api/auth/logout").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/info", "/actuator/prometheus").permitAll()
@@ -75,6 +76,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/documents/students/*/photo").authenticated()
                         .requestMatchers("/api/documents/due-list", "/api/documents/invoices/*/receipt-bundle")
                         .hasAnyRole("ADMIN", "ACCOUNTANT", "STAFF")
+                        .requestMatchers("/api/certificates/**").hasAnyRole("ADMIN", "STAFF")
                         .requestMatchers("/api/documents/teacher-attendance-report").hasRole("ADMIN")
                         .requestMatchers("/api/documents/**")
                         .hasAnyRole("ADMIN", "TEACHER")
