@@ -143,6 +143,11 @@ public class MarksService {
         // (১) মালিকানা: এই শিক্ষকের কি এই সেকশনের এই বিষয়ে বরাদ্দ আছে?
         requireEntryAccess(actor, exam, section.getId(), request.subjectId());
 
+        if (exam.isLocked()) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    "পরীক্ষাটি সম্পূর্ণ লক করা হয়েছে। মার্কস পরিবর্তন করতে আগে আনলক করুন");
+        }
+
         // (২) প্রকাশের পর শুধু Admin
         boolean published = exam.getStatus() == ExamStatus.PUBLISHED;
         if (published && !actor.admin()) {

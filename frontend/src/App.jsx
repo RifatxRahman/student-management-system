@@ -31,6 +31,7 @@ const RoutinePage = lazy(() => import('./pages/RoutinePage.jsx'))
 const RoutineSetupPage = lazy(() => import('./pages/RoutineSetupPage.jsx'))
 const AcademicCalendarPage = lazy(() => import('./pages/AcademicCalendarPage.jsx'))
 const AdmitCardPage = lazy(() => import('./pages/AdmitCardPage.jsx'))
+const BackupCenterPage = lazy(() => import('./pages/BackupCenterPage.jsx'))
 const CertificatePrintPage = lazy(() => import('./pages/CertificatePrintPage.jsx'))
 const CertificatesPage = lazy(() => import('./pages/CertificatesPage.jsx'))
 const CombinedMarksheetPage = lazy(() => import('./pages/CombinedMarksheetPage.jsx'))
@@ -383,6 +384,14 @@ export default function App() {
           element={
             <Only roles={ADMIN}>
               <PhotoHealthPage />
+            </Only>
+          }
+        />
+        <Route
+          path="backup-center"
+          element={
+            <Only roles={ADMIN}>
+              <BackupCenterPage />
             </Only>
           }
         />

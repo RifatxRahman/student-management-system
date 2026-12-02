@@ -301,6 +301,16 @@ const GROUPS = [
         ),
       },
       {
+        to: '/backup-center',
+        label: 'ব্যাকআপ ও রিস্টোর',
+        roles: ['ADMIN'],
+        icon: (
+          <svg className="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
+          </svg>
+        ),
+      },
+      {
         to: '/settings/institutions',
         label: 'প্রতিষ্ঠান ও টেমপ্লেট',
         roles: ['ADMIN'],

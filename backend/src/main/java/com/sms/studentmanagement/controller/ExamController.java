@@ -75,4 +75,14 @@ public class ExamController {
     public ExamDetail removeSubject(@PathVariable Long examSubjectId) {
         return service.removeSubject(examSubjectId);
     }
+
+    @PostMapping("/{id}/lock")
+    public ExamDetail lock(@PathVariable Long id) {
+        return service.setLocked(id, true);
+    }
+
+    @PostMapping("/{id}/unlock")
+    public ExamDetail unlock(@PathVariable Long id) {
+        return service.setLocked(id, false);
+    }
 }

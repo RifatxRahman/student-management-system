@@ -63,13 +63,21 @@ public final class ExamDtos {
 
     public record ExamResponse(
             Long id, Long sessionId, String sessionName, Long classId, String className,
-            String name, ExamType type, ExamStatus status, Instant publishedAt) {
+            String name, ExamType type, ExamStatus status, Instant publishedAt,
+            boolean locked, Instant lockedAt) {
+
+        public ExamResponse(
+                Long id, Long sessionId, String sessionName, Long classId, String className,
+                String name, ExamType type, ExamStatus status, Instant publishedAt) {
+            this(id, sessionId, sessionName, classId, className, name, type, status, publishedAt, false, null);
+        }
 
         public static ExamResponse from(Exam e) {
             return new ExamResponse(
                     e.getId(), e.getSession().getId(), e.getSession().getName(),
                     e.getSchoolClass().getId(), e.getSchoolClass().getName(),
-                    e.getName(), e.getExamType(), e.getStatus(), e.getPublishedAt());
+                    e.getName(), e.getExamType(), e.getStatus(), e.getPublishedAt(),
+                    e.isLocked(), e.getLockedAt());
         }
     }
 

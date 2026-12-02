@@ -49,6 +49,11 @@ export default function ExamDetailPage() {
     done()
   }
 
+  async function toggleLock() {
+    await api(`/api/exams/${id}/${exam.locked ? 'unlock' : 'lock'}`, { method: 'POST' })
+    reload()
+  }
+
   return (
     <>
       <div className="mb-3">
@@ -66,6 +71,16 @@ export default function ExamDetailPage() {
               action={
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge tone={examStatusInfo(exam.status).tone}>{examStatusInfo(exam.status).label}</Badge>
+                  {exam.locked && <Badge tone="red">লক করা (Locked)</Badge>}
+                  {isAdmin && (
+                    <Button
+                      variant={exam.locked ? 'primary' : 'secondary'}
+                      onClick={toggleLock}
+                      title="লক করলে কোনো শিক্ষক বা অ্যাডমিন মার্কস পরিবর্তন করতে পারবেন না"
+                    >
+                      {exam.locked ? 'আনলক করুন' : 'পরীক্ষা লক করুন'}
+                    </Button>
+                  )}
                   {canEdit && (
                     <Button variant="secondary" onClick={() => setModal({ type: 'edit' })}>
                       সম্পাদনা

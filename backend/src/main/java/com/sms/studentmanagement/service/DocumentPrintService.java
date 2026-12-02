@@ -162,6 +162,7 @@ public class DocumentPrintService {
         List<Long> studentIds = rawRows.stream().map(ResultRow::studentId).distinct().toList();
         List<Long> enrollmentIds = rawRows.stream().map(ResultRow::enrollmentId).distinct().toList();
         Set<Long> sectionIds = rawRows.stream().map(ResultRow::sectionId).collect(Collectors.toSet());
+        Map<Long, BigDecimal> duesByStudent = loadOutstandingDues(studentIds);
 
         Map<Long, Student> studentMap = studentRepository.findAllById(studentIds).stream()
                 .collect(Collectors.toMap(Student::getId, s -> s));
@@ -237,7 +238,8 @@ public class DocumentPrintService {
                     workingDays,
                     att[0],
                     att[1],
-                    row.subjects());
+                    row.subjects(),
+                    duesByStudent.getOrDefault(row.studentId(), BigDecimal.ZERO));
         }).toList();
 
         return new MarksheetBundleResponse(
@@ -281,6 +283,7 @@ public class DocumentPrintService {
 
         List<Long> studentIds = enrollments.stream().map(e -> e.getStudent().getId()).distinct().toList();
         Map<Long, Parents> parentsMap = studentIds.isEmpty() ? Map.of() : loadParents(studentIds);
+        Map<Long, BigDecimal> duesByStudent = loadOutstandingDues(studentIds);
 
         List<AdmitStudentRow> students = enrollments.stream()
                 .sorted(Comparator.comparing((Enrollment e) -> e.getSection().getName())
@@ -307,7 +310,8 @@ public class DocumentPrintService {
                             medium,
                             shift,
                             group,
-                            e.getRollNumber());
+                            e.getRollNumber(),
+                            duesByStudent.getOrDefault(st.getId(), BigDecimal.ZERO));
                 })
                 .toList();
 
@@ -1044,6 +1048,7 @@ public class DocumentPrintService {
 
         List<Long> studentIds = enrollments.stream().map(e -> e.getStudent().getId()).distinct().toList();
         Map<Long, Parents> parentsMap = studentIds.isEmpty() ? Map.of() : loadParents(studentIds);
+        Map<Long, BigDecimal> duesByStudent = loadOutstandingDues(studentIds);
 
         List<IdCardStudentRow> rows = enrollments.stream()
                 .sorted(Comparator.comparing((Enrollment e) -> e.getSection().getName())
@@ -1131,5 +1136,18 @@ public class DocumentPrintService {
             result.put(sid, new Parents(fathers.get(sid), mothers.get(sid)));
         }
         return result;
+    }
+
+    private Map<Long, BigDecimal> loadOutstandingDues(List<Long> studentIds) {
+        if (studentIds == null || studentIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, BigDecimal> map = new HashMap<>();
+        for (Object[] row : invoiceRepository.sumUnpaidDuesByStudentIds(studentIds)) {
+            Long sid = (Long) row[0];
+            BigDecimal due = (BigDecimal) row[1];
+            map.put(sid, due != null ? due : BigDecimal.ZERO);
+        }
+        return map;
     }
 }

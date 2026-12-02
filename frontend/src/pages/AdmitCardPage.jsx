@@ -14,6 +14,7 @@ export default function AdmitCardPage() {
 
   const [selectedInstitutionId, setSelectedInstitutionId] = useState('')
   const [selectedTemplateId, setSelectedTemplateId] = useState('')
+  const [hideWithDues, setHideWithDues] = useState(false)
 
   const institutions = useQuery('/api/institutions')
   const queryParams = new URLSearchParams({ docType: 'ADMIT_CARD' })
@@ -31,9 +32,12 @@ export default function AdmitCardPage() {
   const assets = useInstitutionAssets(bundle.data?.institution)
 
   const allStudents = bundle.data?.students ?? []
+  const dueCount = allStudents.filter((s) => Number(s.outstandingDue || 0) > 0).length
   const filteredStudents = (
     studentId ? allStudents.filter((s) => String(s.studentId) === studentId) : allStudents
-  ).slice()
+  )
+    .filter((s) => !hideWithDues || Number(s.outstandingDue || 0) <= 0)
+    .slice()
 
   const toolbarExtra = (
     <div className="flex flex-wrap items-center gap-4 text-xs">
@@ -69,6 +73,20 @@ export default function AdmitCardPage() {
           ))}
         </select>
       </label>
+
+      {dueCount > 0 && (
+        <label className="flex items-center gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={hideWithDues}
+            onChange={(e) => setHideWithDues(e.target.checked)}
+            className="h-4 w-4 rounded border-hairline accent-[var(--accent-solid)]"
+          />
+          <span className="font-semibold text-primary">
+            বকেয়া থাকলে বাদ দিন ({dueCount} জন)
+          </span>
+        </label>
+      )}
     </div>
   )
 

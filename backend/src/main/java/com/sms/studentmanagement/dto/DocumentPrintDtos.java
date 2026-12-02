@@ -46,7 +46,8 @@ public final class DocumentPrintDtos {
             long workingDays,
             long presentDays,
             long absentDays,
-            List<ResultSubjectRow> subjects) {
+            List<ResultSubjectRow> subjects,
+            BigDecimal outstandingDue) {
     }
 
     public record MarksheetBundleResponse(
@@ -73,7 +74,8 @@ public final class DocumentPrintDtos {
             String medium,
             String shift,
             String groupName,
-            int rollNumber) {
+            int rollNumber,
+            BigDecimal outstandingDue) {
     }
 
     public record AdmitBundleResponse(

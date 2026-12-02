@@ -24,6 +24,7 @@ import com.sms.studentmanagement.repository.SchoolClassRepository;
 import com.sms.studentmanagement.repository.SubjectRepository;
 import com.sms.studentmanagement.util.Changes;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -60,6 +61,19 @@ public class ExamService {
     @Transactional(readOnly = true)
     public ExamDetail get(Long id) {
         return detail(findExam(id));
+    }
+
+    @Transactional
+    public ExamDetail setLocked(Long id, boolean lock) {
+        Exam exam = findExam(id);
+        if (exam.isLocked() == lock) {
+            return detail(exam);
+        }
+        exam.setLocked(lock);
+        exam.setLockedAt(lock ? Instant.now() : null);
+        examRepository.save(exam);
+        auditService.log(lock ? "EXAM_LOCKED" : "EXAM_UNLOCKED", "EXAM", exam.getId(), exam.getName());
+        return detail(exam);
     }
 
     // ---------- পরীক্ষা তৈরি, বদল, মোছা ----------

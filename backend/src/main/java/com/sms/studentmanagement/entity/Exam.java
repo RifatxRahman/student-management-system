@@ -52,4 +52,10 @@ public class Exam extends BaseEntity {
 
     @Column(name = "published_at")
     private Instant publishedAt;
+
+    @Column(nullable = false)
+    private boolean locked = false;
+
+    @Column(name = "locked_at")
+    private Instant lockedAt;
 }

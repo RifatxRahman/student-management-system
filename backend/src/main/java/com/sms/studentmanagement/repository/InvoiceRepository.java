@@ -49,4 +49,14 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
 
     @Query("SELECT COALESCE(SUM(i.dueAmount), 0) FROM Invoice i WHERE i.status != com.sms.studentmanagement.entity.InvoiceStatus.CANCELLED AND i.dueAmount > 0")
     java.math.BigDecimal sumTotalUnpaidDues();
+
+    @Query("""
+        SELECT i.student.id, COALESCE(SUM(i.dueAmount), 0)
+        FROM Invoice i
+        WHERE i.student.id IN :studentIds
+          AND i.status != com.sms.studentmanagement.entity.InvoiceStatus.CANCELLED
+          AND i.dueAmount > 0
+        GROUP BY i.student.id
+    """)
+    List<Object[]> sumUnpaidDuesByStudentIds(@Param("studentIds") List<Long> studentIds);
 }

@@ -14,6 +14,7 @@ export default function MarksheetPage() {
 
   const [selectedInstitutionId, setSelectedInstitutionId] = useState('')
   const [selectedTemplateId, setSelectedTemplateId] = useState('')
+  const [hideWithDues, setHideWithDues] = useState(false)
 
   const institutions = useQuery('/api/institutions')
   const queryParams = new URLSearchParams()
@@ -31,7 +32,9 @@ export default function MarksheetPage() {
   const assets = useInstitutionAssets(bundle.data?.institution)
 
   const all = bundle.data?.rows ?? []
+  const dueCount = all.filter((r) => Number(r.outstandingDue || 0) > 0).length
   const rows = (enrollmentId ? all.filter((r) => String(r.enrollmentId) === enrollmentId) : all)
+    .filter((r) => !hideWithDues || Number(r.outstandingDue || 0) <= 0)
     .slice()
     .sort((a, b) => (a.sectionName || '').localeCompare(b.sectionName || '', 'bn') || a.rollNumber - b.rollNumber)
 
@@ -69,6 +72,20 @@ export default function MarksheetPage() {
           ))}
         </select>
       </label>
+
+      {dueCount > 0 && (
+        <label className="flex items-center gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={hideWithDues}
+            onChange={(e) => setHideWithDues(e.target.checked)}
+            className="h-4 w-4 rounded border-hairline accent-[var(--accent-solid)]"
+          />
+          <span className="font-semibold text-primary">
+            বকেয়া থাকলে বাদ দিন ({dueCount} জন)
+          </span>
+        </label>
+      )}
     </div>
   )
 
