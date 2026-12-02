@@ -18,7 +18,7 @@
 @theme {
   --color-ink: #212121;
   --color-paper: #FFFFFF;
-  --font-display: "Hind Siliguri", "Noto Sans Bengali", "Inter", system-ui, sans-serif;
+  --font-display: "Tiro Bangla", "Hind Siliguri", "Noto Sans Bengali", serif;
   --font-sans: "Hind Siliguri", "Noto Sans Bengali", "Inter", system-ui, sans-serif;
   --font-num: "Inter", "Hind Siliguri", system-ui, sans-serif;
 }
@@ -98,9 +98,7 @@ html, body {
   color: var(--text-primary);
   font-family: var(--font-ui);
   letter-spacing: 0 !important;
-  line-height: 1.6;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -112,24 +110,17 @@ button, input, select, textarea, option, table, th, td {
 
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-display);
-  font-weight: 600;
-  line-height: 1.38;
+  line-height: 1.35;
   letter-spacing: 0 !important;
 }
 
 .school-name,
 .formal-heading,
+.notice-content,
 .admit-card,
 .marksheet,
 .certificate {
   font-family: var(--font-formal);
-  letter-spacing: 0 !important;
-  line-height: 1.65;
-  font-synthesis: none;
-}
-
-.notice-content {
-  font-family: var(--font-ui);
   letter-spacing: 0 !important;
   line-height: 1.65;
 }
