@@ -47,7 +47,17 @@ export default function ExamsPage() {
       <PageHeader
         title="পরীক্ষা"
         subtitle="পরীক্ষার তালিকা, বিষয়, মার্কস এন্ট্রি ও ফল"
-        action={isAdmin && <Button onClick={() => setCreating(true)}>নতুন পরীক্ষা</Button>}
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => navigate('/documents/combined-marksheet')}>
+              সমন্বিত মার্কশিট (Grand Final)
+            </Button>
+            <Button variant="secondary" onClick={() => navigate('/documents/result-summary')}>
+              ফলাফল সামারি (Boys/Girls)
+            </Button>
+            {isAdmin && <Button onClick={() => setCreating(true)}>নতুন পরীক্ষা</Button>}
+          </div>
+        }
       />
 
       <Card className="mb-4 p-4">

@@ -37,6 +37,18 @@ public class Mark extends BaseEntity {
     @Column(name = "marks_obtained", precision = 6, scale = 2)
     private BigDecimal marksObtained;
 
+    @Column(name = "mcq_marks", precision = 6, scale = 2)
+    private BigDecimal mcqMarks;
+
+    @Column(name = "cq_marks", precision = 6, scale = 2)
+    private BigDecimal cqMarks;
+
+    @Column(name = "ca_marks", precision = 6, scale = 2)
+    private BigDecimal caMarks;
+
+    @Column(name = "practical_marks", precision = 6, scale = 2)
+    private BigDecimal practicalMarks;
+
     @Column(name = "is_absent", nullable = false)
     private boolean absent;
 

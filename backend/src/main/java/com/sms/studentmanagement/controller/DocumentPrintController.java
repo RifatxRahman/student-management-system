@@ -1,11 +1,15 @@
 package com.sms.studentmanagement.controller;
 
 import com.sms.studentmanagement.dto.DocumentPrintDtos.AdmitBundleResponse;
+import com.sms.studentmanagement.dto.DocumentPrintDtos.CombinedMarksheetBundleResponse;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.MarksheetBundleResponse;
+import com.sms.studentmanagement.dto.DocumentPrintDtos.ResultSummaryResponse;
 import com.sms.studentmanagement.entity.DocumentType;
+import com.sms.studentmanagement.entity.ExamType;
 import com.sms.studentmanagement.security.Actor;
 import com.sms.studentmanagement.service.DocumentPrintService;
 import com.sms.studentmanagement.service.StudentPhotoService;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
@@ -45,6 +49,29 @@ public class DocumentPrintController {
             @RequestParam(defaultValue = "ADMIT_CARD") DocumentType docType) {
         return printService.getAdmitBundle(
                 Actor.from(authentication), examId, sectionId, institutionId, templateId, docType);
+    }
+
+    @GetMapping("/combined-marksheet")
+    public CombinedMarksheetBundleResponse combinedMarksheet(
+            Authentication authentication,
+            @RequestParam Long sessionId,
+            @RequestParam Long classId,
+            @RequestParam(required = false) Long sectionId,
+            @RequestParam(required = false) List<Long> examIds,
+            @RequestParam(required = false) Long institutionId,
+            @RequestParam(required = false) Long templateId) {
+        return printService.getCombinedMarksheetBundle(
+                Actor.from(authentication), sessionId, classId, sectionId, examIds, institutionId, templateId);
+    }
+
+    @GetMapping("/result-summary")
+    public ResultSummaryResponse resultSummary(
+            @RequestParam Long sessionId,
+            @RequestParam(required = false) ExamType examType,
+            @RequestParam(required = false) String examName,
+            @RequestParam(required = false) Long institutionId,
+            @RequestParam(required = false) Long templateId) {
+        return printService.getResultSummary(sessionId, examType, examName, institutionId, templateId);
     }
 
     @GetMapping("/students/{studentId}/photo")

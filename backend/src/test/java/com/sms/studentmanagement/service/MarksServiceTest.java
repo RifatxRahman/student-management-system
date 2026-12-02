@@ -336,4 +336,41 @@ class MarksServiceTest {
         assertEquals(1, res.totalEnteredMarks());
         assertEquals(new BigDecimal("100.00"), res.overallCompletionPercentage());
     }
+
+    @Test
+    void componentMarksAreSummedAndStored() {
+        examSubject.setHasComponents(true);
+        examSubject.setMcqFull(new BigDecimal("30"));
+        examSubject.setCqFull(new BigDecimal("50"));
+        examSubject.setCaFull(new BigDecimal("10"));
+        examSubject.setPracticalFull(new BigDecimal("10"));
+
+        MarkEntryRequest compEntry = new MarkEntryRequest(
+                100L, null, false,
+                new BigDecimal("25"), new BigDecimal("42"), new BigDecimal("8"), new BigDecimal("9"));
+
+        SaveMarksResult result = service.save(teacher, request(null, compEntry));
+
+        assertEquals(1, result.created());
+        ArgumentCaptor<List<Mark>> captor = ArgumentCaptor.forClass(List.class);
+        verify(markRepository).saveAll(captor.capture());
+        Mark savedMark = captor.getValue().get(0);
+        assertEquals(new BigDecimal("84.00"), savedMark.getMarksObtained());
+        assertEquals(new BigDecimal("25.00"), savedMark.getMcqMarks());
+        assertEquals(new BigDecimal("42.00"), savedMark.getCqMarks());
+    }
+
+    @Test
+    void componentMarksExceedingComponentCapAreRejected() {
+        examSubject.setHasComponents(true);
+        examSubject.setMcqFull(new BigDecimal("30"));
+        examSubject.setCqFull(new BigDecimal("70"));
+
+        MarkEntryRequest invalidEntry = new MarkEntryRequest(
+                100L, null, false,
+                new BigDecimal("35"), new BigDecimal("50"), null, null);
+
+        ApiException ex = assertThrows(ApiException.class, () -> service.save(teacher, request(null, invalidEntry)));
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
+    }
 }

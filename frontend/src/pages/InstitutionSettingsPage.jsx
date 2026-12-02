@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { api } from '../api/client.js'
 import AdmitCard from '../components/print/AdmitCard.jsx'
+import CombinedMarksheet from '../components/print/CombinedMarksheet.jsx'
 import Marksheet from '../components/print/Marksheet.jsx'
 import SeatPlanCard from '../components/print/SeatPlan.jsx'
 import { useInstitutionAssets } from '../components/print/printUtils.js'
@@ -20,9 +21,11 @@ import { useQuery } from '../hooks/useQuery.js'
 
 const DOC_TYPES = [
   { value: 'MARKSHEET', label: 'মার্কশিট (Marks Sheet)' },
+  { value: 'COMBINED_MARKSHEET', label: 'কম্বাইন্ড মার্কশিট (Grand Final)' },
+  { value: 'RESULT_SHEET', label: 'রেজাল্ট শিট (Result Sheet)' },
+  { value: 'RESULT_SUMMARY', label: 'ফলাফল সামারি (Boys/Girls)' },
   { value: 'ADMIT_CARD', label: 'প্রবেশপত্র (Admit Card)' },
   { value: 'SEAT_PLAN', label: 'আসন বিন্যাস (Seat Plan)' },
-  { value: 'RESULT_SHEET', label: 'রেজাল্ট শিট (Result Sheet)' },
   { value: 'TESTIMONIAL', label: 'প্রশংসাপত্র (Testimonial)' },
   { value: 'TRANSFER_CERTIFICATE', label: 'ছাড়পত্র (Transfer Certificate)' },
 ]
@@ -114,6 +117,54 @@ const SAMPLE_SUBJECTS = [
   { id: 3, subjectName: 'Mathematics', subjectCode: 'MAT' },
   { id: 4, subjectName: 'Science', subjectCode: 'SCI' },
 ]
+
+const SAMPLE_COMBINED_EXAMS = [
+  { id: 1, name: 'Half Yearly' },
+  { id: 2, name: 'Final' },
+]
+
+const SAMPLE_COMBINED_STUDENT = {
+  studentId: 0,
+  studentCode: '2025-00315',
+  studentName: 'MD. AROSH SHEIKH',
+  hasPhoto: false,
+  sectionName: 'B',
+  shift: 'Day',
+  groupName: 'Business Studies',
+  rollNumber: 315,
+  workingDays: 180,
+  presentDays: 170,
+  absentDays: 10,
+  subjects: [
+    {
+      subjectId: 1,
+      subjectName: 'Accounting',
+      fullMarks: 100,
+      optional: false,
+      perExam: [
+        { examId: 1, mcq: 47, cq: 14, ca: 8, prc: 0, totalMarks: 69, counted: true },
+        { examId: 2, mcq: 38, cq: 16, ca: 13, prc: 0, totalMarks: 67, counted: true },
+      ],
+      combinedMcq: 85,
+      combinedCq: 30,
+      combinedCa: 21,
+      combinedPrc: 0,
+      combinedTotalMarks: 68,
+      grade: 'A-',
+      gradePoint: 3.5,
+    },
+  ],
+  examSummaries: [
+    { examId: 1, examName: 'Half Yearly', totalMarks: 261, grade: 'A', gpa: 4.17, passed: true, position: 2, failedSubjects: 0 },
+    { examId: 2, examName: 'Final', totalMarks: 131, grade: 'A-', gpa: 3.5, passed: true, position: 7, failedSubjects: 0 },
+  ],
+  grandTotalMarks: 196,
+  grandGrade: 'A-',
+  grandGpa: 3.84,
+  grandPassed: true,
+  grandPositionInClass: 4,
+  grandFailedSubjects: 0,
+}
 
 function emptyInstForm(inst) {
   return {
@@ -617,10 +668,10 @@ function TemplateStudioTab({ institutions }) {
                 ['showStudentPhoto', 'শিক্ষার্থীর ছবি'],
                 ['showFatherMother', 'পিতা ও মাতার নাম'],
                 ['showDigitalSignature', 'অধ্যক্ষের ডিজিটাল স্বাক্ষর'],
-                ...(docType === 'MARKSHEET'
+                ...(docType === 'MARKSHEET' || docType === 'COMBINED_MARKSHEET'
                   ? [
                       ['showGradeScaleTop', 'উপরে গ্রেড স্কেল'],
-                      ['showHighestMarks', 'সর্বোচ্চ নম্বর কলাম'],
+                      ...(docType === 'MARKSHEET' ? [['showHighestMarks', 'সর্বোচ্চ নম্বর কলাম']] : []),
                       ['showAttendance', 'উপস্থিতি সামারি'],
                       ['showComments', 'মন্তব্য বক্স'],
                     ]
@@ -645,14 +696,18 @@ function TemplateStudioTab({ institutions }) {
             </div>
           </div>
 
-          {(docType === 'MARKSHEET' || docType === 'RESULT_SHEET' || docType === 'ADMIT_CARD') && (
+          {(docType === 'MARKSHEET' ||
+            docType === 'COMBINED_MARKSHEET' ||
+            docType === 'RESULT_SHEET' ||
+            docType === 'RESULT_SUMMARY' ||
+            docType === 'ADMIT_CARD') && (
             <div className="grid gap-2 sm:grid-cols-2">
               <TextField
                 label="বাম স্বাক্ষর লেবেল"
                 value={cfg.leftSignatureLabel || ''}
                 onChange={(e) => setCfgVal('leftSignatureLabel', e.target.value)}
               />
-              {docType !== 'ADMIT_CARD' && (
+              {docType !== 'ADMIT_CARD' && docType !== 'RESULT_SUMMARY' && (
                 <TextField
                   label="মাঝের স্বাক্ষর লেবেল"
                   value={cfg.centerSignatureLabel || ''}
@@ -789,7 +844,7 @@ function TemplateStudioTab({ institutions }) {
                 </div>
               </div>
             )}
-            {docType === 'RESULT_SHEET' && (
+            {(docType === 'RESULT_SHEET' || docType === 'RESULT_SUMMARY') && (
               <div className="bg-white p-6 text-gray-900 border border-gray-300 text-xs">
                 <div className="text-center border-b border-gray-400 pb-2 mb-3">
                   {cfg.showLogo && assets.logo && (
@@ -800,12 +855,28 @@ function TemplateStudioTab({ institutions }) {
                     style={{ backgroundColor: cfg.accentColor || '#212121' }}
                     className="mt-1 inline-block rounded px-3 py-0.5 text-[11px] font-bold text-white"
                   >
-                    {cfg.titleText || 'Result Sheet'}
+                    {cfg.titleText || docType}
                   </span>
                 </div>
                 <p className="text-center text-gray-500 py-6">
-                  ট্যাবুলেশন শিট প্রিভিউ — প্রিন্ট করার সময় শ্রেণির সব শিক্ষার্থী ও বিষয় কলাম আকারে দেখাবে।
+                  {docType === 'RESULT_SUMMARY'
+                    ? 'শ্রেণিভিত্তিক Boys/Girls গ্রেড সামারি প্রিভিউ — প্রিন্ট পাতায় সব ক্লাসের পরিসংখ্যান দেখাবে।'
+                    : 'ট্যাবুলেশন শিট প্রিভিউ — প্রিন্ট করার সময় শ্রেণির সব শিক্ষার্থী ও বিষয় কলাম আকারে দেখাবে।'}
                 </p>
+              </div>
+            )}
+            {docType === 'COMBINED_MARKSHEET' && (
+              <div className="origin-top-left scale-[0.66] w-[275mm]">
+                <CombinedMarksheet
+                  institution={activeInst}
+                  sessionName="2025"
+                  className="Nine"
+                  exams={SAMPLE_COMBINED_EXAMS}
+                  gradeScale={SAMPLE_GRADE_SCALE}
+                  student={SAMPLE_COMBINED_STUDENT}
+                  template={previewTemplateObj}
+                  assets={assets}
+                />
               </div>
             )}
           </div>

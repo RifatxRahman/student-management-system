@@ -34,13 +34,31 @@ public final class ExamDtos {
             @NotNull Long subjectId,
             @NotNull @DecimalMin("0.01") @Digits(integer = 4, fraction = 2) BigDecimal fullMarks,
             @NotNull @DecimalMin("0.00") @Digits(integer = 4, fraction = 2) BigDecimal passMarks,
-            boolean optional) {
+            boolean optional,
+            boolean hasComponents,
+            @DecimalMin("0.00") @Digits(integer = 4, fraction = 2) BigDecimal mcqFull,
+            @DecimalMin("0.00") @Digits(integer = 4, fraction = 2) BigDecimal cqFull,
+            @DecimalMin("0.00") @Digits(integer = 4, fraction = 2) BigDecimal caFull,
+            @DecimalMin("0.00") @Digits(integer = 4, fraction = 2) BigDecimal practicalFull) {
+
+        public ExamSubjectRequest(Long subjectId, BigDecimal fullMarks, BigDecimal passMarks, boolean optional) {
+            this(subjectId, fullMarks, passMarks, optional, false, null, null, null, null);
+        }
     }
 
     public record ExamSubjectUpdateRequest(
             @NotNull @DecimalMin("0.01") @Digits(integer = 4, fraction = 2) BigDecimal fullMarks,
             @NotNull @DecimalMin("0.00") @Digits(integer = 4, fraction = 2) BigDecimal passMarks,
-            boolean optional) {
+            boolean optional,
+            boolean hasComponents,
+            @DecimalMin("0.00") @Digits(integer = 4, fraction = 2) BigDecimal mcqFull,
+            @DecimalMin("0.00") @Digits(integer = 4, fraction = 2) BigDecimal cqFull,
+            @DecimalMin("0.00") @Digits(integer = 4, fraction = 2) BigDecimal caFull,
+            @DecimalMin("0.00") @Digits(integer = 4, fraction = 2) BigDecimal practicalFull) {
+
+        public ExamSubjectUpdateRequest(BigDecimal fullMarks, BigDecimal passMarks, boolean optional) {
+            this(fullMarks, passMarks, optional, false, null, null, null, null);
+        }
     }
 
     public record ExamResponse(
@@ -57,12 +75,16 @@ public final class ExamDtos {
 
     public record ExamSubjectResponse(
             Long id, Long subjectId, String subjectName, String subjectCode,
-            BigDecimal fullMarks, BigDecimal passMarks, boolean optional) {
+            BigDecimal fullMarks, BigDecimal passMarks, boolean optional,
+            boolean hasComponents, BigDecimal mcqFull, BigDecimal cqFull,
+            BigDecimal caFull, BigDecimal practicalFull) {
 
         public static ExamSubjectResponse from(ExamSubject es) {
             return new ExamSubjectResponse(
                     es.getId(), es.getSubject().getId(), es.getSubject().getName(), es.getSubject().getCode(),
-                    es.getFullMarks(), es.getPassMarks(), es.isOptional());
+                    es.getFullMarks(), es.getPassMarks(), es.isOptional(),
+                    es.isHasComponents(), es.getMcqFull(), es.getCqFull(),
+                    es.getCaFull(), es.getPracticalFull());
         }
     }
 

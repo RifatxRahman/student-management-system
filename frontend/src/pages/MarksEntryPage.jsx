@@ -12,17 +12,28 @@ function clean(text) {
   return (text ?? '').trim()
 }
 
-// খাতার ভেতরের অংশ। খাতার তথ্য বদলালে মা-পাতা key বদলে একে নতুন করে বানায়।
+function fmtInitial(val) {
+  return val === null || val === undefined ? '' : String(Number(val))
+}
+
 function MarksEditor({ sheet, onSaved }) {
   const rows = sheet.rows
   const full = Number(sheet.fullMarks)
   const pass = Number(sheet.passMarks)
+  const hasComp = Boolean(sheet.hasComponents)
 
   const [draft, setDraft] = useState(() =>
     Object.fromEntries(
       rows.map((row) => [
         row.enrollmentId,
-        { marks: row.marks === null || row.marks === undefined ? '' : String(Number(row.marks)), absent: row.absent },
+        {
+          marks: fmtInitial(row.marks),
+          mcqMarks: fmtInitial(row.mcqMarks),
+          cqMarks: fmtInitial(row.cqMarks),
+          caMarks: fmtInitial(row.caMarks),
+          practicalMarks: fmtInitial(row.practicalMarks),
+          absent: row.absent,
+        },
       ]),
     ),
   )
@@ -32,31 +43,81 @@ function MarksEditor({ sheet, onSaved }) {
 
   const locked = !sheet.editable
 
-  // প্রতিটা সারির অবস্থা: কী বদলেছে, কোনো সমস্যা আছে কি না
   const problems = {}
   const changedRows = []
   let entered = 0
+
   for (const row of rows) {
     const current = draft[row.enrollmentId]
-    const text = clean(current.marks)
 
     if (current.absent) {
       entered += 1
       if (!(row.entered && row.absent)) changedRows.push(row)
       continue
     }
-    if (text === '') {
-      if (row.entered) problems[row.enrollmentId] = 'আগে দেওয়া নম্বর মুছে ফেলা যায় না। ঠিক নম্বর লিখুন বা অনুপস্থিত দিন'
-      continue
-    }
-    const value = Number(text)
-    if (!NUMBER_FORMAT.test(text)) {
-      problems[row.enrollmentId] = 'নম্বর সংখ্যা হতে হবে (দশমিকের পরে সর্বোচ্চ ২ ঘর)'
-    } else if (value > full) {
-      problems[row.enrollmentId] = `ফুল মার্কস (${plain(full)})-এর বেশি হতে পারে না`
+
+    if (hasComp) {
+      const comps = [
+        ['mcqMarks', 'MCQ', Number(sheet.mcqFull ?? 0)],
+        ['cqMarks', 'CQ', Number(sheet.cqFull ?? 0)],
+        ['caMarks', 'CA', Number(sheet.caFull ?? 0)],
+        ['practicalMarks', 'PRC', Number(sheet.practicalFull ?? 0)],
+      ].filter(([, , cap]) => cap > 0)
+
+      const activeTexts = comps.map(([key]) => clean(current[key]))
+      const allEmpty = activeTexts.every((t) => t === '')
+      if (allEmpty) {
+        if (row.entered) {
+          problems[row.enrollmentId] = 'আগে দেওয়া নম্বর মুছে ফেলা যায় না। ঠিক নম্বর লিখুন বা অনুপস্থিত দিন'
+        }
+        continue
+      }
+
+      let rowErr = ''
+      let sum = 0
+      for (const [key, label, cap] of comps) {
+        const t = clean(current[key])
+        if (t === '') continue
+        if (!NUMBER_FORMAT.test(t)) {
+          rowErr = `${label} নম্বর সংখ্যা হতে হবে`
+          break
+        }
+        const num = Number(t)
+        if (num > cap) {
+          rowErr = `${label} সর্বোচ্চ ${plain(cap)}-এর বেশি হতে পারে না`
+          break
+        }
+        sum += num
+      }
+      if (rowErr) {
+        problems[row.enrollmentId] = rowErr
+      } else if (sum > full) {
+        problems[row.enrollmentId] = `মোট নম্বর ফুল মার্কস (${plain(full)})-এর বেশি হতে পারে না`
+      } else {
+        entered += 1
+        const changed =
+          !(row.entered && !row.absent) ||
+          Number(row.mcqMarks ?? 0) !== (Number(clean(current.mcqMarks)) || 0) ||
+          Number(row.cqMarks ?? 0) !== (Number(clean(current.cqMarks)) || 0) ||
+          Number(row.caMarks ?? 0) !== (Number(clean(current.caMarks)) || 0) ||
+          Number(row.practicalMarks ?? 0) !== (Number(clean(current.practicalMarks)) || 0)
+        if (changed) changedRows.push(row)
+      }
     } else {
-      entered += 1
-      if (!(row.entered && !row.absent && Number(row.marks) === value)) changedRows.push(row)
+      const text = clean(current.marks)
+      if (text === '') {
+        if (row.entered) problems[row.enrollmentId] = 'আগে দেওয়া নম্বর মুছে ফেলা যায় না। ঠিক নম্বর লিখুন বা অনুপস্থিত দিন'
+        continue
+      }
+      const value = Number(text)
+      if (!NUMBER_FORMAT.test(text)) {
+        problems[row.enrollmentId] = 'নম্বর সংখ্যা হতে হবে (দশমিকের পরে সর্বোচ্চ ২ ঘর)'
+      } else if (value > full) {
+        problems[row.enrollmentId] = `ফুল মার্কস (${plain(full)})-এর বেশি হতে পারে না`
+      } else {
+        entered += 1
+        if (!(row.entered && !row.absent && Number(row.marks) === value)) changedRows.push(row)
+      }
     }
   }
 
@@ -65,14 +126,22 @@ function MarksEditor({ sheet, onSaved }) {
   const reasonOk = clean(reason).length >= MIN_REASON
   const canSave = !locked && changedRows.length > 0 && problemCount === 0 && (!needsReason || reasonOk)
 
-  function setMarks(enrollmentId, marks) {
-    setDraft((current) => ({ ...current, [enrollmentId]: { ...current[enrollmentId], marks } }))
+  function setField(enrollmentId, field, value) {
+    setDraft((current) => ({ ...current, [enrollmentId]: { ...current[enrollmentId], [field]: value } }))
   }
 
   function setAbsent(enrollmentId, absent) {
     setDraft((current) => ({
       ...current,
-      [enrollmentId]: { marks: absent ? '' : current[enrollmentId].marks, absent },
+      [enrollmentId]: {
+        ...current[enrollmentId],
+        marks: absent ? '' : current[enrollmentId].marks,
+        mcqMarks: absent ? '' : current[enrollmentId].mcqMarks,
+        cqMarks: absent ? '' : current[enrollmentId].cqMarks,
+        caMarks: absent ? '' : current[enrollmentId].caMarks,
+        practicalMarks: absent ? '' : current[enrollmentId].practicalMarks,
+        absent,
+      },
     }))
   }
 
@@ -86,11 +155,32 @@ function MarksEditor({ sheet, onSaved }) {
           examId: sheet.examId,
           sectionId: sheet.sectionId,
           subjectId: sheet.subjectId,
-          entries: changedRows.map((row) => ({
-            enrollmentId: row.enrollmentId,
-            marks: draft[row.enrollmentId].absent ? null : Number(clean(draft[row.enrollmentId].marks)),
-            absent: draft[row.enrollmentId].absent,
-          })),
+          entries: changedRows.map((row) => {
+            const cur = draft[row.enrollmentId]
+            if (cur.absent) {
+              return { enrollmentId: row.enrollmentId, marks: null, absent: true }
+            }
+            if (hasComp) {
+              const mcq = Number(clean(cur.mcqMarks)) || 0
+              const cq = Number(clean(cur.cqMarks)) || 0
+              const ca = Number(clean(cur.caMarks)) || 0
+              const prc = Number(clean(cur.practicalMarks)) || 0
+              return {
+                enrollmentId: row.enrollmentId,
+                marks: mcq + cq + ca + prc,
+                absent: false,
+                mcqMarks: mcq,
+                cqMarks: cq,
+                caMarks: ca,
+                practicalMarks: prc,
+              }
+            }
+            return {
+              enrollmentId: row.enrollmentId,
+              marks: Number(clean(cur.marks)),
+              absent: false,
+            }
+          }),
           reason: needsReason ? clean(reason) : null,
         },
       })
@@ -108,8 +198,7 @@ function MarksEditor({ sheet, onSaved }) {
       {locked && <Alert type="info">{sheet.lockReason}</Alert>}
       {sheet.requiresReason && !locked && (
         <Alert type="info">
-          ফল প্রকাশিত হয়ে গেছে। এখন যেকোনো বদলে কারণ লিখতে হবে। প্রতিটা বদল অডিট লগে থাকবে আর ফল ও মেধাক্রম নিজে নতুন করে
-          হিসাব হবে।
+          ফল প্রকাশিত হয়ে গেছে। এখন যেকোনো বদলে কারণ লিখতে হবে। প্রতিটা বদল অডিট লগে থাকবে আর ফল ও মেধাক্রম নিজে নতুন করে হিসাব হবে।
         </Alert>
       )}
 
@@ -125,6 +214,12 @@ function MarksEditor({ sheet, onSaved }) {
                 {sheet.subjectName} · ফুল মার্কস <strong>{plain(sheet.fullMarks)}</strong> · পাস মার্কস{' '}
                 <strong>{plain(sheet.passMarks)}</strong>
                 {sheet.optional ? ' · ঐচ্ছিক বিষয়' : ''}
+                {hasComp && (
+                  <span className="ml-2 text-xs text-muted">
+                    (MCQ: {plain(sheet.mcqFull ?? 0)}, CQ: {plain(sheet.cqFull ?? 0)}, CA: {plain(sheet.caFull ?? 0)},
+                    PRC: {plain(sheet.practicalFull ?? 0)})
+                  </span>
+                )}
               </span>
               <Badge tone={entered === rows.length ? 'green' : 'amber'}>
                 {entered}/{rows.length} জনের এন্ট্রি হয়েছে
@@ -134,14 +229,26 @@ function MarksEditor({ sheet, onSaved }) {
             <ul className="divide-y divide-[var(--border-hairline)]">
               {rows.map((row) => {
                 const current = draft[row.enrollmentId]
-                const text = clean(current.marks)
                 const problem = problems[row.enrollmentId]
-                const willFail = !problem && (current.absent || (text !== '' && Number(text) < pass))
+                const totalValue = hasComp
+                  ? (Number(clean(current.mcqMarks)) || 0) +
+                    (Number(clean(current.cqMarks)) || 0) +
+                    (Number(clean(current.caMarks)) || 0) +
+                    (Number(clean(current.practicalMarks)) || 0)
+                  : Number(clean(current.marks))
+                const hasAnyInput = hasComp
+                  ? clean(current.mcqMarks) !== '' ||
+                    clean(current.cqMarks) !== '' ||
+                    clean(current.caMarks) !== '' ||
+                    clean(current.practicalMarks) !== ''
+                  : clean(current.marks) !== ''
+                const willFail = !problem && (current.absent || (hasAnyInput && totalValue < pass))
+
                 return (
                   <li key={row.enrollmentId} className="px-4 py-3">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
-                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--surface-subtle)] text-sm font-medium text-[var(--ink-secondary)] border border-[var(--border-hairline)]">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--surface-subtle)] text-sm font-medium text-[var(--ink-secondary)] border border-[var(--border-hairline)] tabular-nums">
                           {row.rollNumber}
                         </span>
                         <div>
@@ -149,19 +256,73 @@ function MarksEditor({ sheet, onSaved }) {
                           <p className="font-mono text-xs text-[var(--ink-secondary)]">{row.studentCode}</p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-3">
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          disabled={locked || current.absent}
-                          value={current.marks}
-                          onChange={(event) => setMarks(row.enrollmentId, event.target.value)}
-                          placeholder="নম্বর"
-                          aria-label={`${row.studentName}-এর নম্বর`}
-                          className={`w-24 rounded-xl border px-3 py-1.5 text-sm bg-subtle text-primary placeholder:text-muted outline-none transition focus-ring disabled:opacity-50 tabular-nums ${
-                            problem ? 'border-status-bad' : 'border-hairline'
-                          }`}
-                        />
+
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        {hasComp ? (
+                          <>
+                            {Number(sheet.mcqFull ?? 0) > 0 && (
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                disabled={locked || current.absent}
+                                value={current.mcqMarks}
+                                onChange={(e) => setField(row.enrollmentId, 'mcqMarks', e.target.value)}
+                                placeholder={`MCQ (${plain(sheet.mcqFull)})`}
+                                className="w-20 rounded-xl border border-hairline bg-subtle px-2.5 py-1.5 text-xs text-primary placeholder:text-muted outline-none focus-ring disabled:opacity-50 tabular-nums"
+                              />
+                            )}
+                            {Number(sheet.cqFull ?? 0) > 0 && (
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                disabled={locked || current.absent}
+                                value={current.cqMarks}
+                                onChange={(e) => setField(row.enrollmentId, 'cqMarks', e.target.value)}
+                                placeholder={`CQ (${plain(sheet.cqFull)})`}
+                                className="w-20 rounded-xl border border-hairline bg-subtle px-2.5 py-1.5 text-xs text-primary placeholder:text-muted outline-none focus-ring disabled:opacity-50 tabular-nums"
+                              />
+                            )}
+                            {Number(sheet.caFull ?? 0) > 0 && (
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                disabled={locked || current.absent}
+                                value={current.caMarks}
+                                onChange={(e) => setField(row.enrollmentId, 'caMarks', e.target.value)}
+                                placeholder={`CA (${plain(sheet.caFull)})`}
+                                className="w-20 rounded-xl border border-hairline bg-subtle px-2.5 py-1.5 text-xs text-primary placeholder:text-muted outline-none focus-ring disabled:opacity-50 tabular-nums"
+                              />
+                            )}
+                            {Number(sheet.practicalFull ?? 0) > 0 && (
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                disabled={locked || current.absent}
+                                value={current.practicalMarks}
+                                onChange={(e) => setField(row.enrollmentId, 'practicalMarks', e.target.value)}
+                                placeholder={`PRC (${plain(sheet.practicalFull)})`}
+                                className="w-20 rounded-xl border border-hairline bg-subtle px-2.5 py-1.5 text-xs text-primary placeholder:text-muted outline-none focus-ring disabled:opacity-50 tabular-nums"
+                              />
+                            )}
+                            <span className="min-w-[48px] text-right text-xs font-bold text-primary tabular-nums">
+                              = {current.absent ? 'অনু.' : plain(totalValue)}
+                            </span>
+                          </>
+                        ) : (
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            disabled={locked || current.absent}
+                            value={current.marks}
+                            onChange={(event) => setField(row.enrollmentId, 'marks', event.target.value)}
+                            placeholder="নম্বর"
+                            aria-label={`${row.studentName}-এর নম্বর`}
+                            className={`w-24 rounded-xl border px-3 py-1.5 text-sm bg-subtle text-primary placeholder:text-muted outline-none transition focus-ring disabled:opacity-50 tabular-nums ${
+                              problem ? 'border-status-bad' : 'border-hairline'
+                            }`}
+                          />
+                        )}
+
                         <label className="flex items-center gap-1.5 text-sm text-[var(--ink-secondary)] cursor-pointer">
                           <input
                             type="checkbox"
@@ -174,9 +335,9 @@ function MarksEditor({ sheet, onSaved }) {
                         </label>
                       </div>
                     </div>
-                    {problem && <p className="mt-1.5 text-xs text-[var(--semantic-danger)] font-medium">{problem}</p>}
+                    {problem && <p className="mt-1.5 text-xs text-primary font-medium">{problem}</p>}
                     {willFail && (
-                      <p className="mt-1.5 text-xs text-[var(--semantic-warning)] font-medium">
+                      <p className="mt-1.5 text-xs text-muted font-medium">
                         {current.absent ? 'অনুপস্থিত মানে এই বিষয়ে ফেল' : `পাস মার্কসের (${plain(sheet.passMarks)}) নিচে, ফেল ধরা হবে`}
                       </p>
                     )}
@@ -199,7 +360,7 @@ function MarksEditor({ sheet, onSaved }) {
               )}
               {error && <Alert>{error}</Alert>}
               {problemCount > 0 && (
-                <p className="text-xs text-[var(--semantic-danger)] font-medium">{problemCount}টা সারিতে সমস্যা আছে, ঠিক না করলে সেভ হবে না।</p>
+                <p className="text-xs text-primary font-medium">{problemCount}টা সারিতে সমস্যা আছে, ঠিক না করলে সেভ হবে না।</p>
               )}
               <div className="flex items-center justify-between gap-3">
                 <p className="text-xs text-[var(--ink-secondary)]">
@@ -217,10 +378,9 @@ function MarksEditor({ sheet, onSaved }) {
   )
 }
 
-// খাতার তথ্য বদলালে (সেভের পর নতুন তথ্য এলে) এই চাবি বদলায়, ফলে MarksEditor নতুন করে শুরু হয়
 function sheetKey(sheet) {
   const signature = sheet.rows
-    .map((r) => `${r.enrollmentId}:${r.entered ? 1 : 0}:${r.absent ? 1 : 0}:${r.marks ?? ''}`)
+    .map((r) => `${r.enrollmentId}:${r.entered ? 1 : 0}:${r.absent ? 1 : 0}:${r.marks ?? ''}:${r.mcqMarks ?? ''}`)
     .join('|')
   return `${sheet.examId}-${sheet.sectionId}-${sheet.subjectId}-${signature}`
 }
@@ -228,38 +388,52 @@ function sheetKey(sheet) {
 export default function MarksEntryPage() {
   const { examId } = useParams()
   const [params, setParams] = useSearchParams()
-  const sectionId = params.get('sectionId') ?? ''
-  const subjectId = params.get('subjectId') ?? ''
-  const [message, setMessage] = useState('')
+  const urlSection = params.get('sectionId') ?? ''
+  const urlSubject = params.get('subjectId') ?? ''
 
   const exam = useQuery(`/api/exams/${examId}`)
   const targets = useQuery(`/api/marks/targets?examId=${examId}`)
+  const [savedNotice, setSavedNotice] = useState('')
+
+  const list = targets.data ?? []
+  const sections = []
+  const seenSections = new Set()
+  for (const t of list) {
+    if (!seenSections.has(t.sectionId)) {
+      seenSections.add(t.sectionId)
+      sections.push({ id: String(t.sectionId), label: `${t.className} / ${t.sectionName}` })
+    }
+  }
+
+  const sectionId = urlSection || (sections.length === 1 ? sections[0].id : '')
+  const subjects = list.filter((t) => String(t.sectionId) === sectionId)
+  const subjectId = urlSubject || (subjects.length === 1 ? String(subjects[0].subjectId) : '')
+
   const sheet = useQuery(
     sectionId && subjectId ? `/api/marks/sheet?examId=${examId}&sectionId=${sectionId}&subjectId=${subjectId}` : null,
   )
 
-  const options = [
-    { value: '', label: 'বাছুন' },
-    ...(targets.data ?? []).map((t) => ({
-      value: `${t.sectionId}:${t.subjectId}`,
-      label: `${t.className} / ${t.sectionName} · ${t.subjectName}`,
-    })),
-  ]
+  function pickSection(nextSection) {
+    setSavedNotice('')
+    const next = new URLSearchParams()
+    if (nextSection) next.set('sectionId', nextSection)
+    setParams(next, { replace: true })
+  }
 
-  function select(value) {
-    setMessage('')
-    if (!value) {
-      setParams({})
-      return
-    }
-    const [section, subject] = value.split(':')
-    setParams({ sectionId: section, subjectId: subject })
+  function pickSubject(nextSubject) {
+    setSavedNotice('')
+    const next = new URLSearchParams()
+    if (sectionId) next.set('sectionId', sectionId)
+    if (nextSubject) next.set('subjectId', nextSubject)
+    setParams(next, { replace: true })
   }
 
   function saved(result) {
-    setMessage(`সংরক্ষণ হয়েছে: নতুন ${result.created}, বদল ${result.changed}, অপরিবর্তিত ${result.unchanged}`)
+    setSavedNotice(`সংরক্ষণ হয়েছে: নতুন ${result.created}, বদলানো ${result.changed}, অপরিবর্তিত ${result.unchanged}`)
     sheet.reload()
   }
+
+  const statusInfo = exam.data ? examStatusInfo(exam.data.exam.status) : null
 
   return (
     <>
@@ -271,38 +445,48 @@ export default function MarksEntryPage() {
 
       <PageHeader
         title="মার্কস এন্ট্রি"
-        subtitle={
-          exam.data
-            ? `${exam.data.exam.name} · ${exam.data.exam.className} · ${examStatusInfo(exam.data.exam.status).label}`
-            : 'পরীক্ষার মার্কস দিন'
-        }
+        subtitle={exam.data ? `${exam.data.exam.name} · ${exam.data.exam.className} · ${exam.data.exam.sessionName}` : undefined}
+        action={statusInfo && <Badge tone={statusInfo.tone}>{statusInfo.label}</Badge>}
       />
 
       <Card className="mb-4 p-4">
-        <SelectField
-          label="সেকশন ও বিষয়"
-          options={options}
-          value={sectionId && subjectId ? `${sectionId}:${subjectId}` : ''}
-          onChange={(event) => select(event.target.value)}
-        />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <SelectField
+            label="সেকশন"
+            options={[{ value: '', label: 'বাছুন' }, ...sections.map((s) => ({ value: s.id, label: s.label }))]}
+            value={sectionId}
+            onChange={(event) => pickSection(event.target.value)}
+          />
+          <SelectField
+            label="বিষয়"
+            options={[
+              { value: '', label: 'বাছুন' },
+              ...subjects.map((s) => ({ value: String(s.subjectId), label: `${s.subjectName} (${plain(s.fullMarks)})` })),
+            ]}
+            value={subjectId}
+            disabled={!sectionId}
+            onChange={(event) => pickSubject(event.target.value)}
+          />
+        </div>
       </Card>
 
-      {message && (
+      {savedNotice && (
         <div className="mb-4">
-          <Alert type="success">{message}</Alert>
+          <Alert type="success">{savedNotice}</Alert>
         </div>
       )}
 
       <LoadState loading={targets.loading} error={targets.error}>
-        {targets.data?.length === 0 && (
+        {list.length === 0 ? (
           <Card>
-            <EmptyState>মার্কস দেওয়ার মতো কোনো সেকশন-বিষয় আপনার জন্য নেই। শিক্ষক হলে Admin-কে বলুন বরাদ্দ দিতে।</EmptyState>
+            <EmptyState>এই পরীক্ষায় আপনার জন্য কোনো সেকশন-বিষয় নেই।</EmptyState>
           </Card>
-        )}
-        {targets.data?.length > 0 && !(sectionId && subjectId) && (
-          <Card>
-            <EmptyState>মার্কস দিতে ওপর থেকে একটা সেকশন ও বিষয় বাছুন।</EmptyState>
-          </Card>
+        ) : (
+          (!sectionId || !subjectId) && (
+            <Card>
+              <EmptyState>মার্কস দিতে ওপর থেকে সেকশন ও বিষয় বাছুন।</EmptyState>
+            </Card>
+          )
         )}
       </LoadState>
 

@@ -156,9 +156,13 @@ public class ExamService {
             throw conflict("এই বিষয় এই পরীক্ষায় আগে থেকেই আছে");
         }
         validateMarks(request.fullMarks(), request.passMarks());
+        validateComponents(request.hasComponents(), request.fullMarks(),
+                request.mcqFull(), request.cqFull(), request.caFull(), request.practicalFull());
 
-        examSubjectRepository.save(
-                newExamSubject(exam, subject, request.fullMarks(), request.passMarks(), request.optional()));
+        ExamSubject es = newExamSubject(exam, subject, request.fullMarks(), request.passMarks(), request.optional());
+        applyComponents(es, request.hasComponents(),
+                request.mcqFull(), request.cqFull(), request.caFull(), request.practicalFull());
+        examSubjectRepository.save(es);
         auditService.log("EXAM_SUBJECT_ADDED", "EXAM", exam.getId(),
                 subject.getName() + " (" + subject.getCode() + ") | ফুল " + request.fullMarks()
                         + ", পাস " + request.passMarks() + (request.optional() ? ", ঐচ্ছিক" : ""));
@@ -171,6 +175,8 @@ public class ExamService {
         Exam exam = examSubject.getExam();
         requireDraft(exam);
         validateMarks(request.fullMarks(), request.passMarks());
+        validateComponents(request.hasComponents(), request.fullMarks(),
+                request.mcqFull(), request.cqFull(), request.caFull(), request.practicalFull());
 
         BigDecimal highest = markRepository.maxMarks(examSubject.getId());
         if (highest != null && request.fullMarks().compareTo(highest) < 0) {
@@ -185,6 +191,8 @@ public class ExamService {
         examSubject.setFullMarks(request.fullMarks());
         examSubject.setPassMarks(request.passMarks());
         examSubject.setOptional(request.optional());
+        applyComponents(examSubject, request.hasComponents(),
+                request.mcqFull(), request.cqFull(), request.caFull(), request.practicalFull());
         if (!changes.isEmpty()) {
             auditService.log("EXAM_SUBJECT_UPDATED", "EXAM", exam.getId(),
                     examSubject.getSubject().getName() + " | " + changes.describe());
@@ -254,6 +262,40 @@ public class ExamService {
         if (passMarks.signum() < 0 || passMarks.compareTo(fullMarks) > 0) {
             throw bad("পাস মার্কস ০ থেকে ফুল মার্কসের মধ্যে হতে হবে");
         }
+    }
+
+    private static void validateComponents(
+            boolean hasComponents, BigDecimal fullMarks,
+            BigDecimal mcq, BigDecimal cq, BigDecimal ca, BigDecimal prc) {
+        if (!hasComponents) {
+            return;
+        }
+        BigDecimal sum = zeroIfNull(mcq).add(zeroIfNull(cq)).add(zeroIfNull(ca)).add(zeroIfNull(prc));
+        if (sum.compareTo(fullMarks) != 0) {
+            throw bad("MCQ + CQ + CA + Practical-এর যোগফল (" + sum.stripTrailingZeros().toPlainString()
+                    + ") অবশ্যই ফুল মার্কসের (" + fullMarks.stripTrailingZeros().toPlainString() + ") সমান হতে হবে");
+        }
+    }
+
+    private static void applyComponents(
+            ExamSubject row, boolean hasComponents,
+            BigDecimal mcq, BigDecimal cq, BigDecimal ca, BigDecimal prc) {
+        row.setHasComponents(hasComponents);
+        if (!hasComponents) {
+            row.setMcqFull(null);
+            row.setCqFull(null);
+            row.setCaFull(null);
+            row.setPracticalFull(null);
+        } else {
+            row.setMcqFull(zeroIfNull(mcq));
+            row.setCqFull(zeroIfNull(cq));
+            row.setCaFull(zeroIfNull(ca));
+            row.setPracticalFull(zeroIfNull(prc));
+        }
+    }
+
+    private static BigDecimal zeroIfNull(BigDecimal v) {
+        return v == null ? BigDecimal.ZERO : v;
     }
 
     private static ApiException bad(String message) {

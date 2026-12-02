@@ -19,13 +19,32 @@ public final class MarkDtos {
     public record MarkTarget(
             Long sectionId, String sectionName, String className,
             Long subjectId, String subjectName, String subjectCode,
-            BigDecimal fullMarks, BigDecimal passMarks, boolean optional) {
+            BigDecimal fullMarks, BigDecimal passMarks, boolean optional,
+            boolean hasComponents, BigDecimal mcqFull, BigDecimal cqFull,
+            BigDecimal caFull, BigDecimal practicalFull) {
+
+        public MarkTarget(
+                Long sectionId, String sectionName, String className,
+                Long subjectId, String subjectName, String subjectCode,
+                BigDecimal fullMarks, BigDecimal passMarks, boolean optional) {
+            this(sectionId, sectionName, className, subjectId, subjectName, subjectCode,
+                    fullMarks, passMarks, optional, false, null, null, null, null);
+        }
     }
 
     /** entered = false মানে এখনো কিছু দেওয়া হয়নি। absent = true হলে marks থাকে না। */
     public record MarkRow(
             Long enrollmentId, Long studentId, String studentCode, String studentName, int rollNumber,
-            BigDecimal marks, boolean absent, boolean entered) {
+            BigDecimal marks, BigDecimal mcqMarks, BigDecimal cqMarks,
+            BigDecimal caMarks, BigDecimal practicalMarks,
+            boolean absent, boolean entered) {
+
+        public MarkRow(
+                Long enrollmentId, Long studentId, String studentCode, String studentName, int rollNumber,
+                BigDecimal marks, boolean absent, boolean entered) {
+            this(enrollmentId, studentId, studentCode, studentName, rollNumber,
+                    marks, null, null, null, null, absent, entered);
+        }
     }
 
     /** requiresReason = true মানে ফল প্রকাশিত, বদলাতে কারণ লাগবে। */
@@ -33,13 +52,34 @@ public final class MarkDtos {
             Long examId, String examName, ExamStatus examStatus,
             Long sectionId, String sectionName, String className,
             Long subjectId, String subjectName, BigDecimal fullMarks, BigDecimal passMarks, boolean optional,
+            boolean hasComponents, BigDecimal mcqFull, BigDecimal cqFull,
+            BigDecimal caFull, BigDecimal practicalFull,
             boolean editable, String lockReason, boolean requiresReason, List<MarkRow> rows) {
+
+        public MarkSheet(
+                Long examId, String examName, ExamStatus examStatus,
+                Long sectionId, String sectionName, String className,
+                Long subjectId, String subjectName, BigDecimal fullMarks, BigDecimal passMarks, boolean optional,
+                boolean editable, String lockReason, boolean requiresReason, List<MarkRow> rows) {
+            this(examId, examName, examStatus, sectionId, sectionName, className,
+                    subjectId, subjectName, fullMarks, passMarks, optional,
+                    false, null, null, null, null,
+                    editable, lockReason, requiresReason, rows);
+        }
     }
 
     public record MarkEntryRequest(
             @NotNull Long enrollmentId,
             @DecimalMin("0.00") @Digits(integer = 4, fraction = 2) BigDecimal marks,
-            boolean absent) {
+            boolean absent,
+            @DecimalMin("0.00") @Digits(integer = 4, fraction = 2) BigDecimal mcqMarks,
+            @DecimalMin("0.00") @Digits(integer = 4, fraction = 2) BigDecimal cqMarks,
+            @DecimalMin("0.00") @Digits(integer = 4, fraction = 2) BigDecimal caMarks,
+            @DecimalMin("0.00") @Digits(integer = 4, fraction = 2) BigDecimal practicalMarks) {
+
+        public MarkEntryRequest(Long enrollmentId, BigDecimal marks, boolean absent) {
+            this(enrollmentId, marks, absent, null, null, null, null);
+        }
     }
 
     public record SaveMarksRequest(

@@ -1,41 +1,71 @@
 package com.sms.studentmanagement.service;
 
+import com.sms.studentmanagement.config.ResultProperties;
 import com.sms.studentmanagement.dto.AttendanceCountRow;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.AdmitBundleResponse;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.AdmitStudentRow;
+import com.sms.studentmanagement.dto.DocumentPrintDtos.CombinedExamSummaryRow;
+import com.sms.studentmanagement.dto.DocumentPrintDtos.CombinedMarksheetBundleResponse;
+import com.sms.studentmanagement.dto.DocumentPrintDtos.CombinedStudentRow;
+import com.sms.studentmanagement.dto.DocumentPrintDtos.CombinedSubjectExamPart;
+import com.sms.studentmanagement.dto.DocumentPrintDtos.CombinedSubjectRow;
+import com.sms.studentmanagement.dto.DocumentPrintDtos.GenderCount;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.MarksheetBundleResponse;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.MarksheetStudentRow;
+import com.sms.studentmanagement.dto.DocumentPrintDtos.ResultSummaryClassRow;
+import com.sms.studentmanagement.dto.DocumentPrintDtos.ResultSummaryResponse;
 import com.sms.studentmanagement.dto.ExamDtos.ExamDetail;
+import com.sms.studentmanagement.dto.ExamDtos.ExamResponse;
+import com.sms.studentmanagement.dto.GradeScaleDtos.GradeBandResponse;
 import com.sms.studentmanagement.dto.InstitutionDtos.DocumentTemplateResponse;
 import com.sms.studentmanagement.dto.InstitutionDtos.InstitutionResponse;
 import com.sms.studentmanagement.dto.ResultDtos.ResultRow;
+import com.sms.studentmanagement.entity.AcademicSession;
 import com.sms.studentmanagement.entity.AttendanceStatus;
 import com.sms.studentmanagement.entity.DocumentType;
 import com.sms.studentmanagement.entity.Enrollment;
 import com.sms.studentmanagement.entity.EnrollmentStatus;
 import com.sms.studentmanagement.entity.Exam;
+import com.sms.studentmanagement.entity.ExamResult;
+import com.sms.studentmanagement.entity.ExamStatus;
+import com.sms.studentmanagement.entity.ExamSubject;
+import com.sms.studentmanagement.entity.ExamType;
+import com.sms.studentmanagement.entity.Gender;
 import com.sms.studentmanagement.entity.GuardianRelation;
 import com.sms.studentmanagement.entity.Institution;
 import com.sms.studentmanagement.entity.ResultSubject;
+import com.sms.studentmanagement.entity.SchoolClass;
 import com.sms.studentmanagement.entity.Section;
 import com.sms.studentmanagement.entity.Student;
 import com.sms.studentmanagement.entity.StudentGuardian;
 import com.sms.studentmanagement.entity.Teacher;
 import com.sms.studentmanagement.exception.ApiException;
 import com.sms.studentmanagement.exception.NotFoundException;
+import com.sms.studentmanagement.repository.AcademicSessionRepository;
 import com.sms.studentmanagement.repository.AttendanceRepository;
 import com.sms.studentmanagement.repository.EnrollmentRepository;
 import com.sms.studentmanagement.repository.ExamRepository;
+import com.sms.studentmanagement.repository.ExamResultRepository;
+import com.sms.studentmanagement.repository.ExamSubjectRepository;
 import com.sms.studentmanagement.repository.ResultSubjectRepository;
+import com.sms.studentmanagement.repository.SchoolClassRepository;
 import com.sms.studentmanagement.repository.SectionRepository;
 import com.sms.studentmanagement.repository.StudentGuardianRepository;
 import com.sms.studentmanagement.repository.StudentRepository;
 import com.sms.studentmanagement.repository.TeacherAssignmentRepository;
 import com.sms.studentmanagement.security.Actor;
+import com.sms.studentmanagement.util.GradeBand;
+import com.sms.studentmanagement.util.MeritRanker;
+import com.sms.studentmanagement.util.ResultCalculator;
+import com.sms.studentmanagement.util.ResultCalculator.SubjectInput;
+import com.sms.studentmanagement.util.ResultCalculator.SubjectResult;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -55,7 +85,12 @@ public class DocumentPrintService {
     private final InstitutionService institutionService;
     private final DocumentTemplateService templateService;
     private final ExamRepository examRepository;
+    private final ExamSubjectRepository examSubjectRepository;
+    private final ExamResultRepository examResultRepository;
     private final ResultSubjectRepository resultSubjectRepository;
+    private final AcademicSessionRepository sessionRepository;
+    private final SchoolClassRepository classRepository;
+    private final ResultProperties resultProperties;
     private final StudentRepository studentRepository;
     private final StudentGuardianRepository studentGuardianRepository;
     private final EnrollmentRepository enrollmentRepository;
@@ -246,6 +281,421 @@ public class DocumentPrintService {
                 examDetail.exam(),
                 examDetail.subjects(),
                 students);
+    }
+
+    // ---------- Phase 2: Combined / Grand Final Marksheet ----------
+    @Transactional(readOnly = true)
+    public CombinedMarksheetBundleResponse getCombinedMarksheetBundle(
+            Actor actor, Long sessionId, Long classId, Long sectionId,
+            List<Long> examIds, Long institutionId, Long templateId) {
+        if (!actor.admin()) {
+            if (sectionId == null) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "সেকশন বাছুন");
+            }
+            Teacher teacher = access.activeTeacher(actor);
+            if (!assignmentRepository.existsByTeacherIdAndSessionIdAndSectionId(teacher.getId(), sessionId, sectionId)) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "এই সেকশনের তথ্য দেখার অনুমতি আপনার নেই");
+            }
+        }
+
+        AcademicSession session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new NotFoundException("সেশন পাওয়া যায়নি"));
+        SchoolClass schoolClass = classRepository.findById(classId)
+                .orElseThrow(() -> new NotFoundException("ক্লাস পাওয়া যায়নি"));
+
+        Institution institution = resolveInstitutionForSection(institutionId, sectionId);
+        DocumentTemplateResponse template = templateService.resolveTemplate(
+                institution.getId(), DocumentType.COMBINED_MARKSHEET, templateId);
+        List<GradeBandResponse> gradeScaleDtos = gradeScaleService.get();
+        List<GradeBand> bands = gradeScaleService.currentBands();
+
+        List<Exam> allPublished = examRepository.search(sessionId, classId).stream()
+                .filter(e -> e.getStatus() == ExamStatus.PUBLISHED)
+                .sorted(Comparator.comparing(Exam::getId))
+                .toList();
+
+        List<Exam> selectedExams;
+        if (examIds != null && !examIds.isEmpty()) {
+            Map<Long, Exam> byId = allPublished.stream().collect(Collectors.toMap(Exam::getId, e -> e));
+            selectedExams = examIds.stream().map(byId::get).filter(java.util.Objects::nonNull).toList();
+        } else {
+            selectedExams = allPublished;
+        }
+
+        if (selectedExams.isEmpty()) {
+            return new CombinedMarksheetBundleResponse(
+                    InstitutionResponse.from(institution), template, session.getName(), schoolClass.getName(),
+                    gradeScaleDtos, List.of(), List.of());
+        }
+
+        List<Enrollment> classRoster = enrollmentRepository.findInClassAndSession(
+                sessionId, classId, EnrollmentStatus.ACTIVE);
+        if (classRoster.isEmpty()) {
+            return new CombinedMarksheetBundleResponse(
+                    InstitutionResponse.from(institution), template, session.getName(), schoolClass.getName(),
+                    gradeScaleDtos, selectedExams.stream().map(ExamResponse::from).toList(), List.of());
+        }
+
+        // প্রতিটি পরীক্ষার বিষয় ও প্রকাশিত ফল লোড
+        Map<Long, List<ExamSubject>> subjectsByExam = new HashMap<>();
+        Map<Long, Map<Long, ExamResult>> resultsByExamAndEnroll = new HashMap<>();
+        Map<Long, Map<Long, List<ResultSubject>>> subResultsByExamAndEnroll = new HashMap<>();
+
+        record SubjectMeta(Long subjectId, String name, String code, boolean optional, BigDecimal fullMarks, BigDecimal passMarks) {}
+        Map<Long, SubjectMeta> unifiedSubjects = new LinkedHashMap<>();
+
+        for (Exam ex : selectedExams) {
+            List<ExamSubject> exSubs = examSubjectRepository.findAllWithSubject(ex.getId());
+            subjectsByExam.put(ex.getId(), exSubs);
+            for (ExamSubject es : exSubs) {
+                unifiedSubjects.putIfAbsent(es.getSubject().getId(), new SubjectMeta(
+                        es.getSubject().getId(), es.getSubject().getName(), es.getSubject().getCode(),
+                        es.isOptional(), es.getFullMarks(), es.getPassMarks()));
+            }
+            Map<Long, ExamResult> resMap = new HashMap<>();
+            for (ExamResult r : examResultRepository.findAllForExam(ex.getId())) {
+                resMap.put(r.getEnrollment().getId(), r);
+            }
+            resultsByExamAndEnroll.put(ex.getId(), resMap);
+
+            Map<Long, List<ResultSubject>> rsMap = new HashMap<>();
+            for (ResultSubject rs : resultSubjectRepository.findAllForExam(ex.getId())) {
+                rsMap.computeIfAbsent(rs.getResult().getEnrollment().getId(), k -> new ArrayList<>()).add(rs);
+            }
+            subResultsByExamAndEnroll.put(ex.getId(), rsMap);
+        }
+
+        List<SubjectMeta> orderedSubjects = unifiedSubjects.values().stream()
+                .sorted(Comparator.comparing(SubjectMeta::name))
+                .toList();
+
+        // প্রতি শিক্ষার্থীর Grand Final হিসাব
+        record ComputedStudent(
+                Enrollment enrollment,
+                List<CombinedSubjectRow> subjectRows,
+                List<CombinedExamSummaryRow> examSummaries,
+                ResultCalculator.Result grandResult) {}
+
+        List<ComputedStudent> computedStudents = new ArrayList<>();
+        for (Enrollment en : classRoster) {
+            List<CombinedSubjectRow> sRows = new ArrayList<>();
+            List<SubjectInput> grandInputs = new ArrayList<>();
+
+            for (SubjectMeta meta : orderedSubjects) {
+                List<CombinedSubjectExamPart> perExam = new ArrayList<>();
+                BigDecimal sumMcq = BigDecimal.ZERO;
+                BigDecimal sumCq = BigDecimal.ZERO;
+                BigDecimal sumCa = BigDecimal.ZERO;
+                BigDecimal sumPrc = BigDecimal.ZERO;
+                BigDecimal sumTotal = BigDecimal.ZERO;
+                int presentExamCountForSub = 0;
+
+                for (Exam ex : selectedExams) {
+                    boolean offeredInExam = subjectsByExam.getOrDefault(ex.getId(), List.of()).stream()
+                            .anyMatch(es -> es.getSubject().getId().equals(meta.subjectId()));
+                    ResultSubject foundRs = subResultsByExamAndEnroll
+                            .getOrDefault(ex.getId(), Map.of())
+                            .getOrDefault(en.getId(), List.of())
+                            .stream()
+                            .filter(rs -> rs.getExamSubject().getSubject().getId().equals(meta.subjectId()))
+                            .findFirst()
+                            .orElse(null);
+
+                    if (offeredInExam) {
+                        presentExamCountForSub++;
+                    }
+                    if (foundRs != null) {
+                        BigDecimal val = foundRs.isAbsent() || foundRs.getMarksObtained() == null
+                                ? BigDecimal.ZERO : foundRs.getMarksObtained();
+                        BigDecimal mcq = valOrZero(foundRs.getMcqMarks());
+                        BigDecimal cq = valOrZero(foundRs.getCqMarks());
+                        BigDecimal ca = valOrZero(foundRs.getCaMarks());
+                        BigDecimal prc = valOrZero(foundRs.getPracticalMarks());
+                        sumMcq = sumMcq.add(mcq);
+                        sumCq = sumCq.add(cq);
+                        sumCa = sumCa.add(ca);
+                        sumPrc = sumPrc.add(prc);
+                        sumTotal = sumTotal.add(val);
+                        perExam.add(new CombinedSubjectExamPart(
+                                ex.getId(), mcq, cq, ca, prc, val, foundRs.isAbsent(), true));
+                    } else {
+                        perExam.add(new CombinedSubjectExamPart(
+                                ex.getId(), BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                                BigDecimal.ZERO, false, false));
+                    }
+                }
+
+                boolean anyCounted = perExam.stream().anyMatch(CombinedSubjectExamPart::counted);
+                if (!anyCounted) {
+                    continue;
+                }
+                int divisor = Math.max(1, presentExamCountForSub);
+                BigDecimal avgMarks = sumTotal.divide(BigDecimal.valueOf(divisor), 2, RoundingMode.HALF_UP);
+
+                grandInputs.add(new SubjectInput(
+                        meta.subjectId(), meta.fullMarks(), meta.passMarks(), meta.optional(),
+                        true, false, avgMarks));
+
+                sRows.add(new CombinedSubjectRow(
+                        meta.subjectId(), meta.name(), meta.code(), meta.optional(), meta.fullMarks(),
+                        perExam, sumMcq, sumCq, sumCa, sumPrc, avgMarks, "", BigDecimal.ZERO, true));
+            }
+
+            if (grandInputs.stream().noneMatch(i -> !i.optional())) {
+                continue;
+            }
+            ResultCalculator.Result grandCalc = ResultCalculator.calculate(
+                    grandInputs, bands, resultProperties.getOptionalBaseGpa(), resultProperties.getMaxGpa());
+
+            Map<Long, SubjectResult> bySubId = grandCalc.subjects().stream()
+                    .collect(Collectors.toMap(SubjectResult::examSubjectId, sr -> sr));
+            List<CombinedSubjectRow> finalSRows = sRows.stream().map(r -> {
+                SubjectResult sr = bySubId.get(r.subjectId());
+                if (sr == null) return r;
+                return new CombinedSubjectRow(
+                        r.subjectId(), r.subjectName(), r.subjectCode(), r.optional(), r.fullMarks(),
+                        r.perExam(), r.combinedMcq(), r.combinedCq(), r.combinedCa(), r.combinedPrc(),
+                        r.combinedTotalMarks(), sr.grade(), sr.gradePoint(), sr.passed());
+            }).toList();
+
+            List<CombinedExamSummaryRow> examSummaries = new ArrayList<>();
+            for (Exam ex : selectedExams) {
+                ExamResult er = resultsByExamAndEnroll.getOrDefault(ex.getId(), Map.of()).get(en.getId());
+                List<ResultSubject> rsList = subResultsByExamAndEnroll.getOrDefault(ex.getId(), Map.of())
+                        .getOrDefault(en.getId(), List.of());
+                int failed = (int) rsList.stream().filter(s -> !s.isPassed()).count();
+                if (er != null) {
+                    examSummaries.add(new CombinedExamSummaryRow(
+                            ex.getId(), ex.getName(), er.getTotalMarks(), er.getGrade(), er.getGpa(),
+                            er.isPassed(), er.getPositionInClass(), failed));
+                } else {
+                    examSummaries.add(new CombinedExamSummaryRow(
+                            ex.getId(), ex.getName(), BigDecimal.ZERO, "—", BigDecimal.ZERO,
+                            false, null, 0));
+                }
+            }
+
+            computedStudents.add(new ComputedStudent(en, finalSRows, examSummaries, grandCalc));
+        }
+
+        // Grand Final র‍্যাংকিং (শ্রেণি ও শাখা)
+        Map<Long, Integer> grandInClass = MeritRanker.rank(computedStudents.stream()
+                .map(c -> new MeritRanker.Entry(c.enrollment().getId(), c.grandResult().passed(),
+                        c.grandResult().gpa(), c.grandResult().totalMarks()))
+                .toList());
+        Map<Long, Integer> grandInSection = new HashMap<>();
+        Map<Long, List<ComputedStudent>> bySection = computedStudents.stream()
+                .collect(Collectors.groupingBy(c -> c.enrollment().getSection().getId()));
+        for (List<ComputedStudent> group : bySection.values()) {
+            grandInSection.putAll(MeritRanker.rank(group.stream()
+                    .map(c -> new MeritRanker.Entry(c.enrollment().getId(), c.grandResult().passed(),
+                            c.grandResult().gpa(), c.grandResult().totalMarks()))
+                    .toList()));
+        }
+
+        List<ComputedStudent> filtered = computedStudents.stream()
+                .filter(c -> sectionId == null || c.enrollment().getSection().getId().equals(sectionId))
+                .sorted(Comparator.comparing((ComputedStudent c) -> c.enrollment().getSection().getName())
+                        .thenComparingInt(c -> c.enrollment().getRollNumber()))
+                .toList();
+
+        List<Long> studentIds = filtered.stream().map(c -> c.enrollment().getStudent().getId()).distinct().toList();
+        Map<Long, Parents> parentsMap = studentIds.isEmpty() ? Map.of() : loadParents(studentIds);
+
+        LocalDate fromDate = session.getStartDate();
+        LocalDate toDate = session.getEndDate().isBefore(LocalDate.now()) ? session.getEndDate() : LocalDate.now();
+        if (toDate.isBefore(fromDate)) toDate = fromDate;
+
+        Set<Long> sectionIds = filtered.stream().map(c -> c.enrollment().getSection().getId()).collect(Collectors.toSet());
+        Map<Long, Long> workingDaysBySection = new HashMap<>();
+        Map<Long, long[]> attendanceByEnrollment = new HashMap<>();
+        for (Long secId : sectionIds) {
+            workingDaysBySection.put(secId, attendanceRepository.countMarkedDays(secId, fromDate, toDate));
+            for (AttendanceCountRow cr : attendanceRepository.countByEnrollmentAndStatus(secId, fromDate, toDate)) {
+                long[] counts = attendanceByEnrollment.computeIfAbsent(cr.enrollmentId(), k -> new long[2]);
+                if (cr.status() == AttendanceStatus.PRESENT || cr.status() == AttendanceStatus.LATE) {
+                    counts[0] += cr.count();
+                } else if (cr.status() == AttendanceStatus.ABSENT) {
+                    counts[1] += cr.count();
+                }
+            }
+        }
+
+        List<CombinedStudentRow> rows = filtered.stream().map(c -> {
+            Enrollment en = c.enrollment();
+            Student st = en.getStudent();
+            Section sec = en.getSection();
+            Parents p = parentsMap.getOrDefault(st.getId(), new Parents(null, null));
+            String medium = sec.getMedium() != null ? sec.getMedium() : institution.getDefaultMedium();
+            String shift = sec.getShift() != null ? sec.getShift() : institution.getDefaultShift();
+            String group = en.getGroupName() != null ? en.getGroupName() : sec.getGroupName();
+            int failed = (int) c.subjectRows().stream().filter(s -> !s.passed()).count();
+            long[] att = attendanceByEnrollment.getOrDefault(en.getId(), new long[2]);
+
+            return new CombinedStudentRow(
+                    en.getId(), st.getId(), st.getStudentCode(), st.getFullName(),
+                    st.getPhotoPath() != null && !st.getPhotoPath().isBlank(),
+                    p.father(), p.mother(), schoolClass.getName(), sec.getId(), sec.getName(),
+                    medium, shift, group, en.getRollNumber(),
+                    workingDaysBySection.getOrDefault(sec.getId(), 0L), att[0], att[1],
+                    c.subjectRows(), c.examSummaries(),
+                    c.grandResult().totalMarks(), c.grandResult().gpa(), c.grandResult().grade(),
+                    c.grandResult().passed(),
+                    grandInClass.get(en.getId()), grandInSection.get(en.getId()), failed);
+        }).toList();
+
+        return new CombinedMarksheetBundleResponse(
+                InstitutionResponse.from(institution),
+                template,
+                session.getName(),
+                schoolClass.getName(),
+                gradeScaleDtos,
+                selectedExams.stream().map(ExamResponse::from).toList(),
+                rows);
+    }
+
+    // ---------- Phase 2: Result Summary (Boys / Girls Grade Matrix) ----------
+    @Transactional(readOnly = true)
+    public ResultSummaryResponse getResultSummary(
+            Long sessionId, ExamType examType, String examName, Long institutionId, Long templateId) {
+        AcademicSession session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new NotFoundException("সেশন পাওয়া যায়নি"));
+        Institution institution = institutionService.resolveOrDefault(institutionId);
+        DocumentTemplateResponse template = templateService.resolveTemplate(
+                institution.getId(), DocumentType.RESULT_SUMMARY, templateId);
+
+        List<String> gradeCols = gradeScaleService.get().stream()
+                .map(GradeBandResponse::grade)
+                .toList();
+        if (gradeCols.isEmpty()) {
+            gradeCols = List.of("A+", "A", "A-", "B", "C", "D", "F");
+        }
+
+        List<Exam> matchingExams = examRepository.search(sessionId, null).stream()
+                .filter(e -> e.getStatus() == ExamStatus.PUBLISHED)
+                .filter(e -> examType == null || e.getExamType() == examType)
+                .filter(e -> examName == null || examName.isBlank()
+                        || e.getName().toLowerCase().contains(examName.trim().toLowerCase()))
+                .toList();
+        Map<Long, List<Exam>> examsByClass = matchingExams.stream()
+                .collect(Collectors.groupingBy(e -> e.getSchoolClass().getId()));
+
+        List<SchoolClass> classes = classRepository.findAllByOrderByDisplayOrderAsc();
+        List<ResultSummaryClassRow> rows = new ArrayList<>();
+
+        int totBoys = 0, totGirls = 0, totAll = 0;
+        int presBoys = 0, presGirls = 0, presAll = 0;
+        int absBoys = 0, absGirls = 0, absAll = 0;
+        Map<String, int[]> totGrades = new LinkedHashMap<>();
+        for (String g : gradeCols) {
+            totGrades.put(g, new int[3]);
+        }
+
+        for (SchoolClass cls : classes) {
+            List<Enrollment> enrolled = enrollmentRepository.findInClassAndSession(
+                    sessionId, cls.getId(), EnrollmentStatus.ACTIVE);
+            List<Exam> clsExams = examsByClass.getOrDefault(cls.getId(), List.of());
+            if (enrolled.isEmpty() && clsExams.isEmpty()) {
+                continue;
+            }
+
+            int eBoys = 0, eGirls = 0;
+            for (Enrollment en : enrolled) {
+                if (en.getStudent().getGender() == Gender.FEMALE) eGirls++;
+                else eBoys++;
+            }
+
+            // সর্বশেষ বা প্রথম ম্যাচিং পরীক্ষা থেকে ওই ক্লাসের রেজাল্ট নেওয়া
+            Map<Long, ExamResult> resultByEnroll = new HashMap<>();
+            Map<Long, List<ResultSubject>> subByResult = new HashMap<>();
+            if (!clsExams.isEmpty()) {
+                Exam chosen = clsExams.get(0);
+                for (ExamResult r : examResultRepository.findAllForExam(chosen.getId())) {
+                    resultByEnroll.put(r.getEnrollment().getId(), r);
+                }
+                for (ResultSubject rs : resultSubjectRepository.findAllForExam(chosen.getId())) {
+                    subByResult.computeIfAbsent(rs.getResult().getId(), k -> new ArrayList<>()).add(rs);
+                }
+            }
+
+            int pBoys = 0, pGirls = 0;
+            Map<String, int[]> gradeMap = new LinkedHashMap<>();
+            for (String g : gradeCols) {
+                gradeMap.put(g, new int[3]);
+            }
+
+            for (ExamResult er : resultByEnroll.values()) {
+                boolean isGirl = er.getEnrollment().getStudent().getGender() == Gender.FEMALE;
+                List<ResultSubject> subs = subByResult.getOrDefault(er.getId(), List.of());
+                boolean allAbsent = !subs.isEmpty() && subs.stream().allMatch(ResultSubject::isAbsent);
+                if (!allAbsent) {
+                    if (isGirl) pGirls++;
+                    else pBoys++;
+
+                    int[] bucket = gradeMap.computeIfAbsent(er.getGrade(), k -> new int[3]);
+                    if (isGirl) bucket[1]++;
+                    else bucket[0]++;
+                    bucket[2]++;
+                }
+            }
+
+            int eTotal = enrolled.size();
+            int pTotal = pBoys + pGirls;
+            int aBoys = Math.max(0, eBoys - pBoys);
+            int aGirls = Math.max(0, eGirls - pGirls);
+            int aTotal = Math.max(0, eTotal - pTotal);
+
+            Map<String, GenderCount> dtoGrades = new LinkedHashMap<>();
+            for (String g : gradeCols) {
+                int[] b = gradeMap.get(g);
+                dtoGrades.put(g, new GenderCount(b[0], b[1], b[2]));
+                int[] tg = totGrades.get(g);
+                tg[0] += b[0];
+                tg[1] += b[1];
+                tg[2] += b[2];
+            }
+
+            totBoys += eBoys; totGirls += eGirls; totAll += eTotal;
+            presBoys += pBoys; presGirls += pGirls; presAll += pTotal;
+            absBoys += aBoys; absGirls += aGirls; absAll += aTotal;
+
+            rows.add(new ResultSummaryClassRow(
+                    cls.getId(), cls.getName(),
+                    new GenderCount(eBoys, eGirls, eTotal),
+                    new GenderCount(pBoys, pGirls, pTotal),
+                    new GenderCount(aBoys, aGirls, aTotal),
+                    dtoGrades));
+        }
+
+        Map<String, GenderCount> totalGradesDto = new LinkedHashMap<>();
+        for (String g : gradeCols) {
+            int[] tg = totGrades.get(g);
+            totalGradesDto.put(g, new GenderCount(tg[0], tg[1], tg[2]));
+        }
+
+        ResultSummaryClassRow totals = new ResultSummaryClassRow(
+                null, "সর্বমোট",
+                new GenderCount(totBoys, totGirls, totAll),
+                new GenderCount(presBoys, presGirls, presAll),
+                new GenderCount(absBoys, absGirls, absAll),
+                totalGradesDto);
+
+        String examLabel = examName != null && !examName.isBlank()
+                ? examName.trim()
+                : (examType != null ? examType.name() : "সকল প্রকাশিত পরীক্ষা");
+
+        return new ResultSummaryResponse(
+                InstitutionResponse.from(institution),
+                template,
+                session.getName(),
+                examLabel,
+                gradeCols,
+                rows,
+                totals);
+    }
+
+    private static BigDecimal valOrZero(BigDecimal v) {
+        return v == null ? BigDecimal.ZERO : v;
     }
 
     private Institution resolveInstitutionForSection(Long institutionId, Long sectionId) {

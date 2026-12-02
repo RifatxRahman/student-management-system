@@ -72,7 +72,7 @@ public class SecurityConfig {
                         // ৪খ) রেজাল্ট প্রিভিউ ও প্রকাশ: শুধু Admin। প্রকাশিত ফল: Admin ও Teacher (নিজের সেকশন)
                         .requestMatchers("/api/exams/*/preview", "/api/exams/*/publish").hasRole("ADMIN")
                         .requestMatchers("/api/exams/*/results").hasAnyRole("ADMIN", "TEACHER")
-                        .requestMatchers("/api/documents/exams/**", "/api/documents/students/*/photo")
+                        .requestMatchers("/api/documents/**")
                         .hasAnyRole("ADMIN", "TEACHER")
                         // ৪গ) প্রতিষ্ঠান প্রোফাইল ও ডকুমেন্ট টেমপ্লেট: পড়া সবাই (লগইন), বদলানো শুধু Admin
                         .requestMatchers(HttpMethod.GET, "/api/institutions/**", "/api/document-templates/**").authenticated()

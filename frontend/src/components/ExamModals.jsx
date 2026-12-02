@@ -115,7 +115,17 @@ export function ExamEditModal({ exam, onDone, onClose }) {
 // ---------- বিষয় যোগ ----------
 export function SubjectAddModal({ exam, existingSubjectIds, onDone, onClose }) {
   const classSubjects = useQuery(`/api/classes/${exam.classId}/subjects`)
-  const [values, setValues] = useState({ subjectId: '', fullMarks: '100', passMarks: '33', optional: false })
+  const [values, setValues] = useState({
+    subjectId: '',
+    fullMarks: '100',
+    passMarks: '33',
+    optional: false,
+    hasComponents: false,
+    mcqFull: '30',
+    cqFull: '70',
+    caFull: '0',
+    practicalFull: '0',
+  })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -127,7 +137,36 @@ export function SubjectAddModal({ exam, existingSubjectIds, onDone, onClose }) {
   ]
 
   function change(name) {
-    return (event) => setValues((current) => ({ ...current, [name]: event.target.value }))
+    return (event) => {
+      const nextVal = event.target.value
+      setValues((current) => {
+        const next = { ...current, [name]: nextVal }
+        if (current.hasComponents && ['mcqFull', 'cqFull', 'caFull', 'practicalFull'].includes(name)) {
+          const sum =
+            (Number(next.mcqFull) || 0) +
+            (Number(next.cqFull) || 0) +
+            (Number(next.caFull) || 0) +
+            (Number(next.practicalFull) || 0)
+          next.fullMarks = String(sum)
+        }
+        return next
+      })
+    }
+  }
+
+  function toggleComponents(checked) {
+    setValues((current) => {
+      const next = { ...current, hasComponents: checked }
+      if (checked) {
+        const sum =
+          (Number(current.mcqFull) || 0) +
+          (Number(current.cqFull) || 0) +
+          (Number(current.caFull) || 0) +
+          (Number(current.practicalFull) || 0)
+        if (sum > 0) next.fullMarks = String(sum)
+      }
+      return next
+    })
   }
 
   async function submit(event) {
@@ -147,7 +186,17 @@ export function SubjectAddModal({ exam, existingSubjectIds, onDone, onClose }) {
     try {
       await api(`/api/exams/${exam.id}/subjects`, {
         method: 'POST',
-        body: { subjectId: Number(values.subjectId), fullMarks: full, passMarks: pass, optional: values.optional },
+        body: {
+          subjectId: Number(values.subjectId),
+          fullMarks: full,
+          passMarks: pass,
+          optional: values.optional,
+          hasComponents: values.hasComponents,
+          mcqFull: values.hasComponents ? Number(values.mcqFull || 0) : null,
+          cqFull: values.hasComponents ? Number(values.cqFull || 0) : null,
+          caFull: values.hasComponents ? Number(values.caFull || 0) : null,
+          practicalFull: values.hasComponents ? Number(values.practicalFull || 0) : null,
+        },
       })
       onDone()
     } catch (err) {
@@ -167,9 +216,31 @@ export function SubjectAddModal({ exam, existingSubjectIds, onDone, onClose }) {
           onChange={change('subjectId')}
           required
         />
-        <p className="-mt-2 text-xs text-gray-500">শুধু এই ক্লাসের বিষয় আসে। না পেলে আগে ক্লাস পাতা থেকে বিষয় যোগ করুন।</p>
-        <TextField label="ফুল মার্কস" type="number" min="0.01" step="0.01" value={values.fullMarks} onChange={change('fullMarks')} required />
-        <TextField label="পাস মার্কস" type="number" min="0" step="0.01" value={values.passMarks} onChange={change('passMarks')} required />
+        <p className="-mt-2 text-xs text-muted">শুধু এই ক্লাসের বিষয় আসে। না পেলে আগে ক্লাস পাতা থেকে বিষয় যোগ করুন।</p>
+
+        <label className="flex items-center gap-2 text-sm text-primary cursor-pointer">
+          <input
+            type="checkbox"
+            className="rounded border-hairline accent-[var(--accent-solid)]"
+            checked={values.hasComponents}
+            onChange={(event) => toggleComponents(event.target.checked)}
+          />
+          <span>কম্পোনেন্ট ভিত্তিক নম্বর (MCQ / CQ / CA / Practical)</span>
+        </label>
+
+        {values.hasComponents && (
+          <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-hairline bg-subtle p-3 sm:grid-cols-4">
+            <TextField label="MCQ" type="number" min="0" step="0.01" value={values.mcqFull} onChange={change('mcqFull')} />
+            <TextField label="CQ" type="number" min="0" step="0.01" value={values.cqFull} onChange={change('cqFull')} />
+            <TextField label="CA" type="number" min="0" step="0.01" value={values.caFull} onChange={change('caFull')} />
+            <TextField label="Practical" type="number" min="0" step="0.01" value={values.practicalFull} onChange={change('practicalFull')} />
+          </div>
+        )}
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TextField label="ফুল মার্কস" type="number" min="0.01" step="0.01" value={values.fullMarks} onChange={change('fullMarks')} required />
+          <TextField label="পাস মার্কস" type="number" min="0" step="0.01" value={values.passMarks} onChange={change('passMarks')} required />
+        </div>
         <label className="flex items-center gap-2 text-sm text-[var(--ink-secondary)] cursor-pointer">
           <input
             type="checkbox"
@@ -191,12 +262,31 @@ export function SubjectEditModal({ subject, onDone, onClose }) {
     fullMarks: String(Number(subject.fullMarks)),
     passMarks: String(Number(subject.passMarks)),
     optional: subject.optional,
+    hasComponents: Boolean(subject.hasComponents),
+    mcqFull: String(Number(subject.mcqFull ?? 30)),
+    cqFull: String(Number(subject.cqFull ?? 70)),
+    caFull: String(Number(subject.caFull ?? 0)),
+    practicalFull: String(Number(subject.practicalFull ?? 0)),
   })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
   function change(name) {
-    return (event) => setValues((current) => ({ ...current, [name]: event.target.value }))
+    return (event) => {
+      const nextVal = event.target.value
+      setValues((current) => {
+        const next = { ...current, [name]: nextVal }
+        if (current.hasComponents && ['mcqFull', 'cqFull', 'caFull', 'practicalFull'].includes(name)) {
+          const sum =
+            (Number(next.mcqFull) || 0) +
+            (Number(next.cqFull) || 0) +
+            (Number(next.caFull) || 0) +
+            (Number(next.practicalFull) || 0)
+          next.fullMarks = String(sum)
+        }
+        return next
+      })
+    }
   }
 
   async function submit(event) {
@@ -216,7 +306,16 @@ export function SubjectEditModal({ subject, onDone, onClose }) {
     try {
       await api(`/api/exams/subjects/${subject.id}`, {
         method: 'PUT',
-        body: { fullMarks: full, passMarks: pass, optional: values.optional },
+        body: {
+          fullMarks: full,
+          passMarks: pass,
+          optional: values.optional,
+          hasComponents: values.hasComponents,
+          mcqFull: values.hasComponents ? Number(values.mcqFull || 0) : null,
+          cqFull: values.hasComponents ? Number(values.cqFull || 0) : null,
+          caFull: values.hasComponents ? Number(values.caFull || 0) : null,
+          practicalFull: values.hasComponents ? Number(values.practicalFull || 0) : null,
+        },
       })
       onDone()
     } catch (err) {
@@ -229,8 +328,27 @@ export function SubjectEditModal({ subject, onDone, onClose }) {
     <Modal title={`${subject.subjectName}: মার্কস বদল`} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert>{error}</Alert>}
-        <TextField label="ফুল মার্কস" type="number" min="0.01" step="0.01" value={values.fullMarks} onChange={change('fullMarks')} required />
-        <TextField label="পাস মার্কস" type="number" min="0" step="0.01" value={values.passMarks} onChange={change('passMarks')} required />
+        <label className="flex items-center gap-2 text-sm text-primary cursor-pointer">
+          <input
+            type="checkbox"
+            className="rounded border-hairline accent-[var(--accent-solid)]"
+            checked={values.hasComponents}
+            onChange={(event) => setValues((current) => ({ ...current, hasComponents: event.target.checked }))}
+          />
+          <span>কম্পোনেন্ট ভিত্তিক নম্বর (MCQ / CQ / CA / Practical)</span>
+        </label>
+        {values.hasComponents && (
+          <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-hairline bg-subtle p-3 sm:grid-cols-4">
+            <TextField label="MCQ" type="number" min="0" step="0.01" value={values.mcqFull} onChange={change('mcqFull')} />
+            <TextField label="CQ" type="number" min="0" step="0.01" value={values.cqFull} onChange={change('cqFull')} />
+            <TextField label="CA" type="number" min="0" step="0.01" value={values.caFull} onChange={change('caFull')} />
+            <TextField label="Practical" type="number" min="0" step="0.01" value={values.practicalFull} onChange={change('practicalFull')} />
+          </div>
+        )}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TextField label="ফুল মার্কস" type="number" min="0.01" step="0.01" value={values.fullMarks} onChange={change('fullMarks')} required />
+          <TextField label="পাস মার্কস" type="number" min="0" step="0.01" value={values.passMarks} onChange={change('passMarks')} required />
+        </div>
         <label className="flex items-center gap-2 text-sm text-[var(--ink-secondary)] cursor-pointer">
           <input
             type="checkbox"

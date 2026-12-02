@@ -41,4 +41,19 @@ public class ExamSubject extends BaseEntity {
 
     @Column(name = "is_optional", nullable = false)
     private boolean optional;
+
+    @Column(name = "has_components", nullable = false)
+    private boolean hasComponents = false;
+
+    @Column(name = "mcq_full", precision = 6, scale = 2)
+    private BigDecimal mcqFull;
+
+    @Column(name = "cq_full", precision = 6, scale = 2)
+    private BigDecimal cqFull;
+
+    @Column(name = "ca_full", precision = 6, scale = 2)
+    private BigDecimal caFull;
+
+    @Column(name = "practical_full", precision = 6, scale = 2)
+    private BigDecimal practicalFull;
 }

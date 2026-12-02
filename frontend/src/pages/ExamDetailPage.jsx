@@ -128,7 +128,16 @@ export default function ExamDetailPage() {
                       <tr key={subject.id}>
                         <Td className="font-medium text-[var(--ink-primary)]">{subject.subjectName}</Td>
                         <Td className="font-mono text-xs">{subject.subjectCode}</Td>
-                        <Td>{plain(subject.fullMarks)}</Td>
+                        <Td>
+                          {plain(subject.fullMarks)}
+                          {subject.hasComponents && (
+                            <span className="block text-[11px] text-muted tabular-nums">
+                              MCQ {plain(subject.mcqFull ?? 0)} · CQ {plain(subject.cqFull ?? 0)}
+                              {Number(subject.caFull ?? 0) > 0 ? ` · CA ${plain(subject.caFull)}` : ''}
+                              {Number(subject.practicalFull ?? 0) > 0 ? ` · PRC ${plain(subject.practicalFull)}` : ''}
+                            </span>
+                          )}
+                        </Td>
                         <Td>{plain(subject.passMarks)}</Td>
                         <Td>
                           <Badge tone={subject.optional ? 'brand' : 'gray'}>{subject.optional ? 'ঐচ্ছিক' : 'আবশ্যিক'}</Badge>

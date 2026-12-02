@@ -112,7 +112,12 @@ public class MarksService {
             Mark mark = saved.get(e.getId());
             rows.add(new MarkRow(
                     e.getId(), e.getStudent().getId(), e.getStudent().getStudentCode(), e.getStudent().getFullName(),
-                    e.getRollNumber(), mark == null ? null : mark.getMarksObtained(),
+                    e.getRollNumber(),
+                    mark == null ? null : mark.getMarksObtained(),
+                    mark == null ? null : mark.getMcqMarks(),
+                    mark == null ? null : mark.getCqMarks(),
+                    mark == null ? null : mark.getCaMarks(),
+                    mark == null ? null : mark.getPracticalMarks(),
                     mark != null && mark.isAbsent(), mark != null));
         }
 
@@ -123,6 +128,7 @@ public class MarksService {
                 exam.getId(), exam.getName(), exam.getStatus(),
                 section.getId(), section.getName(), section.getSchoolClass().getName(),
                 es.getSubject().getId(), es.getSubject().getName(), es.getFullMarks(), es.getPassMarks(), es.isOptional(),
+                es.isHasComponents(), es.getMcqFull(), es.getCqFull(), es.getCaFull(), es.getPracticalFull(),
                 editable, lock, published, rows);
     }
 
@@ -151,16 +157,16 @@ public class MarksService {
             roster.put(e.getId(), e);
         }
         Set<Long> seen = new HashSet<>();
-        List<MarkEntryRequest> entries = request.entries();
-        for (int i = 0; i < entries.size(); i++) {
-            MarkEntryRequest entry = entries.get(i);
+        List<MarkEntryRequest> entries = new ArrayList<>(request.entries().size());
+        for (int i = 0; i < request.entries().size(); i++) {
+            MarkEntryRequest entry = normalizeAndValidateEntry(request.entries().get(i), es);
             if (!roster.containsKey(entry.enrollmentId())) {
                 throw bad("তালিকার বাইরের একজন শিক্ষার্থীর মার্কস পাঠানো হয়েছে");
             }
             if (!seen.add(entry.enrollmentId())) {
                 throw bad("একই শিক্ষার্থীর মার্কস দুবার পাঠানো হয়েছে");
             }
-            validateEntry(entry, es.getFullMarks());
+            entries.add(entry);
         }
 
         // (৪) প্রকাশের পর যেকোনো বদল বা নতুন এন্ট্রিতে কারণ লাগবে
@@ -246,6 +252,44 @@ public class MarksService {
         }
     }
 
+    private static MarkEntryRequest normalizeAndValidateEntry(MarkEntryRequest entry, ExamSubject es) {
+        if (entry.absent()) {
+            if (entry.marks() != null || hasAnyComponent(entry)) {
+                throw bad("অনুপস্থিত হলে নম্বর দেওয়া যাবে না");
+            }
+            return entry;
+        }
+        if (es.isHasComponents() && hasAnyComponent(entry)) {
+            BigDecimal mcq = validateComponent(entry.mcqMarks(), es.getMcqFull(), "MCQ");
+            BigDecimal cq = validateComponent(entry.cqMarks(), es.getCqFull(), "CQ");
+            BigDecimal ca = validateComponent(entry.caMarks(), es.getCaFull(), "CA");
+            BigDecimal prc = validateComponent(entry.practicalMarks(), es.getPracticalFull(), "Practical");
+            BigDecimal sum = mcq.add(cq).add(ca).add(prc);
+            if (sum.compareTo(es.getFullMarks()) > 0) {
+                throw bad("নম্বর ফুল মার্কস (" + es.getFullMarks().stripTrailingZeros().toPlainString() + ")-এর বেশি হতে পারে না");
+            }
+            return new MarkEntryRequest(entry.enrollmentId(), sum, false, mcq, cq, ca, prc);
+        }
+        validateEntry(entry, es.getFullMarks());
+        return entry;
+    }
+
+    private static boolean hasAnyComponent(MarkEntryRequest e) {
+        return e.mcqMarks() != null || e.cqMarks() != null || e.caMarks() != null || e.practicalMarks() != null;
+    }
+
+    private static BigDecimal validateComponent(BigDecimal value, BigDecimal max, String label) {
+        BigDecimal v = value == null ? BigDecimal.ZERO : value;
+        if (v.signum() < 0) {
+            throw bad(label + " নম্বর ঋণাত্মক হতে পারে না");
+        }
+        BigDecimal cap = max == null ? BigDecimal.ZERO : max;
+        if (v.compareTo(cap) > 0) {
+            throw bad(label + " নম্বর সর্বোচ্চ (" + cap.stripTrailingZeros().toPlainString() + ")-এর বেশি হতে পারে না");
+        }
+        return v.setScale(2, RoundingMode.HALF_UP);
+    }
+
     private static void validateEntry(MarkEntryRequest entry, BigDecimal fullMarks) {
         if (entry.absent()) {
             if (entry.marks() != null) {
@@ -268,12 +312,39 @@ public class MarksService {
         if (existing.isAbsent() != entry.absent()) {
             return true;
         }
-        return !entry.absent() && existing.getMarksObtained().compareTo(entry.marks()) != 0;
+        if (entry.absent()) {
+            return false;
+        }
+        if (existing.getMarksObtained().compareTo(entry.marks()) != 0) {
+            return true;
+        }
+        return !sameDec(existing.getMcqMarks(), entry.mcqMarks())
+                || !sameDec(existing.getCqMarks(), entry.cqMarks())
+                || !sameDec(existing.getCaMarks(), entry.caMarks())
+                || !sameDec(existing.getPracticalMarks(), entry.practicalMarks());
+    }
+
+    private static boolean sameDec(BigDecimal a, BigDecimal b) {
+        if (a == null && b == null) return true;
+        if (a == null || b == null) return false;
+        return a.compareTo(b) == 0;
     }
 
     private static void apply(Mark mark, MarkEntryRequest entry, Actor actor) {
         mark.setAbsent(entry.absent());
-        mark.setMarksObtained(entry.absent() ? null : entry.marks().setScale(2, RoundingMode.HALF_UP));
+        if (entry.absent()) {
+            mark.setMarksObtained(null);
+            mark.setMcqMarks(null);
+            mark.setCqMarks(null);
+            mark.setCaMarks(null);
+            mark.setPracticalMarks(null);
+        } else {
+            mark.setMarksObtained(entry.marks().setScale(2, RoundingMode.HALF_UP));
+            mark.setMcqMarks(entry.mcqMarks());
+            mark.setCqMarks(entry.cqMarks());
+            mark.setCaMarks(entry.caMarks());
+            mark.setPracticalMarks(entry.practicalMarks());
+        }
         mark.setEnteredBy(actor.userId());
     }
 
@@ -291,7 +362,8 @@ public class MarksService {
         return new MarkTarget(
                 section.getId(), section.getName(), section.getSchoolClass().getName(),
                 es.getSubject().getId(), es.getSubject().getName(), es.getSubject().getCode(),
-                es.getFullMarks(), es.getPassMarks(), es.isOptional());
+                es.getFullMarks(), es.getPassMarks(), es.isOptional(),
+                es.isHasComponents(), es.getMcqFull(), es.getCqFull(), es.getCaFull(), es.getPracticalFull());
     }
 
     private List<Enrollment> sectionRoster(Exam exam, Long sectionId) {

@@ -4,6 +4,7 @@ public enum DocumentType {
     MARKSHEET,
     COMBINED_MARKSHEET,
     RESULT_SHEET,
+    RESULT_SUMMARY,
     ADMIT_CARD,
     SEAT_PLAN,
     FEE_RECEIPT,

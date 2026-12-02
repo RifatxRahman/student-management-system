@@ -31,7 +31,9 @@ const RoutinePage = lazy(() => import('./pages/RoutinePage.jsx'))
 const RoutineSetupPage = lazy(() => import('./pages/RoutineSetupPage.jsx'))
 const AcademicCalendarPage = lazy(() => import('./pages/AcademicCalendarPage.jsx'))
 const AdmitCardPage = lazy(() => import('./pages/AdmitCardPage.jsx'))
+const CombinedMarksheetPage = lazy(() => import('./pages/CombinedMarksheetPage.jsx'))
 const InstitutionSettingsPage = lazy(() => import('./pages/InstitutionSettingsPage.jsx'))
+const ResultSummaryPage = lazy(() => import('./pages/ResultSummaryPage.jsx'))
 const SeatPlanPage = lazy(() => import('./pages/SeatPlanPage.jsx'))
 const SessionsPage = lazy(() => import('./pages/SessionsPage.jsx'))
 const StudentDetailPage = lazy(() => import('./pages/StudentDetailPage.jsx'))
@@ -99,6 +101,22 @@ export default function App() {
         element={
           <Only roles={ATTENDANCE_ROLES}>
             <SeatPlanPage />
+          </Only>
+        }
+      />
+      <Route
+        path="/documents/combined-marksheet"
+        element={
+          <Only roles={ATTENDANCE_ROLES}>
+            <CombinedMarksheetPage />
+          </Only>
+        }
+      />
+      <Route
+        path="/documents/result-summary"
+        element={
+          <Only roles={ATTENDANCE_ROLES}>
+            <ResultSummaryPage />
           </Only>
         }
       />

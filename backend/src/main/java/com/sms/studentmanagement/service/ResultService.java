@@ -66,7 +66,11 @@ public class ResultService {
     private record Computed(Enrollment enrollment, ResultCalculator.Result result) {
     }
 
-    private record Plan(List<ExamSubject> subjects, List<Computed> computed, List<MissingMark> missing) {
+    private record Plan(
+            List<ExamSubject> subjects,
+            List<Computed> computed,
+            List<MissingMark> missing,
+            Map<String, Mark> markByKey) {
     }
 
     private record Positions(Map<Long, Integer> inClass, Map<Long, Integer> inSection) {
@@ -202,7 +206,7 @@ public class ResultService {
                         inputs, bands, properties.getOptionalBaseGpa(), properties.getMaxGpa())));
             }
         }
-        return new Plan(subjects, computed, missing);
+        return new Plan(subjects, computed, missing, markByKey);
     }
 
     private Positions positions(List<Computed> computed) {
@@ -262,6 +266,13 @@ public class ResultService {
                 rs.setResult(row);
                 rs.setExamSubject(subjectById.get(sr.examSubjectId()));
                 rs.setMarksObtained(sr.marks());
+                Mark mark = plan.markByKey().get(c.enrollment().getId() + ":" + sr.examSubjectId());
+                if (mark != null && !sr.absent()) {
+                    rs.setMcqMarks(mark.getMcqMarks());
+                    rs.setCqMarks(mark.getCqMarks());
+                    rs.setCaMarks(mark.getCaMarks());
+                    rs.setPracticalMarks(mark.getPracticalMarks());
+                }
                 rs.setAbsent(sr.absent());
                 rs.setGrade(sr.grade());
                 rs.setGradePoint(sr.gradePoint());
@@ -302,7 +313,8 @@ public class ResultService {
                     return new ResultSubjectRow(
                             es.getId(), es.getSubject().getName(), es.getSubject().getCode(), es.isOptional(),
                             es.getFullMarks(), es.getPassMarks(), rs.getMarksObtained(), rs.isAbsent(),
-                            rs.getGrade(), rs.getGradePoint(), rs.isPassed());
+                            rs.getGrade(), rs.getGradePoint(), rs.isPassed(),
+                            rs.getMcqMarks(), rs.getCqMarks(), rs.getCaMarks(), rs.getPracticalMarks());
                 })
                 .sorted(Comparator.comparing(ResultSubjectRow::subjectName))
                 .toList();

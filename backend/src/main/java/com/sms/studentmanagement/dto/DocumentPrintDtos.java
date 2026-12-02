@@ -82,4 +82,106 @@ public final class DocumentPrintDtos {
             List<ExamSubjectResponse> subjects,
             List<AdmitStudentRow> students) {
     }
+
+    // ---------- Phase 2: Combined / Grand Final Marksheet ----------
+    public record CombinedSubjectExamPart(
+            Long examId,
+            BigDecimal mcq,
+            BigDecimal cq,
+            BigDecimal ca,
+            BigDecimal prc,
+            BigDecimal totalMarks,
+            boolean absent,
+            boolean counted) {
+    }
+
+    public record CombinedSubjectRow(
+            Long subjectId,
+            String subjectName,
+            String subjectCode,
+            boolean optional,
+            BigDecimal fullMarks,
+            List<CombinedSubjectExamPart> perExam,
+            BigDecimal combinedMcq,
+            BigDecimal combinedCq,
+            BigDecimal combinedCa,
+            BigDecimal combinedPrc,
+            BigDecimal combinedTotalMarks,
+            String grade,
+            BigDecimal gradePoint,
+            boolean passed) {
+    }
+
+    public record CombinedExamSummaryRow(
+            Long examId,
+            String examName,
+            BigDecimal totalMarks,
+            String grade,
+            BigDecimal gpa,
+            boolean passed,
+            Integer position,
+            int failedSubjects) {
+    }
+
+    public record CombinedStudentRow(
+            Long enrollmentId,
+            Long studentId,
+            String studentCode,
+            String studentName,
+            boolean hasPhoto,
+            String fatherName,
+            String motherName,
+            String className,
+            Long sectionId,
+            String sectionName,
+            String medium,
+            String shift,
+            String groupName,
+            int rollNumber,
+            long workingDays,
+            long presentDays,
+            long absentDays,
+            List<CombinedSubjectRow> subjects,
+            List<CombinedExamSummaryRow> examSummaries,
+            BigDecimal grandTotalMarks,
+            BigDecimal grandGpa,
+            String grandGrade,
+            boolean grandPassed,
+            Integer grandPositionInClass,
+            Integer grandPositionInSection,
+            int grandFailedSubjects) {
+    }
+
+    public record CombinedMarksheetBundleResponse(
+            InstitutionResponse institution,
+            DocumentTemplateResponse template,
+            String sessionName,
+            String className,
+            List<GradeBandResponse> gradeScale,
+            List<ExamResponse> exams,
+            List<CombinedStudentRow> students) {
+    }
+
+    // ---------- Phase 2: Result Summary (Boys / Girls Grade Matrix) ----------
+    public record GenderCount(int boys, int girls, int total) {
+    }
+
+    public record ResultSummaryClassRow(
+            Long classId,
+            String className,
+            GenderCount enrolled,
+            GenderCount present,
+            GenderCount absent,
+            Map<String, GenderCount> grades) {
+    }
+
+    public record ResultSummaryResponse(
+            InstitutionResponse institution,
+            DocumentTemplateResponse template,
+            String sessionName,
+            String examLabel,
+            List<String> gradeColumns,
+            List<ResultSummaryClassRow> rows,
+            ResultSummaryClassRow totals) {
+    }
 }
