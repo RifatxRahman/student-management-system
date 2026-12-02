@@ -1,19 +1,26 @@
 @import "tailwindcss";
+@import "@fontsource/hind-siliguri/400.css";
+@import "@fontsource/hind-siliguri/500.css";
+@import "@fontsource/hind-siliguri/600.css";
+@import "@fontsource/hind-siliguri/700.css";
 @import "@fontsource/noto-sans-bengali/400.css";
 @import "@fontsource/noto-sans-bengali/500.css";
 @import "@fontsource/noto-sans-bengali/600.css";
 @import "@fontsource/noto-sans-bengali/700.css";
-@import "@fontsource/anek-bangla/500.css";
-@import "@fontsource/anek-bangla/600.css";
-@import "@fontsource/anek-bangla/700.css";
+@import "@fontsource/tiro-bangla/400.css";
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/inter/700.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --color-ink: #212121;
   --color-paper: #FFFFFF;
-  --font-display: "Anek Bangla", "Noto Sans Bengali", system-ui, sans-serif;
-  --font-sans: "Noto Sans Bengali", system-ui, sans-serif;
+  --font-display: "Tiro Bangla", "Hind Siliguri", "Noto Sans Bengali", serif;
+  --font-sans: "Hind Siliguri", "Noto Sans Bengali", "Inter", system-ui, sans-serif;
+  --font-num: "Inter", "Hind Siliguri", system-ui, sans-serif;
 }
 
 /* Register the tokens as utilities: bg-canvas, bg-surface, bg-subtle, text-muted, border-hairline, bg-accent, text-status-bad ... */
@@ -34,6 +41,9 @@
 }
 
 :root {
+  --font-ui: "Hind Siliguri", "Noto Sans Bengali", "Inter", system-ui, sans-serif;
+  --font-formal: "Tiro Bangla", "Noto Sans Bengali", serif;
+  --font-num: "Inter", "Hind Siliguri", system-ui, sans-serif;
   --bg-canvas: #F5F5F7;
   --canvas: var(--bg-canvas);
   --surface-solid: #FFFFFF;
@@ -83,18 +93,69 @@
   color-scheme: dark;
 }
 
-body {
+html, body {
   background-color: var(--bg-canvas);
   color: var(--text-primary);
-  font-family: var(--font-sans);
-  line-height: 1.65;
+  font-family: var(--font-ui);
+  letter-spacing: 0 !important;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+button, input, select, textarea, option, table, th, td {
+  font-family: inherit;
+  letter-spacing: 0 !important;
 }
 
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-display);
   line-height: 1.35;
-  letter-spacing: normal !important;
+  letter-spacing: 0 !important;
+}
+
+.school-name,
+.formal-heading,
+.notice-content,
+.admit-card,
+.marksheet,
+.certificate {
+  font-family: var(--font-formal);
+  letter-spacing: 0 !important;
+  line-height: 1.65;
+}
+
+.num,
+.roll,
+.student-id,
+.marks,
+.gpa,
+.fee-amount,
+.tabular-nums {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+}
+
+table.sms-table th,
+table.sms-table td {
+  padding-top: 11px;
+  padding-bottom: 11px;
+  line-height: 1.5;
+  vertical-align: middle;
+}
+
+@media print {
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .admit-card,
+  .marksheet,
+  .certificate,
+  .fee-receipt {
+    font-size: 13px;
+    line-height: 1.6;
+  }
 }
 
 input, select, textarea {

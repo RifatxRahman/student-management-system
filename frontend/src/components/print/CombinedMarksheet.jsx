@@ -43,7 +43,7 @@ export default function CombinedMarksheet({
   return (
     <article
       style={borderStyle}
-      className="relative mx-auto mb-6 w-[275mm] max-w-full overflow-hidden bg-white p-5 text-gray-900 shadow print:mb-0 print:w-full print:break-after-page print:shadow-none print:last:break-after-auto"
+      className="marksheet relative mx-auto mb-6 w-[275mm] max-w-full overflow-hidden bg-white p-5 text-gray-900 shadow print:mb-0 print:w-full print:break-after-page print:shadow-none print:last:break-after-auto"
     >
       {cfg.showWatermark && (assets.watermark || assets.logo) && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.06]">

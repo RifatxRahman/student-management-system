@@ -30,7 +30,7 @@ export default function CertificatePrint({ bundle, template, assets = {} }) {
   return (
     <article
       style={borderStyle}
-      className="relative mx-auto w-[190mm] max-w-full overflow-hidden bg-white p-10 text-gray-900 shadow print:w-full print:shadow-none"
+      className="certificate relative mx-auto w-[190mm] max-w-full overflow-hidden bg-white p-10 text-gray-900 shadow print:w-full print:shadow-none"
     >
       {/* জলছাপ */}
       {cfg.showWatermark && (assets.watermark || assets.logo) && (

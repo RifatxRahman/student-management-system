@@ -38,7 +38,7 @@ export default function AdmitCard({ institution, exam, student, subjects = [], t
   return (
     <div
       style={borderStyle}
-      className="relative mb-5 overflow-hidden bg-white p-4 text-gray-900 print:mb-4 print:break-inside-avoid"
+      className="admit-card relative mb-5 overflow-hidden bg-white p-4 text-gray-900 print:mb-4 print:break-inside-avoid"
     >
       {cfg.showWatermark && (assets.watermark || assets.logo) && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.06]">

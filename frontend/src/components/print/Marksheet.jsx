@@ -47,7 +47,7 @@ export default function Marksheet({
   return (
     <article
       style={borderStyle}
-      className="relative mx-auto mb-6 w-[190mm] max-w-full overflow-hidden bg-white p-6 text-gray-900 shadow print:mb-0 print:w-full print:break-after-page print:shadow-none print:last:break-after-auto"
+      className="marksheet relative mx-auto mb-6 w-[190mm] max-w-full overflow-hidden bg-white p-6 text-gray-900 shadow print:mb-0 print:w-full print:break-after-page print:shadow-none print:last:break-after-auto"
     >
       {/* জলছাপ / Watermark */}
       {cfg.showWatermark && (assets.watermark || assets.logo) && (

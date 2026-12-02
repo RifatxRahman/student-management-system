@@ -131,7 +131,7 @@ export default function DashboardPage() {
             নোটিশ
           </span>
           <div className="sms-marquee-wrap min-w-0 flex-1 overflow-hidden">
-            <div className="sms-marquee-track gap-12 text-primary font-medium">
+            <div className="sms-marquee-track notice-content gap-12 text-primary font-medium">
               <span>{activeNotices.map((n) => n.title).join('   ★   ')}</span>
               <span aria-hidden="true">{activeNotices.map((n) => n.title).join('   ★   ')}</span>
             </div>
