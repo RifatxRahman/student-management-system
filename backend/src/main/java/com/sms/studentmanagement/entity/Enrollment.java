@@ -48,6 +48,9 @@ public class Enrollment extends BaseEntity {
     @Column(name = "roll_number", nullable = false)
     private int rollNumber;
 
+    @Column(name = "group_name", length = 50)
+    private String groupName;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false, length = 20)

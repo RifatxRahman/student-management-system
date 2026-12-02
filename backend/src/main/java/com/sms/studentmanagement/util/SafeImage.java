@@ -43,6 +43,18 @@ public final class SafeImage {
         return encodeJpeg(resizeToRgb(source));
     }
 
+    /** লোগো, ওয়াটারমার্ক, স্বাক্ষর ও সিলের জন্য স্বচ্ছতা (transparency) ধরে রেখে নিরাপদ PNG তৈরি করে। */
+    public static byte[] toSafePng(byte[] bytes) {
+        if (bytes == null || bytes.length == 0) {
+            throw bad("ছবি খালি");
+        }
+        if (bytes.length > MAX_BYTES) {
+            throw bad("ছবি সর্বোচ্চ ২ MB হতে পারে");
+        }
+        BufferedImage source = decode(bytes);
+        return encodePng(resizeToRgba(source, 800));
+    }
+
     private static BufferedImage decode(byte[] bytes) {
         try (ImageInputStream input = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
             if (input == null) {
@@ -116,6 +128,35 @@ public final class SafeImage {
             throw bad("ছবি প্রক্রিয়া করা যায়নি");
         } finally {
             writer.dispose();
+        }
+    }
+
+    private static BufferedImage resizeToRgba(BufferedImage source, int maxSide) {
+        int width = source.getWidth();
+        int height = source.getHeight();
+        double scale = Math.min(1.0, (double) maxSide / Math.max(width, height));
+        int newWidth = Math.max(1, (int) Math.round(width * scale));
+        int newHeight = Math.max(1, (int) Math.round(height * scale));
+
+        BufferedImage output = new BufferedImage(newWidth, newHeight, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = output.createGraphics();
+        try {
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+            g.drawImage(source, 0, 0, newWidth, newHeight, null);
+        } finally {
+            g.dispose();
+        }
+        return output;
+    }
+
+    private static byte[] encodePng(BufferedImage image) {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try {
+            ImageIO.write(image, "png", out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw bad("PNG ছবি প্রক্রিয়া করা যায়নি");
         }
     }
 

@@ -1,0 +1,57 @@
+package com.sms.studentmanagement.controller;
+
+import com.sms.studentmanagement.dto.DocumentPrintDtos.AdmitBundleResponse;
+import com.sms.studentmanagement.dto.DocumentPrintDtos.MarksheetBundleResponse;
+import com.sms.studentmanagement.entity.DocumentType;
+import com.sms.studentmanagement.security.Actor;
+import com.sms.studentmanagement.service.DocumentPrintService;
+import com.sms.studentmanagement.service.StudentPhotoService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/documents")
+@RequiredArgsConstructor
+public class DocumentPrintController {
+
+    private final DocumentPrintService printService;
+    private final StudentPhotoService studentPhotoService;
+
+    @GetMapping("/exams/{examId}/marksheet-bundle")
+    public MarksheetBundleResponse marksheetBundle(
+            Authentication authentication,
+            @PathVariable Long examId,
+            @RequestParam(required = false) Long sectionId,
+            @RequestParam(required = false) Long institutionId,
+            @RequestParam(required = false) Long templateId) {
+        return printService.getMarksheetBundle(Actor.from(authentication), examId, sectionId, institutionId, templateId);
+    }
+
+    @GetMapping("/exams/{examId}/admit-bundle")
+    public AdmitBundleResponse admitBundle(
+            Authentication authentication,
+            @PathVariable Long examId,
+            @RequestParam(required = false) Long sectionId,
+            @RequestParam(required = false) Long institutionId,
+            @RequestParam(required = false) Long templateId,
+            @RequestParam(defaultValue = "ADMIT_CARD") DocumentType docType) {
+        return printService.getAdmitBundle(
+                Actor.from(authentication), examId, sectionId, institutionId, templateId, docType);
+    }
+
+    @GetMapping("/students/{studentId}/photo")
+    public ResponseEntity<byte[]> studentPhoto(@PathVariable Long studentId) {
+        return ResponseEntity.ok()
+                .contentType(MediaType.IMAGE_JPEG)
+                .cacheControl(CacheControl.noCache().cachePrivate())
+                .body(studentPhotoService.read(studentId));
+    }
+}

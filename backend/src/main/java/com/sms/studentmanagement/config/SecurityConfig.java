@@ -44,7 +44,7 @@ public class SecurityConfig {
                                 .includeSubDomains(true)
                                 .maxAgeInSeconds(31536000))
                         .contentSecurityPolicy(csp -> csp
-                                .policyDirectives("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'")))
+                                .policyDirectives("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'")))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         // ১) সবার জন্য খোলা
@@ -72,6 +72,11 @@ public class SecurityConfig {
                         // ৪খ) রেজাল্ট প্রিভিউ ও প্রকাশ: শুধু Admin। প্রকাশিত ফল: Admin ও Teacher (নিজের সেকশন)
                         .requestMatchers("/api/exams/*/preview", "/api/exams/*/publish").hasRole("ADMIN")
                         .requestMatchers("/api/exams/*/results").hasAnyRole("ADMIN", "TEACHER")
+                        .requestMatchers("/api/documents/exams/**", "/api/documents/students/*/photo")
+                        .hasAnyRole("ADMIN", "TEACHER")
+                        // ৪গ) প্রতিষ্ঠান প্রোফাইল ও ডকুমেন্ট টেমপ্লেট: পড়া সবাই (লগইন), বদলানো শুধু Admin
+                        .requestMatchers(HttpMethod.GET, "/api/institutions/**", "/api/document-templates/**").authenticated()
+                        .requestMatchers("/api/institutions/**", "/api/document-templates/**").hasRole("ADMIN")
                         // ৫) ব্যক্তিগত তথ্য: শুধু Admin (পড়া ও বদলানো দুটোই)
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers(

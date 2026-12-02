@@ -64,7 +64,8 @@ public class ClassController {
     @ResponseStatus(HttpStatus.CREATED)
     public SectionResponse createSection(
             @PathVariable Long id, @Valid @RequestBody SectionRequest request) {
-        return service.createSection(id, request.name());
+        return service.createSection(
+                id, request.name(), request.shift(), request.medium(), request.groupName(), request.institutionId());
     }
 
     // ---------- Class-Subject ----------

@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import AdmitCard from '../components/print/AdmitCard.jsx'
 import PrintFrame from '../components/print/PrintFrame.jsx'
+import { useInstitutionAssets } from '../components/print/printUtils.js'
 import { Card, EmptyState, LoadState } from '../components/ui.jsx'
 import { useQuery } from '../hooks/useQuery.js'
 
@@ -10,30 +12,65 @@ export default function AdmitCardPage() {
   const sectionId = params.get('sectionId')
   const studentId = params.get('studentId')
 
-  const exam = useQuery(`/api/exams/${examId}`)
-  const institution = useQuery('/api/institution')
+  const [selectedInstitutionId, setSelectedInstitutionId] = useState('')
+  const [selectedTemplateId, setSelectedTemplateId] = useState('')
 
-  const examData = exam.data?.exam
-  const subjects = exam.data?.subjects ?? []
+  const institutions = useQuery('/api/institutions')
+  const queryParams = new URLSearchParams({ docType: 'ADMIT_CARD' })
+  if (sectionId) queryParams.set('sectionId', sectionId)
+  if (selectedInstitutionId) queryParams.set('institutionId', selectedInstitutionId)
+  if (selectedTemplateId) queryParams.set('templateId', selectedTemplateId)
 
-  // সেশন ও ক্লাস আইডি পাওয়ার পর শিক্ষার্থীদের তালিকা আনা
-  const studentQuery = examData
-    ? `/api/students?sessionId=${examData.sessionId}&classId=${examData.classId}&size=300${
-        sectionId ? `&sectionId=${sectionId}` : ''
-      }`
-    : null
+  const bundle = useQuery(`/api/documents/exams/${examId}/admit-bundle?${queryParams.toString()}`)
 
-  const students = useQuery(studentQuery)
-
-  const loading = exam.loading || institution.loading || (studentQuery ? students.loading : true)
-  const error = exam.error || institution.error || students.error
-
-  const allStudents = students.data?.items ?? []
-  const filteredStudents = (
-    studentId ? allStudents.filter((s) => String(s.id) === studentId) : allStudents
+  const activeInstId = selectedInstitutionId || bundle.data?.institution?.id || ''
+  const templates = useQuery(
+    activeInstId ? `/api/document-templates?institutionId=${activeInstId}&docType=ADMIT_CARD` : null,
   )
-    .slice()
-    .sort((a, b) => (a.sectionName || '').localeCompare(b.sectionName || '', 'bn') || (a.rollNumber ?? 0) - (b.rollNumber ?? 0))
+
+  const assets = useInstitutionAssets(bundle.data?.institution)
+
+  const allStudents = bundle.data?.students ?? []
+  const filteredStudents = (
+    studentId ? allStudents.filter((s) => String(s.studentId) === studentId) : allStudents
+  ).slice()
+
+  const toolbarExtra = (
+    <div className="flex flex-wrap items-center gap-4 text-xs">
+      <label className="flex items-center gap-2">
+        <span className="font-semibold text-primary">স্কুল / ব্রাঞ্চ:</span>
+        <select
+          value={activeInstId}
+          onChange={(e) => {
+            setSelectedInstitutionId(e.target.value)
+            setSelectedTemplateId('')
+          }}
+          className="rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-primary outline-none focus-ring"
+        >
+          {(institutions.data ?? []).map((inst) => (
+            <option key={inst.id} value={String(inst.id)} className="bg-surface text-primary">
+              {inst.name} ({inst.code})
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label className="flex items-center gap-2">
+        <span className="font-semibold text-primary">টেমপ্লেট:</span>
+        <select
+          value={selectedTemplateId || (bundle.data?.template?.id ? String(bundle.data.template.id) : '')}
+          onChange={(e) => setSelectedTemplateId(e.target.value)}
+          className="rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-primary outline-none focus-ring"
+        >
+          {(templates.data ?? []).map((tpl) => (
+            <option key={tpl.id} value={String(tpl.id)} className="bg-surface text-primary">
+              {tpl.name}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  )
 
   return (
     <PrintFrame
@@ -44,10 +81,11 @@ export default function AdmitCardPage() {
           : undefined
       }
       backTo={`/exams/${examId}`}
+      toolbarExtra={toolbarExtra}
     >
       <div className="mx-auto max-w-[210mm] px-4 print:max-w-none print:px-0">
-        <LoadState loading={loading} error={error}>
-          {examData && institution.data && (
+        <LoadState loading={bundle.loading} error={bundle.error}>
+          {bundle.data && (
             <>
               {filteredStudents.length === 0 ? (
                 <Card>
@@ -57,11 +95,13 @@ export default function AdmitCardPage() {
                 <div className="space-y-4 print:space-y-0">
                   {filteredStudents.map((st) => (
                     <AdmitCard
-                      key={st.id}
-                      institution={institution.data}
-                      exam={examData}
+                      key={st.enrollmentId}
+                      institution={bundle.data.institution}
+                      exam={bundle.data.exam}
                       student={st}
-                      subjects={subjects}
+                      subjects={bundle.data.subjects}
+                      template={bundle.data.template}
+                      assets={assets}
                     />
                   ))}
                 </div>

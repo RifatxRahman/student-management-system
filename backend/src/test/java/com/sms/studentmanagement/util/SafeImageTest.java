@@ -65,4 +65,15 @@ class SafeImageTest {
         assertThrows(ApiException.class, () -> SafeImage.toSafeJpeg(new byte[0]));
         assertThrows(ApiException.class, () -> SafeImage.toSafeJpeg(new byte[SafeImage.MAX_BYTES + 1]));
     }
+
+    @Test
+    void toSafePngPreservesPngFormatAndResizes() throws IOException {
+        byte[] result = SafeImage.toSafePng(image("png", 1000, 500, BufferedImage.TYPE_INT_ARGB));
+        // PNG magic bytes: 89 50 4E 47
+        assertEquals((byte) 0x89, result[0]);
+        assertEquals((byte) 0x50, result[1]);
+        BufferedImage back = ImageIO.read(new ByteArrayInputStream(result));
+        assertEquals(800, back.getWidth());
+        assertEquals(400, back.getHeight());
+    }
 }

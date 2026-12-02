@@ -31,6 +31,8 @@ const RoutinePage = lazy(() => import('./pages/RoutinePage.jsx'))
 const RoutineSetupPage = lazy(() => import('./pages/RoutineSetupPage.jsx'))
 const AcademicCalendarPage = lazy(() => import('./pages/AcademicCalendarPage.jsx'))
 const AdmitCardPage = lazy(() => import('./pages/AdmitCardPage.jsx'))
+const InstitutionSettingsPage = lazy(() => import('./pages/InstitutionSettingsPage.jsx'))
+const SeatPlanPage = lazy(() => import('./pages/SeatPlanPage.jsx'))
 const SessionsPage = lazy(() => import('./pages/SessionsPage.jsx'))
 const StudentDetailPage = lazy(() => import('./pages/StudentDetailPage.jsx'))
 const StudentNewPage = lazy(() => import('./pages/StudentNewPage.jsx'))
@@ -89,6 +91,14 @@ export default function App() {
         element={
           <Only roles={ATTENDANCE_ROLES}>
             <AdmitCardPage />
+          </Only>
+        }
+      />
+      <Route
+        path="/exams/:examId/seat-plans"
+        element={
+          <Only roles={ATTENDANCE_ROLES}>
+            <SeatPlanPage />
           </Only>
         }
       />
@@ -287,6 +297,14 @@ export default function App() {
           element={
             <Only roles={ADMIN}>
               <UsersPage />
+            </Only>
+          }
+        />
+        <Route
+          path="settings/institutions"
+          element={
+            <Only roles={ADMIN}>
+              <InstitutionSettingsPage />
             </Only>
           }
         />

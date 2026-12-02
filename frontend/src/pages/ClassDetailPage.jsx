@@ -6,8 +6,6 @@ import EntityForm from '../components/EntityForm.jsx'
 import { Alert, Badge, Button, Card, EmptyState, LoadState, Modal, PageHeader, Table, Td } from '../components/ui.jsx'
 import { useFetch } from '../hooks/useFetch.js'
 
-const SECTION_FIELDS = [{ name: 'name', label: 'সেকশনের নাম', hint: 'যেমন: A', required: true }]
-
 export default function ClassDetailPage() {
   const { id } = useParams()
   const { user } = useAuth()
@@ -17,11 +15,27 @@ export default function ClassDetailPage() {
   const sections = useFetch(`/api/classes/${id}/sections`)
   const assigned = useFetch(`/api/classes/${id}/subjects`)
   const allSubjects = useFetch('/api/subjects')
+  const institutions = useFetch('/api/institutions')
 
   const [modal, setModal] = useState(null) // { type: 'section', section? } অথবা { type: 'subject' }
   const [actionError, setActionError] = useState('')
 
   const schoolClass = classes.data?.find((c) => String(c.id) === id)
+
+  const sectionFields = [
+    { name: 'name', label: 'সেকশনের নাম', hint: 'যেমন: A, Padma, Boys', required: true },
+    { name: 'shift', label: 'শিফট (ঐচ্ছিক)', hint: 'যেমন: Morning, Day' },
+    { name: 'medium', label: 'মাধ্যম (ঐচ্ছিক)', hint: 'যেমন: Bangla, English, Alia' },
+    { name: 'groupName', label: 'বিভাগ / গ্রুপ (ঐচ্ছিক)', hint: 'যেমন: Science, Business Studies' },
+    {
+      name: 'institutionId',
+      label: 'স্কুল / ব্রাঞ্চ (ঐচ্ছিক)',
+      options: [
+        { value: '', label: 'ডিফল্ট প্রতিষ্ঠান' },
+        ...(institutions.data ?? []).map((inst) => ({ value: String(inst.id), label: `${inst.name} (${inst.code})` })),
+      ],
+    },
+  ]
 
   async function run(action, ...reloaders) {
     setActionError('')
@@ -34,11 +48,18 @@ export default function ClassDetailPage() {
   }
 
   async function saveSection(values) {
+    const body = {
+      name: values.name,
+      shift: values.shift || null,
+      medium: values.medium || null,
+      groupName: values.groupName || null,
+      institutionId: values.institutionId ? Number(values.institutionId) : null,
+    }
     const section = modal.section
     if (section) {
-      await api(`/api/sections/${section.id}`, { method: 'PUT', body: { name: values.name } })
+      await api(`/api/sections/${section.id}`, { method: 'PUT', body })
     } else {
-      await api(`/api/classes/${id}/sections`, { method: 'POST', body: { name: values.name } })
+      await api(`/api/classes/${id}/sections`, { method: 'POST', body })
     }
     setModal(null)
     sections.reload()
@@ -92,10 +113,18 @@ export default function ClassDetailPage() {
               {sections.data?.length === 0 ? (
                 <EmptyState>এই ক্লাসে এখনো কোনো সেকশন নেই।</EmptyState>
               ) : (
-                <Table headers={['নাম', 'অবস্থা', isAdmin ? 'কাজ' : '']}>
+                <Table headers={['নাম', 'শিফট / মাধ্যম / বিভাগ', 'অবস্থা', isAdmin ? 'কাজ' : '']}>
                   {sections.data?.map((section) => (
                     <tr key={section.id}>
-                      <Td className="font-medium text-[var(--ink-primary)]">{section.name}</Td>
+                      <Td className="font-medium text-[var(--ink-primary)]">
+                        {section.name}
+                        {section.institutionName && (
+                          <span className="block text-[11px] text-muted">{section.institutionName}</span>
+                        )}
+                      </Td>
+                      <Td className="text-xs text-muted">
+                        {[section.shift, section.medium, section.groupName].filter(Boolean).join(' · ') || '—'}
+                      </Td>
                       <Td>
                         <Badge tone={section.active ? 'green' : 'gray'}>
                           {section.active ? 'সক্রিয়' : 'নিষ্ক্রিয়'}
@@ -187,8 +216,15 @@ export default function ClassDetailPage() {
       {modal?.type === 'section' && (
         <Modal title={modal.section ? 'সেকশন সম্পাদনা' : 'নতুন সেকশন'} onClose={() => setModal(null)}>
           <EntityForm
-            fields={SECTION_FIELDS}
-            initial={modal.section}
+            fields={sectionFields}
+            initial={
+              modal.section
+                ? {
+                    ...modal.section,
+                    institutionId: modal.section.institutionId ? String(modal.section.institutionId) : '',
+                  }
+                : undefined
+            }
             submitLabel="সংরক্ষণ করুন"
             onSubmit={saveSection}
             onCancel={() => setModal(null)}

@@ -20,7 +20,7 @@ public class PhotoStorage {
 
     private static final Logger log = LoggerFactory.getLogger(PhotoStorage.class);
     private static final Pattern SAFE_NAME = Pattern.compile(
-            "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.jpg$");
+            "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|png)$");
 
     private final Path baseDir;
 
@@ -40,6 +40,17 @@ public class PhotoStorage {
             Files.write(baseDir.resolve(name), jpegBytes, StandardOpenOption.CREATE_NEW);
         } catch (IOException e) {
             throw new UncheckedIOException("ছবি সেভ করা যায়নি", e);
+        }
+        return name;
+    }
+
+    /** PNG ফাইল হিসেবে সেভ করে নাম ফেরায় (লোগো/স্বাক্ষর/ওয়াটারমার্ক)। */
+    public String savePng(byte[] pngBytes) {
+        String name = UUID.randomUUID() + ".png";
+        try {
+            Files.write(baseDir.resolve(name), pngBytes, StandardOpenOption.CREATE_NEW);
+        } catch (IOException e) {
+            throw new UncheckedIOException("PNG ছবি সেভ করা যায়নি", e);
         }
         return name;
     }

@@ -4,12 +4,14 @@ import com.sms.studentmanagement.dto.AcademicDtos.ClassResponse;
 import com.sms.studentmanagement.dto.AcademicDtos.SectionResponse;
 import com.sms.studentmanagement.dto.AcademicDtos.SubjectResponse;
 import com.sms.studentmanagement.entity.ClassSubject;
+import com.sms.studentmanagement.entity.Institution;
 import com.sms.studentmanagement.entity.SchoolClass;
 import com.sms.studentmanagement.entity.Section;
 import com.sms.studentmanagement.entity.Subject;
 import com.sms.studentmanagement.exception.ApiException;
 import com.sms.studentmanagement.exception.NotFoundException;
 import com.sms.studentmanagement.repository.ClassSubjectRepository;
+import com.sms.studentmanagement.repository.InstitutionRepository;
 import com.sms.studentmanagement.repository.SchoolClassRepository;
 import com.sms.studentmanagement.repository.SectionRepository;
 import com.sms.studentmanagement.repository.SubjectRepository;
@@ -28,6 +30,7 @@ public class ClassService {
     private final SectionRepository sectionRepository;
     private final SubjectRepository subjectRepository;
     private final ClassSubjectRepository classSubjectRepository;
+    private final InstitutionRepository institutionRepository;
 
     // ---------- Class ----------
     @Transactional(readOnly = true)
@@ -74,6 +77,12 @@ public class ClassService {
 
     @Transactional
     public SectionResponse createSection(Long classId, String name) {
+        return createSection(classId, name, null, null, null, null);
+    }
+
+    @Transactional
+    public SectionResponse createSection(
+            Long classId, String name, String shift, String medium, String groupName, Long institutionId) {
         SchoolClass schoolClass = findClass(classId);
         if (!schoolClass.isActive()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "নিষ্ক্রিয় Class-এ Section যোগ করা যাবে না");
@@ -81,16 +90,44 @@ public class ClassService {
         Section section = new Section();
         section.setSchoolClass(schoolClass);
         section.setName(name.trim());
+        section.setShift(trimOrNull(shift));
+        section.setMedium(trimOrNull(medium));
+        section.setGroupName(trimOrNull(groupName));
+        section.setInstitution(resolveInstitution(institutionId));
         section.setActive(true);
         return SectionResponse.from(sectionRepository.saveAndFlush(section));
     }
 
     @Transactional
     public SectionResponse updateSection(Long sectionId, String name) {
+        return updateSection(sectionId, name, null, null, null, null);
+    }
+
+    @Transactional
+    public SectionResponse updateSection(
+            Long sectionId, String name, String shift, String medium, String groupName, Long institutionId) {
         Section section = findSection(sectionId);
         section.setName(name.trim());
+        section.setShift(trimOrNull(shift));
+        section.setMedium(trimOrNull(medium));
+        section.setGroupName(trimOrNull(groupName));
+        section.setInstitution(resolveInstitution(institutionId));
         sectionRepository.flush();
         return SectionResponse.from(section);
+    }
+
+    private Institution resolveInstitution(Long institutionId) {
+        if (institutionId == null) {
+            return null;
+        }
+        return institutionRepository.findById(institutionId)
+                .orElseThrow(() -> new NotFoundException("প্রতিষ্ঠান/ব্রাঞ্চ পাওয়া যায়নি"));
+    }
+
+    private static String trimOrNull(String value) {
+        if (value == null) return null;
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     @Transactional

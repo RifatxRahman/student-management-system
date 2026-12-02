@@ -31,6 +31,19 @@ public class Section extends BaseEntity {
     @Column(nullable = false, length = 20)
     private String name;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "institution_id")
+    private Institution institution;
+
+    @Column(length = 40)
+    private String shift;
+
+    @Column(length = 40)
+    private String medium;
+
+    @Column(name = "group_name", length = 50)
+    private String groupName;
+
     @Column(name = "is_active", nullable = false)
     private boolean active = true;
 }

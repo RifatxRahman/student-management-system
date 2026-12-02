@@ -21,7 +21,8 @@ public class SectionController {
 
     @PutMapping("/{id}")
     public SectionResponse update(@PathVariable Long id, @Valid @RequestBody SectionRequest request) {
-        return service.updateSection(id, request.name());
+        return service.updateSection(
+                id, request.name(), request.shift(), request.medium(), request.groupName(), request.institutionId());
     }
 
     @PostMapping("/{id}/activate")

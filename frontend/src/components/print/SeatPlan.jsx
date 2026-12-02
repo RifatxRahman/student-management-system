@@ -1,0 +1,100 @@
+import { bnNumber, plain, toBanglaDigits } from '../../utils/format.js'
+import PrintStudentPhoto from './PrintStudentPhoto.jsx'
+import { parseTemplateConfig } from './printUtils.js'
+
+const DEFAULT_CFG = {
+  language: 'BILINGUAL',
+  borderStyle: 'clean',
+  accentColor: '#374151',
+  titleText: 'Seat Plan / আসন বিন্যাস',
+  showLogo: true,
+  showStudentPhoto: true,
+}
+
+export default function SeatPlanCard({ institution, exam, student, roomNumber = '', template, assets = {} }) {
+  const cfg = parseTemplateConfig(template, DEFAULT_CFG)
+  const isEn = cfg.language === 'EN'
+  const accent = cfg.accentColor || '#374151'
+  const fmtNum = (val) => (isEn ? plain(val) : bnNumber(val))
+  const fmtDigits = (val) => (isEn ? String(val ?? '') : toBanglaDigits(val ?? ''))
+
+  const schoolName = isEn && institution?.nameEn ? institution.nameEn : institution?.name || 'প্রতিষ্ঠানের নাম'
+  const schoolAddress = isEn && institution?.addressEn ? institution.addressEn : institution?.address || ''
+
+  return (
+    <div className="flex flex-col justify-between rounded border border-gray-400 bg-white p-2.5 text-gray-900 print:break-inside-avoid">
+      <div className="flex items-center gap-2 border-b border-gray-200 pb-1.5">
+        {cfg.showLogo && assets.logo && (
+          <img src={assets.logo} alt="" className="h-8 w-8 shrink-0 object-contain" />
+        )}
+        <div className="min-w-0 flex-1 text-center">
+          <p className="truncate text-[11px] font-bold text-gray-900">{schoolName}</p>
+          {schoolAddress && <p className="truncate text-[9px] text-gray-600">{schoolAddress}</p>}
+        </div>
+      </div>
+
+      <div className="my-1.5 flex items-center justify-between gap-2">
+        <div className="w-8" />
+        <span
+          style={{ backgroundColor: accent }}
+          className="rounded px-3 py-0.5 text-[10px] font-bold text-white"
+        >
+          {cfg.titleText || 'Seat Plan'}
+        </span>
+        {cfg.showStudentPhoto ? (
+          <PrintStudentPhoto
+            studentId={student.studentId || student.id}
+            hasPhoto={student.hasPhoto}
+            name={student.fullName}
+            className="h-12 w-10 shrink-0"
+            placeholderText={isEn ? 'Photo' : 'ছবি'}
+          />
+        ) : (
+          <div className="w-8" />
+        )}
+      </div>
+
+      <div className="grid grid-cols-12 gap-x-2 gap-y-0.5 text-[10px] leading-snug">
+        <div className="col-span-7 space-y-0.5">
+          <p className="truncate">
+            <span className="text-gray-600">{isEn ? 'Name' : 'নাম'}: </span>
+            <strong className="font-bold">{student.fullName}</strong>
+          </p>
+          <p>
+            <span className="text-gray-600">{isEn ? 'Class' : 'শ্রেণি'}: </span>
+            <span className="font-semibold">{student.className || exam.className}</span>
+          </p>
+          <p>
+            <span className="text-gray-600">{isEn ? 'Roll' : 'রোল'}: </span>
+            <strong className="font-bold tabular-nums">{fmtNum(student.rollNumber)}</strong>
+            {roomNumber && (
+              <span className="ml-2 font-semibold text-gray-700">
+                · {isEn ? 'Room' : 'কক্ষ'}: {roomNumber}
+              </span>
+            )}
+          </p>
+        </div>
+
+        <div className="col-span-5 space-y-0.5">
+          <p className="truncate">
+            <span className="text-gray-600">ID: </span>
+            <span className="font-mono font-semibold tabular-nums">{fmtDigits(student.studentCode)}</span>
+          </p>
+          <p className="truncate">
+            <span className="text-gray-600">{isEn ? 'Group' : 'বিভাগ'}: </span>
+            <span>{student.groupName || '—'}</span>
+          </p>
+          <p className="truncate">
+            <span className="text-gray-600">{isEn ? 'Section' : 'শাখা'}: </span>
+            <span className="font-semibold">{student.sectionName || '—'}</span>
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-1 flex justify-between border-t border-gray-200 pt-1 text-[9px] text-gray-500">
+        <span>{exam.name}</span>
+        <span className="tabular-nums">{fmtDigits(exam.sessionName)}</span>
+      </div>
+    </div>
+  )
+}

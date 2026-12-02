@@ -47,14 +47,39 @@ public final class AcademicDtos {
     }
 
     // ---------- Section ----------
-    public record SectionRequest(@NotBlank @Size(max = 20) String name) {
+    public record SectionRequest(
+            @NotBlank @Size(max = 20) String name,
+            @Size(max = 40) String shift,
+            @Size(max = 40) String medium,
+            @Size(max = 50) String groupName,
+            Long institutionId) {
+        public SectionRequest(String name) {
+            this(name, null, null, null, null);
+        }
     }
 
-    public record SectionResponse(Long id, Long classId, String name, boolean active) {
+    public record SectionResponse(
+            Long id,
+            Long classId,
+            String name,
+            String shift,
+            String medium,
+            String groupName,
+            Long institutionId,
+            String institutionName,
+            boolean active) {
 
         public static SectionResponse from(Section s) {
             return new SectionResponse(
-                    s.getId(), s.getSchoolClass().getId(), s.getName(), s.isActive());
+                    s.getId(),
+                    s.getSchoolClass().getId(),
+                    s.getName(),
+                    s.getShift(),
+                    s.getMedium(),
+                    s.getGroupName(),
+                    s.getInstitution() != null ? s.getInstitution().getId() : null,
+                    s.getInstitution() != null ? s.getInstitution().getName() : null,
+                    s.isActive());
         }
     }
 
