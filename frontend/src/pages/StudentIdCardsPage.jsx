@@ -8,6 +8,7 @@ import { useQuery } from '../hooks/useQuery.js'
 
 export default function StudentIdCardsPage() {
   const [params] = useSearchParams()
+  const studentId = params.get('studentId') || ''
   const [sessionId, setSessionId] = useState(params.get('sessionId') || '')
   const [classId, setClassId] = useState(params.get('classId') || '')
   const [sectionId, setSectionId] = useState(params.get('sectionId') || '')
@@ -20,17 +21,18 @@ export default function StudentIdCardsPage() {
   const sections = useQuery(classId ? `/api/sections?classId=${classId}` : null)
   const institutions = useQuery('/api/institutions')
 
-  const effectiveSessionId = sessionId || (sessions.data?.[0]?.id ? String(sessions.data[0].id) : '')
-  const effectiveClassId = classId || (classes.data?.[0]?.id ? String(classes.data[0].id) : '')
+  const effectiveSessionId = studentId ? sessionId : sessionId || (sessions.data?.[0]?.id ? String(sessions.data[0].id) : '')
+  const effectiveClassId = studentId ? classId : classId || (classes.data?.[0]?.id ? String(classes.data[0].id) : '')
 
   const queryParams = new URLSearchParams()
+  if (studentId) queryParams.set('studentId', studentId)
   if (effectiveSessionId) queryParams.set('sessionId', effectiveSessionId)
   if (effectiveClassId) queryParams.set('classId', effectiveClassId)
   if (sectionId) queryParams.set('sectionId', sectionId)
   if (selectedInstitutionId) queryParams.set('institutionId', selectedInstitutionId)
   if (selectedTemplateId) queryParams.set('templateId', selectedTemplateId)
 
-  const canFetch = Boolean(effectiveSessionId && effectiveClassId)
+  const canFetch = Boolean(studentId || (effectiveSessionId && effectiveClassId))
   const bundle = useQuery(canFetch ? `/api/documents/id-cards?${queryParams.toString()}` : null)
 
   const activeInstId = selectedInstitutionId || bundle.data?.institution?.id || ''

@@ -1,6 +1,7 @@
 package com.sms.studentmanagement.repository;
 
 import com.sms.studentmanagement.entity.EnrollmentStatus;
+import com.sms.studentmanagement.entity.Gender;
 import com.sms.studentmanagement.entity.Student;
 import com.sms.studentmanagement.entity.StudentStatus;
 import java.util.List;
@@ -16,9 +17,12 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     @Query("""
             select s from Student s
             where (:status is null or s.status = :status)
+              and (:gender is null or s.gender = :gender)
               and (:q is null
                    or lower(s.fullName) like lower(concat('%', :q, '%'))
-                   or s.studentCode like concat('%', :q, '%'))
+                   or s.studentCode like concat('%', :q, '%')
+                   or s.phone like concat('%', :q, '%')
+                   or s.fatherPhone like concat('%', :q, '%'))
               and (:enrolledFilter = false or exists (
                     select 1 from Enrollment e
                     where e.student = s
@@ -29,6 +33,7 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
             """)
     Page<Student> search(
             @Param("status") StudentStatus status,
+            @Param("gender") Gender gender,
             @Param("q") String q,
             @Param("enrolledFilter") boolean enrolledFilter,
             @Param("sessionId") Long sessionId,

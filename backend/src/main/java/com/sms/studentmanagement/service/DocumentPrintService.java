@@ -1018,7 +1018,26 @@ public class DocumentPrintService {
 
     @Transactional(readOnly = true)
     public IdCardBundleResponse getIdCardBundle(
-            Actor actor, boolean isStaff, Long sessionId, Long classId, Long sectionId, Long institutionId, Long templateId) {
+            Actor actor,
+            boolean isStaff,
+            Long sessionId,
+            Long classId,
+            Long sectionId,
+            Long studentId,
+            Long institutionId,
+            Long templateId) {
+        if (studentId != null && (sessionId == null || classId == null)) {
+            Enrollment activeEnrollment = enrollmentRepository.findByStudentAndStatus(studentId, EnrollmentStatus.ACTIVE)
+                    .stream()
+                    .findFirst()
+                    .orElseThrow(() -> new NotFoundException("এই শিক্ষার্থীর কোনো সক্রিয় ভর্তি (Enrollment) নেই"));
+            sessionId = activeEnrollment.getSession().getId();
+            classId = activeEnrollment.getSchoolClass().getId();
+            sectionId = activeEnrollment.getSection().getId();
+        }
+        if (sessionId == null || classId == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "সেশন ও শ্রেণি বাছুন");
+        }
         if (!actor.admin() && !isStaff) {
             if (sectionId == null) {
                 throw new ApiException(HttpStatus.BAD_REQUEST, "সেকশন বাছুন");
@@ -1045,10 +1064,14 @@ public class DocumentPrintService {
                         sessionId, sectionId, EnrollmentStatus.ACTIVE)
                 : enrollmentRepository.findInClassAndSession(
                         sessionId, classId, EnrollmentStatus.ACTIVE);
+        if (studentId != null) {
+            enrollments = enrollments.stream()
+                    .filter(e -> e.getStudent().getId().equals(studentId))
+                    .toList();
+        }
 
         List<Long> studentIds = enrollments.stream().map(e -> e.getStudent().getId()).distinct().toList();
         Map<Long, Parents> parentsMap = studentIds.isEmpty() ? Map.of() : loadParents(studentIds);
-        Map<Long, BigDecimal> duesByStudent = loadOutstandingDues(studentIds);
 
         List<IdCardStudentRow> rows = enrollments.stream()
                 .sorted(Comparator.comparing((Enrollment e) -> e.getSection().getName())

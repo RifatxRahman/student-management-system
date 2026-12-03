@@ -11,6 +11,7 @@ import com.sms.studentmanagement.dto.PeopleDtos.StudentUpdateRequest;
 import com.sms.studentmanagement.entity.AcademicSession;
 import com.sms.studentmanagement.entity.Enrollment;
 import com.sms.studentmanagement.entity.EnrollmentStatus;
+import com.sms.studentmanagement.entity.Gender;
 import com.sms.studentmanagement.entity.Guardian;
 import com.sms.studentmanagement.entity.GuardianRelation;
 import com.sms.studentmanagement.entity.Student;
@@ -56,6 +57,12 @@ public class StudentService {
     @Transactional(readOnly = true)
     public PageResponse<StudentSummary> search(
             String q, StudentStatus status, Long sessionId, Long classId, Long sectionId, int page, int size) {
+        return search(q, status, null, sessionId, classId, sectionId, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<StudentSummary> search(
+            String q, StudentStatus status, Gender gender, Long sessionId, Long classId, Long sectionId, int page, int size) {
 
         boolean enrolledFilter = classId != null || sectionId != null;
         Long effectiveSessionId = sessionId;
@@ -72,7 +79,7 @@ public class StudentService {
                 Sort.by("fullName").and(Sort.by("id")));
 
         Page<Student> result = studentRepository.search(
-                status, term, enrolledFilter, effectiveSessionId, classId, sectionId,
+                status, gender, term, enrolledFilter, effectiveSessionId, classId, sectionId,
                 EnrollmentStatus.ACTIVE, pageable);
 
         // পুরো পাতার শিক্ষার্থীদের ভর্তি একসাথে আনা হয় (প্রতিজনের জন্য আলাদা প্রশ্ন নয়)

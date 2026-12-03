@@ -9,6 +9,7 @@ import com.sms.studentmanagement.dto.PeopleDtos.StudentCreateRequest;
 import com.sms.studentmanagement.dto.PeopleDtos.StudentDetail;
 import com.sms.studentmanagement.dto.PeopleDtos.StudentSummary;
 import com.sms.studentmanagement.dto.PeopleDtos.StudentUpdateRequest;
+import com.sms.studentmanagement.entity.Gender;
 import com.sms.studentmanagement.entity.StudentStatus;
 import com.sms.studentmanagement.service.EnrollmentService;
 import com.sms.studentmanagement.service.StudentService;
@@ -39,12 +40,13 @@ public class StudentController {
     public PageResponse<StudentSummary> search(
             @RequestParam(required = false) String q,
             @RequestParam(required = false) StudentStatus status,
+            @RequestParam(required = false) Gender gender,
             @RequestParam(required = false) Long sessionId,
             @RequestParam(required = false) Long classId,
             @RequestParam(required = false) Long sectionId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return studentService.search(q, status, sessionId, classId, sectionId, page, size);
+        return studentService.search(q, status, gender, sessionId, classId, sectionId, page, size);
     }
 
     @GetMapping("/deleted")

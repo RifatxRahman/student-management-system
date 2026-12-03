@@ -110,15 +110,16 @@ public class DocumentPrintController {
     @GetMapping("/id-cards")
     public IdCardBundleResponse idCards(
             Authentication authentication,
-            @RequestParam Long sessionId,
-            @RequestParam Long classId,
+            @RequestParam(required = false) Long sessionId,
+            @RequestParam(required = false) Long classId,
             @RequestParam(required = false) Long sectionId,
+            @RequestParam(required = false) Long studentId,
             @RequestParam(required = false) Long institutionId,
             @RequestParam(required = false) Long templateId) {
         boolean isStaff = authentication.getAuthorities().stream()
                 .anyMatch(a -> "ROLE_STAFF".equals(a.getAuthority()));
         return printService.getIdCardBundle(
-                Actor.from(authentication), isStaff, sessionId, classId, sectionId, institutionId, templateId);
+                Actor.from(authentication), isStaff, sessionId, classId, sectionId, studentId, institutionId, templateId);
     }
 
     @GetMapping("/students/{studentId}/photo")
