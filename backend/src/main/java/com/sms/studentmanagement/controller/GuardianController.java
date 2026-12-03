@@ -3,6 +3,8 @@ package com.sms.studentmanagement.controller;
 import com.sms.studentmanagement.dto.PeopleDtos.GuardianDetail;
 import com.sms.studentmanagement.dto.PeopleDtos.GuardianRequest;
 import com.sms.studentmanagement.dto.PeopleDtos.GuardianResponse;
+import com.sms.studentmanagement.dto.PeopleDtos.GuardianSendSmsRequest;
+import com.sms.studentmanagement.dto.PeopleDtos.GuardianSmsLogItem;
 import com.sms.studentmanagement.service.GuardianService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -26,8 +28,12 @@ public class GuardianController {
     private final GuardianService service;
 
     @GetMapping
-    public List<GuardianResponse> search(@RequestParam String q) {
-        return service.search(q);
+    public List<GuardianResponse> search(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) Long sessionId,
+            @RequestParam(required = false) Long classId,
+            @RequestParam(required = false) Long sectionId) {
+        return service.search(q, sessionId, classId, sectionId);
     }
 
     @GetMapping("/{id}")
@@ -44,5 +50,11 @@ public class GuardianController {
     @PutMapping("/{id}")
     public GuardianResponse update(@PathVariable Long id, @Valid @RequestBody GuardianRequest request) {
         return service.update(id, request);
+    }
+
+    @PostMapping("/{id}/send-sms")
+    @ResponseStatus(HttpStatus.CREATED)
+    public GuardianSmsLogItem sendSms(@PathVariable Long id, @Valid @RequestBody GuardianSendSmsRequest request) {
+        return service.sendSms(id, request);
     }
 }

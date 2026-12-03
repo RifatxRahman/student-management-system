@@ -95,23 +95,76 @@ public final class PeopleDtos {
             @NotBlank @Size(max = 30) String phone,
             @Size(max = 30) String altPhone,
             @Email @Size(max = 100) String email,
-            @Size(max = 255) String address) {
+            @Size(max = 255) String address,
+            @Size(max = 120) String fullNameEn,
+            @Size(max = 30) String nid,
+            @Size(max = 80) String occupation,
+            @Size(max = 255) String permanentAddress) {
+
+        public GuardianRequest(String fullName, String phone, String altPhone, String email, String address) {
+            this(fullName, phone, altPhone, email, address, null, null, null, null);
+        }
+    }
+
+    public record GuardianChildBrief(
+            Long studentId,
+            String studentCode,
+            String fullName,
+            String className,
+            String sectionName,
+            Integer rollNumber,
+            GuardianRelation relation,
+            boolean primary,
+            boolean emergency) {
     }
 
     public record GuardianResponse(
-            Long id, String fullName, String phone, String altPhone, String email, String address) {
+            Long id, String fullName, String phone, String altPhone, String email, String address,
+            String fullNameEn, String nid, String occupation, String permanentAddress,
+            int childrenCount, List<GuardianChildBrief> children) {
+
+        public GuardianResponse(Long id, String fullName, String phone, String altPhone, String email, String address) {
+            this(id, fullName, phone, altPhone, email, address, null, null, null, null, 0, List.of());
+        }
 
         public static GuardianResponse from(Guardian g) {
+            return from(g, List.of());
+        }
+
+        public static GuardianResponse from(Guardian g, List<GuardianChildBrief> children) {
             return new GuardianResponse(
-                    g.getId(), g.getFullName(), g.getPhone(), g.getAltPhone(), g.getEmail(), g.getAddress());
+                    g.getId(), g.getFullName(), g.getPhone(), g.getAltPhone(), g.getEmail(), g.getAddress(),
+                    g.getFullNameEn(), g.getNid(), g.getOccupation(), g.getPermanentAddress(),
+                    children.size(), children);
         }
     }
 
     public record ChildLink(
-            Long studentId, String studentCode, String fullName, GuardianRelation relation, boolean primary) {
+            Long studentId, String studentCode, String fullName, GuardianRelation relation, boolean primary,
+            boolean emergency, String className, String sectionName, Integer rollNumber,
+            java.math.BigDecimal outstandingDue) {
+
+        public ChildLink(Long studentId, String studentCode, String fullName, GuardianRelation relation, boolean primary) {
+            this(studentId, studentCode, fullName, relation, primary, false, null, null, null, java.math.BigDecimal.ZERO);
+        }
     }
 
-    public record GuardianDetail(GuardianResponse guardian, List<ChildLink> children) {
+    public record GuardianSmsLogItem(
+            Long id, String studentName, String phone, String typeLabel, String message,
+            String status, Instant createdAt) {
+    }
+
+    public record GuardianDetail(
+            GuardianResponse guardian, List<ChildLink> children, List<GuardianSmsLogItem> communications) {
+
+        public GuardianDetail(GuardianResponse guardian, List<ChildLink> children) {
+            this(guardian, children, List.of());
+        }
+    }
+
+    public record GuardianSendSmsRequest(
+            @NotBlank @Size(max = 500) String message,
+            Long studentId) {
     }
 
     // ---------- শিক্ষার্থী ----------
@@ -141,7 +194,8 @@ public final class PeopleDtos {
             @Size(max = 30) String admissionType,
             @Size(max = 200) String previousSchool,
             @Size(max = 50) String tcNumber,
-            String extraJson) {
+            String extraJson,
+            boolean emergencyContact) {
 
         public StudentCreateRequest(
                 String fullName, LocalDate dateOfBirth, Gender gender,
@@ -152,7 +206,23 @@ public final class PeopleDtos {
                     null, null, null, null, null, null,
                     null, null, null, null,
                     null, null, null, null,
-                    null, null, null, null);
+                    null, null, null, null, true);
+        }
+
+        public StudentCreateRequest(
+                String fullName, LocalDate dateOfBirth, Gender gender,
+                String phone, String address, LocalDate admissionDate,
+                Long guardianId, GuardianRelation guardianRelation,
+                String guardianName, String guardianPhone, String fullNameEn, String birthRegNo,
+                String religion, String bloodGroup, String fatherName, String fatherNid,
+                String fatherOccupation, String fatherPhone, String motherName, String motherNid,
+                String motherOccupation, String motherPhone, String admissionType,
+                String previousSchool, String tcNumber, String extraJson) {
+            this(fullName, dateOfBirth, gender, phone, address, admissionDate,
+                    guardianId, guardianRelation, guardianName, guardianPhone, fullNameEn, birthRegNo,
+                    religion, bloodGroup, fatherName, fatherNid, fatherOccupation, fatherPhone,
+                    motherName, motherNid, motherOccupation, motherPhone, admissionType,
+                    previousSchool, tcNumber, extraJson, true);
         }
     }
 

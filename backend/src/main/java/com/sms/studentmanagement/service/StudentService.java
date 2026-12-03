@@ -150,6 +150,7 @@ public class StudentService {
         link.setGuardian(guardian);
         link.setRelation(request.guardianRelation() != null ? request.guardianRelation() : GuardianRelation.FATHER);
         link.setPrimaryContact(true);
+        link.setEmergencyContact(request.emergencyContact());
         studentGuardianRepository.saveAndFlush(link);
 
         auditService.log("STUDENT_CREATED", "STUDENT", student.getId(),
@@ -173,6 +174,8 @@ public class StudentService {
             g.setFullName(rawName);
             g.setPhone(phone);
             g.setAddress(blankToNull(req.address()));
+            g.setNid(blankToNull(req.fatherNid()));
+            g.setOccupation(blankToNull(req.fatherOccupation()));
             return guardianRepository.saveAndFlush(g);
         });
     }

@@ -43,4 +43,7 @@ public class StudentGuardian extends BaseEntity {
 
     @Column(name = "is_primary", nullable = false)
     private boolean primaryContact;
+
+    @Column(name = "is_emergency_contact", nullable = false)
+    private boolean emergencyContact;
 }

@@ -17,6 +17,7 @@ const DeletedStudentsPage = lazy(() => import('./pages/DeletedStudentsPage.jsx')
 const ExamDetailPage = lazy(() => import('./pages/ExamDetailPage.jsx'))
 const ExamsPage = lazy(() => import('./pages/ExamsPage.jsx'))
 const GradeScalePage = lazy(() => import('./pages/GradeScalePage.jsx'))
+const GuardianDetailPage = lazy(() => import('./pages/GuardianDetailPage.jsx'))
 const GuardiansPage = lazy(() => import('./pages/GuardiansPage.jsx'))
 const HolidaysPage = lazy(() => import('./pages/HolidaysPage.jsx'))
 const MarksEntryPage = lazy(() => import('./pages/MarksEntryPage.jsx'))
@@ -289,6 +290,14 @@ export default function App() {
           element={
             <Only roles={ADMIN}>
               <GuardiansPage />
+            </Only>
+          }
+        />
+        <Route
+          path="guardians/:id"
+          element={
+            <Only roles={ADMIN}>
+              <GuardianDetailPage />
             </Only>
           }
         />

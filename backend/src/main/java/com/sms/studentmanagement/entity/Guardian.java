@@ -35,4 +35,16 @@ public class Guardian extends BaseEntity {
 
     @Column(length = 255)
     private String address;
+
+    @Column(name = "full_name_en", length = 120)
+    private String fullNameEn;
+
+    @Column(length = 30)
+    private String nid;
+
+    @Column(length = 80)
+    private String occupation;
+
+    @Column(name = "permanent_address", length = 255)
+    private String permanentAddress;
 }

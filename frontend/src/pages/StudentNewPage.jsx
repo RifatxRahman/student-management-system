@@ -79,6 +79,8 @@ const INITIAL_FORM = {
   docTc: false,
   docGuardianPhoto: false,
   declaration: false,
+  primarySmsRole: 'FATHER',
+  emergencyContact: true,
 }
 
 export default function StudentNewPage() {
@@ -266,19 +268,34 @@ export default function StudentNewPage() {
       medicalInfo: form.medicalInfo,
     }
 
+    const primaryGuardianName =
+      form.primarySmsRole === 'MOTHER'
+        ? form.motherName.trim() || form.fatherName.trim()
+        : form.primarySmsRole === 'OTHER'
+          ? form.localGuardianName.trim() || form.fatherName.trim()
+          : form.fatherName.trim() || form.motherName.trim()
+
+    const primaryGuardianPhone =
+      form.primarySmsRole === 'MOTHER'
+        ? form.motherPhone.trim() || form.smsMobile.trim() || form.fatherPhone.trim()
+        : form.primarySmsRole === 'OTHER'
+          ? form.emergencyMobile.trim() || form.smsMobile.trim() || form.fatherPhone.trim()
+          : form.fatherPhone.trim() || form.smsMobile.trim() || form.motherPhone.trim()
+
     setSubmitting(true)
     try {
       const payload = {
         fullName: form.fullName.trim(),
         dateOfBirth: form.dateOfBirth,
         gender: form.gender,
-        phone: form.smsMobile || form.fatherPhone || form.emergencyMobile || null,
+        phone: form.smsMobile || primaryGuardianPhone || form.emergencyMobile || null,
         address: presentAddress || null,
         admissionDate: form.admissionDate || null,
         guardianId: existingGuardian ? existingGuardian.id : null,
-        guardianRelation: 'FATHER',
-        guardianName: form.fatherName.trim() || form.motherName.trim(),
-        guardianPhone: form.fatherPhone.trim() || form.smsMobile.trim() || form.motherPhone.trim(),
+        guardianRelation: form.primarySmsRole || 'FATHER',
+        guardianName: primaryGuardianName,
+        guardianPhone: primaryGuardianPhone,
+        emergencyContact: Boolean(form.emergencyContact),
         fullNameEn: form.fullNameEn.trim() || null,
         birthRegNo: form.birthRegNo.trim() || null,
         religion: form.religion || null,
@@ -837,6 +854,38 @@ export default function StudentNewPage() {
                       className="w-full border border-[#D5DCDC] rounded px-2.5 py-1.5 text-sm num bg-white text-[#111414]"
                     />
                   </div>
+                </div>
+
+                <div className="no-print flex flex-wrap items-center justify-between gap-4 rounded border border-[#D5DCDC] bg-[#F4F6F6] p-3 text-xs">
+                  <div className="flex flex-wrap items-center gap-4">
+                    <span className="font-bold text-[#111414]">প্রাইমারি SMS যোগাযোগ (Primary SMS Contact):</span>
+                    {[
+                      ['FATHER', 'পিতা'],
+                      ['MOTHER', 'মাতা'],
+                      ['OTHER', 'স্থানীয় অভিভাবক'],
+                    ].map(([val, label]) => (
+                      <label key={val} className="inline-flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="primarySmsRole"
+                          value={val}
+                          checked={form.primarySmsRole === val}
+                          onChange={(e) => setVal('primarySmsRole', e.target.value)}
+                          className="accent-[#0C7075]"
+                        />
+                        <span>{label}</span>
+                      </label>
+                    ))}
+                  </div>
+                  <label className="inline-flex items-center gap-2 font-semibold text-[#111414] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(form.emergencyContact)}
+                      onChange={(e) => setVal('emergencyContact', e.target.checked)}
+                      className="accent-[#0C7075]"
+                    />
+                    <span>জরুরি যোগাযোগ হিসেবে সংরক্ষণ করুন (Emergency Contact)</span>
+                  </label>
                 </div>
               </section>
 
