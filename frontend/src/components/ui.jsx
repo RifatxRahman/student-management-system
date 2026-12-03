@@ -21,18 +21,18 @@ export function FullPageSpinner() {
 
 const BUTTON_VARIANTS = {
   primary:
-    'bg-accent text-accent-contrast font-medium hover:opacity-90 active:opacity-80 focus-ring shadow-xs',
+    'bg-accent text-accent-contrast font-semibold hover:bg-[var(--accent-hover)] active:opacity-90 focus-ring',
   secondary:
-    'bg-subtle text-primary border border-hairline font-medium hover:opacity-80 active:bg-strong focus-ring shadow-xs',
+    'bg-surface text-primary border border-hairline font-medium hover:bg-subtle hover:border-line active:bg-strong focus-ring',
   danger:
-    'border border-hairline text-primary hover:bg-subtle active:bg-strong font-medium focus-ring shadow-xs',
+    'border border-hairline text-primary hover:bg-subtle active:bg-strong font-medium focus-ring',
   ghost:
     'text-muted hover:text-primary hover:bg-subtle font-medium focus-ring',
 }
 
 const BUTTON_SIZES = {
-  md: 'min-h-11 min-w-[44px] px-4 py-2.5 text-sm rounded-xl',
-  sm: 'min-h-9 min-w-[36px] px-3 py-1.5 text-xs rounded-lg',
+  md: 'min-h-10 min-w-[40px] px-4 py-2 text-sm rounded-[7px]',
+  sm: 'min-h-8 min-w-[34px] px-3 py-1.5 text-xs rounded-[7px]',
 }
 
 export function Button({ variant = 'primary', size = 'md', className = '', type = 'button', children, ...props }) {
@@ -54,7 +54,7 @@ export function Button({ variant = 'primary', size = 'md', className = '', type 
 
 export function Card({ children, className = '' }) {
   return (
-    <div className={`solid-panel rounded-2xl ${className}`}>
+    <div className={`solid-panel rounded-xl ${className}`}>
       {children}
     </div>
   )
@@ -62,9 +62,9 @@ export function Card({ children, className = '' }) {
 
 export function PageHeader({ title, subtitle, action }) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
-      <div className="title-margin">
-        <h1 className="text-2xl font-bold text-primary font-display tracking-normal">{title}</h1>
+    <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <h1 className="text-2xl font-bold text-primary font-display leading-snug">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-muted font-normal">{subtitle}</p>}
       </div>
       {action}
@@ -102,43 +102,22 @@ export function Alert({ type = 'error', children }) {
   )
 }
 
-export function Badge({ tone = 'gray', children }) {
-  if (tone === 'red') {
-    return (
-      <span className="badge-exception inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold text-primary">
-        <svg className="h-3.5 w-3.5 shrink-0 text-status-bad" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M6 18L18 6M6 6l12 12" />
-        </svg>
-        {children}
-      </span>
-    )
-  }
-
-  if (tone === 'amber' || tone === 'yellow') {
-    return (
-      <span className="inline-flex items-center gap-1.5 text-xs text-primary font-normal">
-        <svg className="h-3.5 w-3.5 shrink-0 text-status-warn" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-        {children}
-      </span>
-    )
-  }
-
-  if (tone === 'green') {
-    return (
-      <span className="inline-flex items-center gap-1.5 text-xs text-primary font-normal">
-        <svg className="h-3.5 w-3.5 shrink-0 text-status-ok" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M5 13l4 4L19 7" />
-        </svg>
-        {children}
-      </span>
-    )
-  }
+export function Badge({ tone = 'gray', className = '', children }) {
+  const toneClass =
+    tone === 'red'
+      ? 'pill-due'
+      : tone === 'amber' || tone === 'yellow'
+        ? 'pill-incomplete'
+        : tone === 'green'
+          ? 'pill-regular'
+          : tone === 'brand'
+            ? 'pill-brand'
+            : 'bg-strong border-hairline text-muted'
 
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs text-primary font-normal">
-      <span className="h-1.5 w-1.5 rounded-full bg-muted shrink-0" aria-hidden="true" />
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${toneClass} ${className}`}
+    >
       {children}
     </span>
   )

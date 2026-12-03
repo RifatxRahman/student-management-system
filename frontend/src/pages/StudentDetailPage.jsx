@@ -333,14 +333,25 @@ export default function StudentDetailPage() {
 
   const student = data?.student
   const status = student ? studentStatusInfo(student.status) : null
+  const activeEnrollment = (data?.enrollments ?? []).find((e) => e.status === 'ACTIVE') ?? data?.enrollments?.[0]
+  const primaryGuardian = (data?.guardians ?? []).find((g) => g.primary) ?? data?.guardians?.[0]
+  const activeTabLabel = TABS.find(([k]) => k === tab)?.[1] ?? 'সারসংক্ষেপ'
 
   return (
     <>
-      <div className="mb-3">
-        <Link to="/students" className="text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors">
-          ← সব শিক্ষার্থী
+      <nav className="mb-4 flex flex-wrap items-center gap-2 text-xs text-muted" aria-label="Breadcrumb">
+        <Link to="/students" className="hover:text-primary hover:underline underline-offset-4 transition-colors">
+          শিক্ষার্থী তালিকা
         </Link>
-      </div>
+        {student && (
+          <>
+            <span className="num">/</span>
+            <span className="text-primary font-medium">{student.fullName}</span>
+            <span className="num">/</span>
+            <span className="text-primary font-medium">{activeTabLabel}</span>
+          </>
+        )}
+      </nav>
 
       <LoadState loading={loading} error={error}>
         {data && (
@@ -375,17 +386,66 @@ export default function StudentDetailPage() {
               </div>
             )}
 
-            {/* ৩৬০-ডিগ্রি ট্যাব নেভিগেশন */}
-            <div className="mb-6 flex flex-wrap gap-2 border-b border-hairline pb-3">
+            {/* 2x4 Metadata Summary Panel (Oneleet pattern) */}
+            <div className="mb-6 bg-subtle border border-hairline rounded-xl p-5 grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-5">
+              <div>
+                <div className="text-[11px] font-semibold text-muted">শিক্ষার্থী আইডি</div>
+                <div className="num text-sm font-semibold text-primary mt-1">{student.studentCode}</div>
+              </div>
+              <div>
+                <div className="text-[11px] font-semibold text-muted">শ্রেণি ও শাখা</div>
+                <div className="text-sm font-semibold text-primary mt-1">
+                  {activeEnrollment ? `${activeEnrollment.className} (${activeEnrollment.sectionName})` : 'ভর্তি নেই'}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] font-semibold text-muted">রোল নম্বর</div>
+                <div className="num text-sm font-semibold text-primary mt-1">
+                  {activeEnrollment?.rollNumber ?? '—'}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] font-semibold text-muted">ভর্তির তারিখ</div>
+                <div className="num text-sm font-semibold text-primary mt-1">
+                  {formatDateOrDash(student.admissionDate)}
+                </div>
+              </div>
+
+              <div>
+                <div className="text-[11px] font-semibold text-muted">অবস্থা</div>
+                <div className="mt-1">
+                  <Badge tone={status.tone}>{status.label}</Badge>
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] font-semibold text-muted">পিতার নাম</div>
+                <div className="text-sm font-semibold text-primary mt-1">{student.fatherName || '—'}</div>
+              </div>
+              <div>
+                <div className="text-[11px] font-semibold text-muted">অভিভাবকের মোবাইল</div>
+                <div className="num text-sm font-semibold text-primary mt-1">
+                  {primaryGuardian?.phone || student.phone || '—'}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] font-semibold text-muted">রক্তের গ্রুপ</div>
+                <div className="num text-sm font-semibold text-primary mt-1">{student.bloodGroup || '—'}</div>
+              </div>
+            </div>
+
+            {/* ৩৬০-ডিগ্রি Underline ট্যাব নেভিগেশন */}
+            <div className="mb-6 flex flex-wrap items-center gap-6 border-b border-hairline" role="tablist">
               {TABS.map(([key, label]) => (
-                <Button
+                <button
                   key={key}
-                  size="sm"
-                  variant={tab === key ? 'primary' : 'secondary'}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === key}
                   onClick={() => setTab(key)}
+                  className={`u-tab ${tab === key ? 'active' : ''}`}
                 >
-                  {label}
-                </Button>
+                  <span>{label}</span>
+                </button>
               ))}
             </div>
 

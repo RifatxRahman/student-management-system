@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router'
+import { NavLink, useNavigate } from 'react-router'
 import { useAuth } from '../auth/useAuth.js'
 import { useTheme } from '../hooks/useTheme.js'
 import { roleLabel } from '../utils/format.js'
@@ -345,9 +345,10 @@ const GROUPS = [
   },
 ]
 
-export default function Sidebar({ open, onClose }) {
+export default function Sidebar({ open, onClose, collapsed = false, onToggleCollapse }) {
   const { user, logout } = useAuth()
   const { theme, toggleTheme } = useTheme()
+  const navigate = useNavigate()
 
   const visibleGroups = user.role === 'GUARDIAN'
     ? [
@@ -382,109 +383,161 @@ export default function Sidebar({ open, onClose }) {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-[264px] flex-col crisp-panel border-r border-hairline text-primary transition-transform duration-200 lg:translate-x-0 ${
-          open ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        className={`fixed inset-y-0 left-0 z-40 flex flex-col bg-sidebar border-r border-hairline text-primary transition-all duration-200 lg:translate-x-0 print:hidden ${
+          collapsed ? 'w-[68px]' : 'w-[256px]'
+        } ${open ? 'translate-x-0' : '-translate-x-full'}`}
       >
-        {/* Header with Monochrome Emblem */}
-        <div className="flex items-center gap-3 border-b border-hairline px-5 py-4 shrink-0">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-contrast shadow-xs">
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
-              />
-            </svg>
+        {/* Header with Institutional Teal Emblem & Collapse Toggle */}
+        <div className="flex h-14 items-center justify-between gap-2 border-b border-hairline px-3.5 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent text-white">
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={1.8}
+                  d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
+                />
+              </svg>
+            </div>
+            {!collapsed && (
+              <div className="min-w-0">
+                <p className="truncate text-[13.5px] font-bold text-primary leading-tight font-display">
+                  School Management
+                </p>
+                <p className="truncate text-[11px] text-muted leading-tight mt-0.5">স্কুল পরিচালনা ব্যবস্থা</p>
+              </div>
+            )}
           </div>
-          <div className="min-w-0">
-            <p className="truncate text-[15px] font-bold text-primary tracking-normal font-display">
-              School Management
-            </p>
-            <p className="truncate text-xs text-muted">স্কুল পরিচালনা ব্যবস্থা</p>
-          </div>
+          {onToggleCollapse && (
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              aria-label="সাইডবার ছোট বা বড় করুন"
+              className="hidden lg:flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted hover:text-primary hover:bg-[var(--surface-hover)] focus-ring"
+            >
+              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.6} d="M4 5h16M4 19h16M9 5v14" />
+              </svg>
+            </button>
+          )}
         </div>
 
-        {/* Categorized Navigation */}
-        <nav className="flex-1 space-y-3 overflow-y-auto px-2.5 py-3 sidebar-scroll">
+        {/* Quick Search Trigger */}
+        {!collapsed && user.role !== 'GUARDIAN' && (
+          <div className="p-3 pb-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                onClose()
+                navigate('/students')
+              }}
+              className="w-full rounded-[7px] border border-hairline bg-surface px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs text-muted hover:border-line transition-colors focus-ring"
+            >
+              <span className="inline-flex items-center gap-2 truncate">
+                <svg className="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.7} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+                <span>শিক্ষার্থী খুঁজুন...</span>
+              </span>
+              <kbd className="num text-[10.5px] px-1.5 py-0.5 rounded bg-subtle border border-hairline text-muted">⌘K</kbd>
+            </button>
+          </div>
+        )}
+
+        {/* Categorized Navigation with Curved 1px Tree-Lines */}
+        <nav className="flex-1 space-y-2 overflow-y-auto px-2.5 py-3 sidebar-scroll text-[13.5px]">
           {visibleGroups.map((group, idx) => (
-            <div key={group.title || idx} className="space-y-0.5">
-              {group.title && (
-                <p className="px-3 pt-2 pb-1 text-[11px] font-semibold text-muted">
+            <div key={group.title || idx} className={group.title ? 'pt-2' : ''}>
+              {group.title && !collapsed && (
+                <p className="px-2.5 pb-1 text-[11px] font-semibold text-muted">
                   {group.title}
                 </p>
               )}
-              {group.items.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  onClick={onClose}
-                  className={({ isActive }) =>
-                    `group flex min-h-10 items-center gap-3 rounded-xl px-3 py-2 text-sm transition-colors duration-150 focus-ring ${
-                      isActive
-                        ? 'bg-accent text-accent-contrast font-medium'
-                        : 'text-muted hover:bg-subtle hover:text-primary font-normal'
-                    }`
-                  }
-                >
-                  {({ isActive }) => (
-                    <>
-                      <span className={`shrink-0 transition-colors ${isActive ? 'text-accent-contrast' : 'text-muted group-hover:text-primary'}`}>
-                        {item.icon}
-                      </span>
-                      <span className="flex-1 truncate">{item.label}</span>
-                    </>
-                  )}
-                </NavLink>
-              ))}
+              <div className={group.title && !collapsed ? 'tree-children space-y-0.5' : 'space-y-0.5'}>
+                {group.items.map((item) => (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.end}
+                    onClick={onClose}
+                    title={collapsed ? item.label : undefined}
+                    className={({ isActive }) =>
+                      `${group.title && !collapsed ? 'tree-item' : 'rounded-[7px] border border-transparent'} group flex min-h-9 items-center gap-2.5 px-2.5 py-1.5 transition-colors duration-150 focus-ring ${
+                        collapsed ? 'justify-center px-0' : ''
+                      } ${
+                        isActive
+                          ? group.title && !collapsed
+                            ? 'active'
+                            : 'bg-surface text-[var(--accent)] border-hairline font-semibold'
+                          : 'text-muted hover:bg-[var(--surface-hover)] hover:text-primary font-normal'
+                      }`
+                    }
+                  >
+                    {({ isActive }) => (
+                      <>
+                        <span className={`shrink-0 transition-colors ${isActive ? 'text-[var(--accent)]' : 'text-muted group-hover:text-primary'}`}>
+                          {item.icon}
+                        </span>
+                        {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
+                      </>
+                    )}
+                  </NavLink>
+                ))}
+              </div>
             </div>
           ))}
         </nav>
 
-        {/* Footer with crisp typography, theme toggle, and logout button */}
-        <div className="space-y-3 border-t border-hairline p-4 shrink-0 bg-transparent">
-          <div className="flex items-center justify-between">
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-primary">{user.fullName}</p>
-              <div className="mt-1 flex items-center gap-2">
-                <Badge tone="gray">{roleLabel(user.role)}</Badge>
-                <span className="truncate text-xs text-muted font-mono">{user.username}</span>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label="থিম পরিবর্তন"
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-hairline bg-subtle text-muted hover:text-primary transition-colors focus-ring shrink-0 ml-2"
-            >
+        {/* Footer with Theme Toggle & Monogram */}
+        <div className="space-y-2.5 border-t border-hairline p-3 shrink-0">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label="থিম পরিবর্তন"
+            className={`w-full flex items-center ${collapsed ? 'justify-center' : 'justify-between'} rounded-[7px] px-2.5 py-1.5 text-xs text-muted hover:bg-[var(--surface-hover)] hover:text-primary transition-colors focus-ring`}
+          >
+            <span className="flex items-center gap-2">
               {theme === 'dark' ? (
-                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+                <svg className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.6} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
                 </svg>
               ) : (
-                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+                <svg className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.6} d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
                 </svg>
               )}
-            </button>
-          </div>
-          <NavLink
-            to="/change-password"
-            onClick={onClose}
-            className="block text-xs text-muted hover:text-primary transition-colors"
-          >
-            পাসওয়ার্ড বদলান
-          </NavLink>
-          <Button
-            variant="secondary"
-            size="sm"
-            className="w-full"
-            onClick={logout}
-          >
-            লগআউট
-          </Button>
+              {!collapsed && <span>{theme === 'dark' ? 'লাইট মোড' : 'ডার্ক মোড'}</span>}
+            </span>
+          </button>
+
+          {!collapsed && (
+            <>
+              <div className="pt-2 border-t border-hairline flex items-center gap-2.5 px-1">
+                <span className="monogram w-7 h-7 rounded-full text-[11px] num">
+                  {(user.fullName || user.username || 'U').slice(0, 2).toUpperCase()}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-semibold text-primary leading-tight">{user.fullName}</p>
+                  <div className="mt-0.5 flex items-center gap-1.5">
+                    <Badge tone="gray">{roleLabel(user.role)}</Badge>
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <NavLink
+                  to="/change-password"
+                  onClick={onClose}
+                  className="text-xs text-muted hover:text-primary transition-colors"
+                >
+                  পাসওয়ার্ড বদলান
+                </NavLink>
+                <Button variant="secondary" size="sm" onClick={logout}>
+                  লগআউট
+                </Button>
+              </div>
+            </>
+          )}
         </div>
       </aside>
     </>

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api } from '../api/client.js'
 import ClassSectionFields from '../components/ClassSectionFields.jsx'
@@ -23,7 +23,19 @@ export default function StudentsPage() {
   const [exporting, setExporting] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [actionErr, setActionErr] = useState('')
+  const searchInputRef = useRef(null)
   const q = useDebounce(filters.q.trim())
+
+  useEffect(() => {
+    function onKey(e) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        searchInputRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   const sessions = useQuery('/api/sessions')
   const activeSession = (sessions.data ?? []).find((s) => s.active)
@@ -140,12 +152,39 @@ export default function StudentsPage() {
         </div>
       )}
 
+      {/* Underline Status Tabs (Oneleet pattern) */}
+      <div className="mb-5 border-b border-hairline flex flex-wrap items-center gap-6" role="tablist">
+        {[
+          { key: '', label: 'সকল শিক্ষার্থী' },
+          { key: 'ACTIVE', label: 'নিয়মিত (সক্রিয়)' },
+          { key: 'INACTIVE', label: 'নিষ্ক্রিয়' },
+          { key: 'GRADUATED', label: 'গ্র্যাজুয়েট' },
+        ].map((t) => (
+          <button
+            key={t.key || 'all'}
+            type="button"
+            role="tab"
+            aria-selected={filters.status === t.key}
+            onClick={() => update({ status: t.key })}
+            className={`u-tab ${filters.status === t.key ? 'active' : ''}`}
+          >
+            <span>{t.label}</span>
+            {filters.status === t.key && data?.totalElements != null && (
+              <span className="num text-xs px-1.5 py-0.5 rounded bg-strong text-muted">
+                {data.totalElements}
+              </span>
+            )}
+          </button>
+        ))}
+      </div>
+
       {/* সার্চ ও ফিল্টার বার */}
       <Card className="mb-4 p-4">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
           <div className="lg:col-span-2">
             <TextField
-              label="খুঁজুন"
+              ref={searchInputRef}
+              label="খুঁজুন (⌘K)"
               hint="নাম, শিক্ষার্থী আইডি বা মোবাইল নম্বর"
               value={filters.q}
               onChange={(event) => update({ q: event.target.value })}
@@ -283,9 +322,11 @@ export default function StudentsPage() {
                         </div>
                       </Td>
                       <Td>
-                        <div className="num text-xs font-semibold">{s.studentCode}</div>
-                        <div className="num text-[11px] text-muted">
-                          {s.rollNumber != null ? `Roll: ${s.rollNumber}` : '—'}
+                        <div className="metric-strip">
+                          <span className="num font-semibold text-primary">{s.studentCode}</span>
+                          <span className="num text-muted">
+                            {s.rollNumber != null ? `রোল ${s.rollNumber}` : '—'}
+                          </span>
                         </div>
                       </Td>
                       <Td>{s.className ? `${s.className} - ${s.sectionName}` : '—'}</Td>
