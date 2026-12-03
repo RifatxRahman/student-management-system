@@ -227,11 +227,17 @@ export default function TeacherDetailPage() {
 
   return (
     <>
-      <div className="mb-3">
-        <Link to="/teachers" className="text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] font-medium transition-colors">
-          ← সব শিক্ষক
+      <nav className="mb-4 flex flex-wrap items-center gap-2 text-xs text-muted" aria-label="Breadcrumb">
+        <Link to="/teachers" className="hover:text-primary hover:underline underline-offset-4 transition-colors">
+          শিক্ষক তালিকা
         </Link>
-      </div>
+        {teacher && (
+          <>
+            <span className="num">/</span>
+            <span className="text-primary font-medium">{teacher.fullName}</span>
+          </>
+        )}
+      </nav>
 
       {actionError && (
         <div className="mb-4">

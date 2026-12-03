@@ -131,8 +131,8 @@ export default function ParentPortalPage() {
 
             {activeChild && (
               <div className="space-y-4">
-                {/* ট্যাব বার */}
-                <div className="flex flex-wrap gap-2 border-b border-hairline pb-2">
+                {/* ট্যাব বার (Underline Tabs) */}
+                <div className="flex flex-wrap gap-6 border-b border-hairline" role="tablist">
                   {[
                     { key: 'attendance', label: 'হাজিরা (Attendance)' },
                     { key: 'results', label: 'ফলাফল (Results)' },
@@ -141,12 +141,10 @@ export default function ParentPortalPage() {
                     <button
                       key={item.key}
                       type="button"
+                      role="tab"
+                      aria-selected={tab === item.key}
                       onClick={() => setTab(item.key)}
-                      className={`rounded-xl px-4 py-2 text-sm font-medium transition-colors focus-ring ${
-                        tab === item.key
-                          ? 'bg-accent text-accent-contrast'
-                          : 'bg-subtle text-muted hover:text-primary'
-                      }`}
+                      className={`u-tab ${tab === item.key ? 'active' : ''}`}
                     >
                       {item.label}
                     </button>

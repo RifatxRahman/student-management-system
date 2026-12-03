@@ -257,7 +257,6 @@ function RoleMatrixTab() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const [matrix, setMatrix] = useState([])
   const [permissions, setPermissions] = useState([])
   const [selectedRole, setSelectedRole] = useState('TEACHER')
   const [saving, setSaving] = useState(false)
@@ -273,7 +272,6 @@ function RoleMatrixTab() {
           api('/api/admin/rbac/roles'),
         ])
         setPermissions(permsRes)
-        setMatrix(rolesRes)
 
         const map = {}
         for (let i = 0; i < rolesRes.length; i++) {
@@ -309,11 +307,10 @@ function RoleMatrixTab() {
       setError('')
       setSuccess('')
       const ids = Array.from(rolePermMap[role] || [])
-      const updatedMatrix = await api('/api/admin/rbac/roles', {
+      await api('/api/admin/rbac/roles', {
         method: 'PUT',
         body: { role, permissionIds: ids },
       })
-      setMatrix(updatedMatrix)
       setSuccess(`${roleLabel(role)} রোলের পারমিশন সফলভাবে সংরক্ষিত হয়েছে!`)
     } catch (err) {
       setError(err.message)
@@ -342,21 +339,19 @@ function RoleMatrixTab() {
       {error && <Alert>{error}</Alert>}
       {success && <Alert type="success">{success}</Alert>}
 
-      {/* ভূমিকা বাছার ট্যাব */}
-      <div className="flex flex-wrap gap-2 border-b border-[var(--border-hairline)] pb-3">
+      {/* ভূমিকা বাছার ট্যাব (Underline Tabs) */}
+      <div className="flex flex-wrap gap-6 border-b border-hairline" role="tablist">
         {roleList.map((r) => (
           <button
             key={r.code}
             type="button"
+            role="tab"
+            aria-selected={selectedRole === r.code}
             onClick={() => {
               setSelectedRole(r.code)
               setSuccess('')
             }}
-            className={`px-4 py-2 rounded-xl text-sm font-semibold transition ${
-              selectedRole === r.code
-                ? 'bg-accent text-accent-contrast shadow-xs'
-                : 'bg-surface text-muted border border-hairline hover:bg-subtle hover:text-primary'
-            }`}
+            className={`u-tab ${selectedRole === r.code ? 'active' : ''}`}
           >
             {r.label}
           </button>

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { api } from '../api/client.js'
 import { useAuth } from '../auth/useAuth.js'
-import { ConfirmModal, FormActions } from '../components/extra.jsx'
+import { FormActions } from '../components/extra.jsx'
 import { Alert, Badge, Button, Card, EmptyState, LoadState, Modal, PageHeader, SelectField, Table, Td, TextField } from '../components/ui.jsx'
 import { useQuery } from '../hooks/useQuery.js'
 import { formatDate } from '../utils/format.js'
@@ -241,16 +241,15 @@ export default function LeaveApplicationsPage() {
       )}
 
       {isAdmin && (
-        <div className="mb-4 flex gap-2">
+        <div className="mb-5 flex flex-wrap gap-6 border-b border-hairline" role="tablist">
           {STATUS_FILTERS.map((f) => (
             <button
               key={f.value}
+              type="button"
+              role="tab"
+              aria-selected={statusFilter === f.value}
               onClick={() => setStatusFilter(f.value)}
-              className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
-                statusFilter === f.value
-                  ? 'bg-accent text-accent-contrast shadow-xs'
-                  : 'bg-subtle text-muted border border-hairline hover:bg-strong hover:text-primary'
-              }`}
+              className={`u-tab ${statusFilter === f.value ? 'active' : ''}`}
             >
               {f.label}
             </button>

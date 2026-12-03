@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api } from '../api/client.js'
 import GuardianFormModal from '../components/GuardianFormModal.jsx'
-import { InfoRow } from '../components/extra.jsx'
 import { Alert, Badge, Button, Card, EmptyState, LoadState, Modal, PageHeader, Table, Td } from '../components/ui.jsx'
 import { useQuery } from '../hooks/useQuery.js'
 import { formatInstantDate, relationLabel } from '../utils/format.js'
@@ -106,11 +105,17 @@ export default function GuardianDetailPage() {
 
   return (
     <>
-      <div className="mb-3">
-        <Link to="/guardians" className="text-sm text-muted hover:text-primary transition-colors">
-          ← সব অভিভাবক
+      <nav className="mb-4 flex flex-wrap items-center gap-2 text-xs text-muted" aria-label="Breadcrumb">
+        <Link to="/guardians" className="hover:text-primary hover:underline underline-offset-4 transition-colors">
+          অভিভাবক তালিকা
         </Link>
-      </div>
+        {g && (
+          <>
+            <span className="num">/</span>
+            <span className="text-primary font-medium">{g.fullName}</span>
+          </>
+        )}
+      </nav>
 
       <LoadState loading={loading} error={error}>
         {g && (
@@ -128,28 +133,42 @@ export default function GuardianDetailPage() {
               }
             />
 
-            {/* ব্যক্তিগত তথ্য */}
-            <Card className="p-5">
-              <h2 className="mb-3 text-base font-bold text-primary">ব্যক্তিগত তথ্য</h2>
-              <dl className="divide-y divide-hairline">
-                <InfoRow label="নাম (বাংলা / ইংরেজি)">
-                  {g.fullName} {g.fullNameEn ? `(${g.fullNameEn})` : ''}
-                </InfoRow>
-                <InfoRow label="প্রাইমারি মোবাইল">
-                  <span className="num font-semibold">{g.phone}</span>
-                </InfoRow>
-                <InfoRow label="বিকল্প মোবাইল">
-                  <span className="num">{g.altPhone || '—'}</span>
-                </InfoRow>
-                <InfoRow label="এনআইডি (NID)">
-                  <span className="num">{g.nid || '—'}</span>
-                </InfoRow>
-                <InfoRow label="পেশা">{g.occupation || '—'}</InfoRow>
-                <InfoRow label="ইমেইল">{g.email || '—'}</InfoRow>
-                <InfoRow label="বর্তমান ঠিকানা">{g.address || '—'}</InfoRow>
-                <InfoRow label="স্থায়ী ঠিকানা">{g.permanentAddress || '—'}</InfoRow>
-              </dl>
-            </Card>
+            {/* 2x4 Metadata Summary Panel (Oneleet pattern) */}
+            <div className="bg-subtle border border-hairline rounded-xl p-5 grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-5">
+              <div>
+                <div className="text-[11px] font-semibold text-muted">প্রাইমারি মোবাইল</div>
+                <div className="num text-sm font-semibold text-primary mt-1">{g.phone}</div>
+              </div>
+              <div>
+                <div className="text-[11px] font-semibold text-muted">বিকল্প মোবাইল</div>
+                <div className="num text-sm font-semibold text-primary mt-1">{g.altPhone || '—'}</div>
+              </div>
+              <div>
+                <div className="text-[11px] font-semibold text-muted">এনআইডি (NID)</div>
+                <div className="num text-sm font-semibold text-primary mt-1">{g.nid || '—'}</div>
+              </div>
+              <div>
+                <div className="text-[11px] font-semibold text-muted">পেশা</div>
+                <div className="text-sm font-semibold text-primary mt-1">{g.occupation || '—'}</div>
+              </div>
+
+              <div>
+                <div className="text-[11px] font-semibold text-muted">ইংরেজি নাম</div>
+                <div className="text-sm font-semibold text-primary mt-1">{g.fullNameEn || '—'}</div>
+              </div>
+              <div>
+                <div className="text-[11px] font-semibold text-muted">ইমেইল</div>
+                <div className="text-sm font-semibold text-primary mt-1">{g.email || '—'}</div>
+              </div>
+              <div>
+                <div className="text-[11px] font-semibold text-muted">বর্তমান ঠিকানা</div>
+                <div className="text-sm font-semibold text-primary mt-1">{g.address || '—'}</div>
+              </div>
+              <div>
+                <div className="text-[11px] font-semibold text-muted">স্থায়ী ঠিকানা</div>
+                <div className="text-sm font-semibold text-primary mt-1">{g.permanentAddress || '—'}</div>
+              </div>
+            </div>
 
             {/* পোর্টাল অ্যাক্সেস */}
             <Card className="p-5 space-y-3">

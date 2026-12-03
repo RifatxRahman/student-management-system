@@ -66,7 +66,7 @@ function AttendanceChart({ data }) {
           return (
             <div key={idx} className="group relative flex flex-1 flex-col items-center gap-2">
               {/* Tooltip on hover */}
-              <div className="absolute -top-10 hidden rounded-lg crisp-panel px-2.5 py-1 text-xs font-mono text-primary group-hover:block z-20 whitespace-nowrap shadow-lg">
+              <div className="absolute -top-10 hidden rounded-lg solid-panel px-2.5 py-1 text-xs font-mono text-primary group-hover:block z-20 whitespace-nowrap shadow-md">
                 {item.date}: {pct.toFixed(1)}% (উপস্থিত: {item.present}, অনুপস্থিত: {item.absent})
               </div>
 

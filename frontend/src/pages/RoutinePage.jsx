@@ -95,11 +95,18 @@ export default function RoutinePage() {
         </div>
       )}
 
-      <div className="mb-4 flex flex-wrap gap-2 print:hidden">
+      <div className="mb-5 flex flex-wrap gap-6 border-b border-hairline print:hidden" role="tablist">
         {tabs.map((tab) => (
-          <Button key={tab.key} variant={mode === tab.key ? 'primary' : 'secondary'} size="sm" onClick={() => setMode(tab.key)}>
+          <button
+            key={tab.key}
+            type="button"
+            role="tab"
+            aria-selected={mode === tab.key}
+            onClick={() => setMode(tab.key)}
+            className={`u-tab ${mode === tab.key ? 'active' : ''}`}
+          >
             {tab.label}
-          </Button>
+          </button>
         ))}
       </div>
 

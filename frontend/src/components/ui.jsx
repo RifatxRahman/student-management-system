@@ -140,7 +140,7 @@ export function TextField({ label, error, hint, className = '', ...props }) {
         id={id}
         aria-describedby={describedBy}
         aria-invalid={Boolean(error)}
-        className={`block w-full min-h-11 rounded-xl border px-3.5 py-2.5 text-sm bg-subtle text-primary placeholder:text-muted outline-none transition duration-150 focus-ring ${
+        className={`block w-full min-h-10 rounded-[7px] border px-3 py-2 text-sm bg-surface text-primary placeholder:text-muted outline-none transition duration-150 focus:border-[var(--accent)] focus-ring ${
           error ? 'border-status-bad' : 'border-hairline'
         } ${className}`}
         {...props}
@@ -177,7 +177,7 @@ export function SelectField({ label, error, options, children, className = '', .
         id={id}
         aria-describedby={error ? errorId : undefined}
         aria-invalid={Boolean(error)}
-        className={`block w-full min-h-11 rounded-xl border bg-subtle px-3.5 py-2.5 text-sm text-primary outline-none transition duration-150 focus-ring ${
+        className={`block w-full min-h-10 rounded-[7px] border bg-surface px-3 py-2 text-sm text-primary outline-none transition duration-150 focus:border-[var(--accent)] focus-ring ${
           error ? 'border-status-bad' : 'border-hairline'
         } ${className}`}
         {...props}
@@ -221,11 +221,11 @@ export function Modal({ title, onClose, dismissible = true, children }) {
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="w-full max-w-md crisp-panel rounded-3xl p-6 shadow-xl transition-all"
+        className="w-full max-w-md bg-surface border border-hairline rounded-xl p-6 shadow-lg transition-all"
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <div className="title-margin">
-          <h2 className="text-lg font-bold text-primary font-display tracking-normal">{title}</h2>
+        <div className="pb-3 border-b border-hairline">
+          <h2 className="text-lg font-bold text-primary font-display">{title}</h2>
         </div>
         <div className="mt-4">{children}</div>
       </div>
@@ -235,7 +235,7 @@ export function Modal({ title, onClose, dismissible = true, children }) {
 
 export function Table({ headers, children }) {
   return (
-    <div className="overflow-x-auto rounded-2xl solid-panel">
+    <div className="overflow-x-auto rounded-xl solid-panel">
       <table className="min-w-full divide-y divide-hairline text-sm">
         <thead className="bg-subtle border-b border-hairline">
           <tr>
@@ -243,7 +243,7 @@ export function Table({ headers, children }) {
               <th
                 key={`${header}-${index}`}
                 scope="col"
-                className="px-4 py-3 text-left text-xs font-medium text-muted"
+                className="px-4 py-2.5 text-left text-[11.5px] font-semibold text-muted"
               >
                 {header}
               </th>
