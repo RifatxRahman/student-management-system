@@ -1,12 +1,17 @@
 package com.sms.studentmanagement.service;
 
+import com.sms.studentmanagement.dto.AdminUserDtos.CreatedUserResponse;
 import com.sms.studentmanagement.dto.PeopleDtos.ChildLink;
 import com.sms.studentmanagement.dto.PeopleDtos.GuardianChildBrief;
 import com.sms.studentmanagement.dto.PeopleDtos.GuardianDetail;
+import com.sms.studentmanagement.dto.PeopleDtos.GuardianPortalAccountRequest;
+import com.sms.studentmanagement.dto.PeopleDtos.GuardianPortalCredentialsResponse;
+import com.sms.studentmanagement.dto.PeopleDtos.GuardianPortalInfo;
 import com.sms.studentmanagement.dto.PeopleDtos.GuardianRequest;
 import com.sms.studentmanagement.dto.PeopleDtos.GuardianResponse;
 import com.sms.studentmanagement.dto.PeopleDtos.GuardianSendSmsRequest;
 import com.sms.studentmanagement.dto.PeopleDtos.GuardianSmsLogItem;
+import com.sms.studentmanagement.dto.UserResponse;
 import com.sms.studentmanagement.entity.AcademicSession;
 import com.sms.studentmanagement.entity.Enrollment;
 import com.sms.studentmanagement.entity.EnrollmentStatus;
@@ -14,7 +19,10 @@ import com.sms.studentmanagement.entity.Guardian;
 import com.sms.studentmanagement.entity.NotificationLog;
 import com.sms.studentmanagement.entity.NotificationStatus;
 import com.sms.studentmanagement.entity.NotificationType;
+import com.sms.studentmanagement.entity.Role;
 import com.sms.studentmanagement.entity.StudentGuardian;
+import com.sms.studentmanagement.entity.User;
+import com.sms.studentmanagement.entity.UserStatus;
 import com.sms.studentmanagement.exception.ApiException;
 import com.sms.studentmanagement.exception.NotFoundException;
 import com.sms.studentmanagement.repository.AcademicSessionRepository;
@@ -23,6 +31,7 @@ import com.sms.studentmanagement.repository.GuardianRepository;
 import com.sms.studentmanagement.repository.InvoiceRepository;
 import com.sms.studentmanagement.repository.NotificationLogRepository;
 import com.sms.studentmanagement.repository.StudentGuardianRepository;
+import com.sms.studentmanagement.repository.UserRepository;
 import com.sms.studentmanagement.util.Changes;
 import com.sms.studentmanagement.util.DhakaTime;
 import com.sms.studentmanagement.util.PhoneNumbers;
@@ -48,6 +57,8 @@ public class GuardianService {
     private final AcademicSessionRepository sessionRepository;
     private final InvoiceRepository invoiceRepository;
     private final NotificationLogRepository notificationLogRepository;
+    private final UserRepository userRepository;
+    private final AdminUserService adminUserService;
     private final AuditService auditService;
 
     @Transactional(readOnly = true)
@@ -156,7 +167,15 @@ public class GuardianService {
                         n.getCreatedAt()))
                 .toList();
 
-        return new GuardianDetail(GuardianResponse.from(guardian), children, logs);
+        User portalUser = guardian.getUser();
+        GuardianPortalInfo portalAccount = portalUser == null
+                ? null
+                : new GuardianPortalInfo(
+                        portalUser.getId(),
+                        portalUser.getUsername(),
+                        portalUser.getStatus().name());
+
+        return new GuardianDetail(GuardianResponse.from(guardian), children, logs, portalAccount);
     }
 
     @Transactional
@@ -252,6 +271,65 @@ public class GuardianService {
                 log.getMessage(),
                 log.getStatus().name(),
                 log.getCreatedAt());
+    }
+
+    @Transactional
+    public GuardianPortalCredentialsResponse createPortalAccount(
+            Long guardianId, GuardianPortalAccountRequest request) {
+        Guardian guardian = find(guardianId);
+        if (guardian.getUser() != null) {
+            throw new ApiException(HttpStatus.CONFLICT, "এই অভিভাবকের পোর্টাল অ্যাকাউন্ট আগে থেকেই আছে");
+        }
+        String username = (request != null && request.username() != null && !request.username().isBlank())
+                ? request.username().trim()
+                : guardian.getPhone();
+        if (username == null || username.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "পোর্টাল ইউজারনেম বা মোবাইল নম্বর প্রয়োজন");
+        }
+
+        CreatedUserResponse created = adminUserService.create(username, guardian.getFullName(), Role.GUARDIAN);
+        User user = userRepository.findById(created.user().id())
+                .orElseThrow(() -> new NotFoundException("ব্যবহারকারী পাওয়া যায়নি"));
+        guardian.setUser(user);
+        guardianRepository.save(guardian);
+
+        auditService.log("GUARDIAN_PORTAL_CREATED", "GUARDIAN", guardianId, user.getUsername());
+        return new GuardianPortalCredentialsResponse(
+                user.getId(),
+                user.getUsername(),
+                created.temporaryPassword(),
+                user.getStatus().name());
+    }
+
+    @Transactional
+    public GuardianPortalCredentialsResponse resetPortalPassword(Long guardianId) {
+        Guardian guardian = find(guardianId);
+        User user = guardian.getUser();
+        if (user == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "এই অভিভাবকের কোনো পোর্টাল অ্যাকাউন্ট নেই");
+        }
+        String tempPassword = adminUserService.resetPassword(user.getId());
+        auditService.log("GUARDIAN_PORTAL_PASSWORD_RESET", "GUARDIAN", guardianId, user.getUsername());
+        return new GuardianPortalCredentialsResponse(
+                user.getId(),
+                user.getUsername(),
+                tempPassword,
+                user.getStatus().name());
+    }
+
+    @Transactional
+    public GuardianPortalInfo togglePortalStatus(Long guardianId) {
+        Guardian guardian = find(guardianId);
+        User user = guardian.getUser();
+        if (user == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "এই অভিভাবকের কোনো পোর্টাল অ্যাকাউন্ট নেই");
+        }
+        UserResponse updated = user.getStatus() == UserStatus.ACTIVE
+                ? adminUserService.deactivate(user.getId(), -1L)
+                : adminUserService.activate(user.getId());
+        auditService.log("GUARDIAN_PORTAL_STATUS_CHANGED", "GUARDIAN", guardianId,
+                user.getUsername() + " -> " + updated.status().name());
+        return new GuardianPortalInfo(updated.id(), updated.username(), updated.status().name());
     }
 
     private Guardian find(Long id) {

@@ -13,6 +13,8 @@ public interface GuardianRepository extends JpaRepository<Guardian, Long> {
 
     Optional<Guardian> findByPhone(String phone);
 
+    Optional<Guardian> findByUserId(Long userId);
+
     @Query("""
             select distinct g from Guardian g
             where (:q is null

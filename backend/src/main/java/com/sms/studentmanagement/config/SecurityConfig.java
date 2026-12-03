@@ -58,6 +58,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/payments/**").authenticated()
                         // ৩) শিক্ষক শুধু নিজের তথ্য দেখতে পারেন
                         .requestMatchers("/api/teachers/me/**").authenticated()
+                        // ৩খ) অভিভাবক পোর্টাল: শুধু GUARDIAN
+                        .requestMatchers("/api/portal/**").hasRole("GUARDIAN")
                         // ৩খ) শিক্ষক নিজের হাজিরা ও ছুটির আবেদন
                         .requestMatchers("/api/teacher-attendance/me", "/api/teacher-attendance/me/**",
                                 "/api/leaves/me", "/api/leaves/me/**").authenticated()

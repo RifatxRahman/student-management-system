@@ -7,22 +7,30 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.sms.studentmanagement.dto.AdminUserDtos.CreatedUserResponse;
 import com.sms.studentmanagement.dto.PeopleDtos.GuardianDetail;
+import com.sms.studentmanagement.dto.PeopleDtos.GuardianPortalAccountRequest;
+import com.sms.studentmanagement.dto.PeopleDtos.GuardianPortalCredentialsResponse;
 import com.sms.studentmanagement.dto.PeopleDtos.GuardianResponse;
 import com.sms.studentmanagement.dto.PeopleDtos.GuardianSendSmsRequest;
 import com.sms.studentmanagement.dto.PeopleDtos.GuardianSmsLogItem;
+import com.sms.studentmanagement.dto.UserResponse;
 import com.sms.studentmanagement.entity.EnrollmentStatus;
 import com.sms.studentmanagement.entity.Guardian;
 import com.sms.studentmanagement.entity.GuardianRelation;
 import com.sms.studentmanagement.entity.NotificationLog;
+import com.sms.studentmanagement.entity.Role;
 import com.sms.studentmanagement.entity.Student;
 import com.sms.studentmanagement.entity.StudentGuardian;
+import com.sms.studentmanagement.entity.User;
+import com.sms.studentmanagement.entity.UserStatus;
 import com.sms.studentmanagement.repository.AcademicSessionRepository;
 import com.sms.studentmanagement.repository.EnrollmentRepository;
 import com.sms.studentmanagement.repository.GuardianRepository;
 import com.sms.studentmanagement.repository.InvoiceRepository;
 import com.sms.studentmanagement.repository.NotificationLogRepository;
 import com.sms.studentmanagement.repository.StudentGuardianRepository;
+import com.sms.studentmanagement.repository.UserRepository;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
@@ -38,6 +46,8 @@ class GuardianServiceTest {
         AcademicSessionRepository sessRepo = mock(AcademicSessionRepository.class);
         InvoiceRepository invRepo = mock(InvoiceRepository.class);
         NotificationLogRepository logRepo = mock(NotificationLogRepository.class);
+        UserRepository userRepo = mock(UserRepository.class);
+        AdminUserService adminUserService = mock(AdminUserService.class);
         AuditService audit = mock(AuditService.class);
 
         Guardian g = new Guardian();
@@ -70,7 +80,7 @@ class GuardianServiceTest {
         when(logRepo.saveAndFlush(any(NotificationLog.class))).thenAnswer(inv -> inv.getArgument(0));
 
         GuardianService service = new GuardianService(
-                guardianRepo, sgRepo, enRepo, sessRepo, invRepo, logRepo, audit);
+                guardianRepo, sgRepo, enRepo, sessRepo, invRepo, logRepo, userRepo, adminUserService, audit);
 
         List<GuardianResponse> found = service.search("Rahul", null, null, null);
         assertEquals(1, found.size());
@@ -83,5 +93,20 @@ class GuardianServiceTest {
         GuardianSmsLogItem sent = service.sendSms(1L, new GuardianSendSmsRequest("Test SMS", null));
         assertEquals("01712345678", sent.phone());
         assertEquals("PENDING", sent.status());
+
+        User createdUser = new User();
+        createdUser.setId(99L);
+        createdUser.setUsername("01712345678");
+        createdUser.setFullName("Md. Rahim");
+        createdUser.setRole(Role.GUARDIAN);
+        createdUser.setStatus(UserStatus.ACTIVE);
+        when(adminUserService.create("01712345678", "Md. Rahim", Role.GUARDIAN))
+                .thenReturn(new CreatedUserResponse(UserResponse.from(createdUser), "Temp@1234"));
+        when(userRepo.findById(99L)).thenReturn(Optional.of(createdUser));
+
+        GuardianPortalCredentialsResponse creds =
+                service.createPortalAccount(1L, new GuardianPortalAccountRequest(null));
+        assertEquals("01712345678", creds.username());
+        assertEquals("Temp@1234", creds.temporaryPassword());
     }
 }

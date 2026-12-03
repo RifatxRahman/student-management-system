@@ -154,11 +154,31 @@ public final class PeopleDtos {
             String status, Instant createdAt) {
     }
 
+    public record GuardianPortalInfo(
+            Long userId, String username, String status) {
+    }
+
+    public record GuardianPortalAccountRequest(
+            @Size(max = 50) String username) {
+    }
+
+    public record GuardianPortalCredentialsResponse(
+            Long userId, String username, String temporaryPassword, String status) {
+    }
+
     public record GuardianDetail(
-            GuardianResponse guardian, List<ChildLink> children, List<GuardianSmsLogItem> communications) {
+            GuardianResponse guardian,
+            List<ChildLink> children,
+            List<GuardianSmsLogItem> communications,
+            GuardianPortalInfo portalAccount) {
 
         public GuardianDetail(GuardianResponse guardian, List<ChildLink> children) {
-            this(guardian, children, List.of());
+            this(guardian, children, List.of(), null);
+        }
+
+        public GuardianDetail(
+                GuardianResponse guardian, List<ChildLink> children, List<GuardianSmsLogItem> communications) {
+            this(guardian, children, communications, null);
         }
     }
 

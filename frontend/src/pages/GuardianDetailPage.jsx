@@ -15,10 +15,15 @@ export default function GuardianDetailPage() {
   const [smsMsg, setSmsMsg] = useState('')
   const [smsBusy, setSmsBusy] = useState(false)
   const [smsErr, setSmsErr] = useState('')
+  const [portalBusy, setPortalBusy] = useState(false)
+  const [portalErr, setPortalErr] = useState('')
+  const [creds, setCreds] = useState(null)
+  const [copied, setCopied] = useState(false)
 
   const g = data?.guardian
   const children = data?.children ?? []
   const logs = data?.communications ?? []
+  const portal = data?.portalAccount ?? null
 
   async function sendSms(e) {
     e.preventDefault()
@@ -37,6 +42,65 @@ export default function GuardianDetailPage() {
       setSmsErr(err.message || 'SMS পাঠানো যায়নি')
     } finally {
       setSmsBusy(false)
+    }
+  }
+
+  async function createPortal() {
+    setPortalBusy(true)
+    setPortalErr('')
+    try {
+      const res = await api(`/api/guardians/${id}/portal-account`, {
+        method: 'POST',
+        body: {},
+      })
+      setCopied(false)
+      setCreds(res)
+      reload()
+    } catch (err) {
+      setPortalErr(err.message || 'পোর্টাল অ্যাকাউন্ট তৈরি করা যায়নি')
+    } finally {
+      setPortalBusy(false)
+    }
+  }
+
+  async function resetPortalPassword() {
+    setPortalBusy(true)
+    setPortalErr('')
+    try {
+      const res = await api(`/api/guardians/${id}/portal-account/reset-password`, {
+        method: 'POST',
+      })
+      setCopied(false)
+      setCreds(res)
+    } catch (err) {
+      setPortalErr(err.message || 'পাসওয়ার্ড রিসেট করা যায়নি')
+    } finally {
+      setPortalBusy(false)
+    }
+  }
+
+  async function togglePortalStatus() {
+    setPortalBusy(true)
+    setPortalErr('')
+    try {
+      await api(`/api/guardians/${id}/portal-account/toggle-status`, {
+        method: 'POST',
+      })
+      reload()
+    } catch (err) {
+      setPortalErr(err.message || 'অবস্থা পরিবর্তন করা যায়নি')
+    } finally {
+      setPortalBusy(false)
+    }
+  }
+
+  async function copyPassword() {
+    if (!creds?.temporaryPassword) return
+    try {
+      await navigator.clipboard.writeText(creds.temporaryPassword)
+      setCopied(true)
+    } catch {
+      setCopied(false)
     }
   }
 
@@ -85,6 +149,41 @@ export default function GuardianDetailPage() {
                 <InfoRow label="বর্তমান ঠিকানা">{g.address || '—'}</InfoRow>
                 <InfoRow label="স্থায়ী ঠিকানা">{g.permanentAddress || '—'}</InfoRow>
               </dl>
+            </Card>
+
+            {/* পোর্টাল অ্যাক্সেস */}
+            <Card className="p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-bold text-primary">প্যারেন্ট পোর্টাল অ্যাক্সেস</h2>
+                  <p className="text-xs text-muted">
+                    অভিভাবক লগইন করে সন্তানের হাজিরা, প্রকাশিত ফলাফল ও বকেয়া ফি দেখতে পারবেন।
+                  </p>
+                </div>
+                {portal ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone={portal.status === 'ACTIVE' ? 'green' : 'red'}>
+                      {portal.status === 'ACTIVE' ? 'সক্রিয়' : 'নিষ্ক্রিয়'}
+                    </Badge>
+                    <Button size="sm" variant="secondary" disabled={portalBusy} onClick={resetPortalPassword}>
+                      পাসওয়ার্ড রিসেট
+                    </Button>
+                    <Button size="sm" variant="secondary" disabled={portalBusy} onClick={togglePortalStatus}>
+                      {portal.status === 'ACTIVE' ? 'নিষ্ক্রিয় করুন' : 'সক্রিয় করুন'}
+                    </Button>
+                  </div>
+                ) : (
+                  <Button size="sm" disabled={portalBusy} onClick={createPortal}>
+                    {portalBusy ? 'তৈরি হচ্ছে...' : 'পোর্টাল অ্যাকাউন্ট তৈরি করুন'}
+                  </Button>
+                )}
+              </div>
+              {portal && (
+                <p className="text-xs text-muted">
+                  ইউজারনেম: <strong className="num text-primary">{portal.username}</strong>
+                </p>
+              )}
+              {portalErr && <Alert tone="red">{portalErr}</Alert>}
             </Card>
 
             {/* সন্তানদের তালিকা */}
@@ -207,6 +306,30 @@ export default function GuardianDetailPage() {
               </Button>
             </div>
           </form>
+        </Modal>
+      )}
+
+      {creds && (
+        <Modal title="অভিভাবক পোর্টাল লগইন তথ্য" onClose={() => setCreds(null)} dismissible={false}>
+          <div className="space-y-4">
+            <Alert type="info">
+              এই অস্থায়ী পাসওয়ার্ডটি শুধু একবারই দেখা যাবে। অভিভাবককে দিন; প্রথম লগইনেই পাসওয়ার্ড পরিবর্তন করতে হবে।
+            </Alert>
+            <div>
+              <p className="text-sm text-muted">
+                ইউজারনেম: <strong className="num text-primary">{creds.username}</strong>
+              </p>
+              <p className="mt-2 select-all rounded-lg border border-hairline bg-subtle px-4 py-3 text-center font-mono text-lg tracking-wider text-primary">
+                {creds.temporaryPassword}
+              </p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={copyPassword}>
+                {copied ? 'কপি হয়েছে ✓' : 'কপি করুন'}
+              </Button>
+              <Button onClick={() => setCreds(null)}>বন্ধ করুন</Button>
+            </div>
+          </div>
         </Modal>
       )}
     </>

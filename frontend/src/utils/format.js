@@ -3,6 +3,7 @@ const ROLE_LABELS = {
   TEACHER: 'শিক্ষক',
   ACCOUNTANT: 'হিসাবরক্ষক',
   STAFF: 'অফিস সহকারী',
+  GUARDIAN: 'অভিভাবক',
 }
 
 export function roleLabel(role) {

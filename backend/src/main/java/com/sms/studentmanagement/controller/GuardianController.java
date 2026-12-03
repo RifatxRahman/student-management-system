@@ -1,6 +1,9 @@
 package com.sms.studentmanagement.controller;
 
 import com.sms.studentmanagement.dto.PeopleDtos.GuardianDetail;
+import com.sms.studentmanagement.dto.PeopleDtos.GuardianPortalAccountRequest;
+import com.sms.studentmanagement.dto.PeopleDtos.GuardianPortalCredentialsResponse;
+import com.sms.studentmanagement.dto.PeopleDtos.GuardianPortalInfo;
 import com.sms.studentmanagement.dto.PeopleDtos.GuardianRequest;
 import com.sms.studentmanagement.dto.PeopleDtos.GuardianResponse;
 import com.sms.studentmanagement.dto.PeopleDtos.GuardianSendSmsRequest;
@@ -56,5 +59,23 @@ public class GuardianController {
     @ResponseStatus(HttpStatus.CREATED)
     public GuardianSmsLogItem sendSms(@PathVariable Long id, @Valid @RequestBody GuardianSendSmsRequest request) {
         return service.sendSms(id, request);
+    }
+
+    @PostMapping("/{id}/portal-account")
+    @ResponseStatus(HttpStatus.CREATED)
+    public GuardianPortalCredentialsResponse createPortalAccount(
+            @PathVariable Long id,
+            @RequestBody(required = false) @Valid GuardianPortalAccountRequest request) {
+        return service.createPortalAccount(id, request);
+    }
+
+    @PostMapping("/{id}/portal-account/reset-password")
+    public GuardianPortalCredentialsResponse resetPortalPassword(@PathVariable Long id) {
+        return service.resetPortalPassword(id);
+    }
+
+    @PostMapping("/{id}/portal-account/toggle-status")
+    public GuardianPortalInfo togglePortalStatus(@PathVariable Long id) {
+        return service.togglePortalStatus(id);
     }
 }

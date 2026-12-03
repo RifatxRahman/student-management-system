@@ -3,6 +3,7 @@ import { useAuth } from '../auth/useAuth.js'
 import { Badge, Card, LoadState, PageHeader } from '../components/ui.jsx'
 import { useQuery } from '../hooks/useQuery.js'
 import { formatDate } from '../utils/format.js'
+import ParentPortalPage from './ParentPortalPage.jsx'
 
 function StatCard({ title, value, subtitle, icon, to }) {
   // If value is non-numeric status string (e.g. 'নেওয়া হয়নি' or 'আজ ছুটি'), size down gracefully
@@ -109,6 +110,13 @@ function AttendanceChart({ data }) {
 
 export default function DashboardPage() {
   const { user } = useAuth()
+  if (user?.role === 'GUARDIAN') {
+    return <ParentPortalPage />
+  }
+  return <StaffDashboard user={user} />
+}
+
+function StaffDashboard({ user }) {
   const { data, loading, error } = useQuery('/api/dashboard/summary')
   const notices = useQuery('/api/notices/active')
 
