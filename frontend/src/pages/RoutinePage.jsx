@@ -71,24 +71,31 @@ export default function RoutinePage() {
         title="ক্লাস রুটিন"
         subtitle={session.data ? `সক্রিয় সেশন: ${session.data.name}` : 'সপ্তাহের ক্লাসের ছক'}
         action={
-          isAdmin && (
-            <Link
-              to="/routine/setup"
-              className="rounded-lg bg-[var(--surface-subtle)] px-4 py-2 text-sm font-medium text-[var(--ink-primary)] border border-[var(--border-hairline)] hover:bg-[var(--surface-hover)] transition-colors"
-            >
-              রুম ও পিরিয়ড
-            </Link>
-          )
+          <div className="flex flex-wrap gap-2 print:hidden">
+            {mode !== 'workload' && routine.data && (
+              <Button variant="secondary" size="sm" onClick={() => window.print()}>
+                রুটিন প্রিন্ট করুন
+              </Button>
+            )}
+            {isAdmin && (
+              <Link
+                to="/routine/setup"
+                className="rounded-lg bg-[var(--surface-subtle)] px-4 py-2 text-sm font-medium text-[var(--ink-primary)] border border-[var(--border-hairline)] hover:bg-[var(--surface-hover)] transition-colors"
+              >
+                রুম ও পিরিয়ড
+              </Link>
+            )}
+          </div>
         }
       />
 
       {noSession && (
-        <div className="mb-4">
+        <div className="mb-4 print:hidden">
           <Alert>কোনো সেশন সক্রিয় নেই। সেশন পাতা থেকে একটা সেশন সক্রিয় করুন।</Alert>
         </div>
       )}
 
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="mb-4 flex flex-wrap gap-2 print:hidden">
         {tabs.map((tab) => (
           <Button key={tab.key} variant={mode === tab.key ? 'primary' : 'secondary'} size="sm" onClick={() => setMode(tab.key)}>
             {tab.label}
@@ -97,7 +104,7 @@ export default function RoutinePage() {
       </div>
 
       {mode === 'section' && (
-        <Card className="mb-4 p-4">
+        <Card className="mb-4 p-4 print:hidden">
           <div className="grid gap-3 sm:grid-cols-2">
             <ClassSectionFields
               classId={place.classId}
@@ -110,7 +117,7 @@ export default function RoutinePage() {
       )}
 
       {mode === 'teacher' && (
-        <Card className="mb-4 max-w-sm p-4">
+        <Card className="mb-4 max-w-sm p-4 print:hidden">
           <SelectField
             label="শিক্ষক"
             options={teacherOptions}
@@ -121,7 +128,7 @@ export default function RoutinePage() {
       )}
 
       {canEdit && (
-        <div className="mb-4">
+        <div className="mb-4 print:hidden">
           <Alert type="info">
             ফাঁকা ঘরে <strong>+</strong> চেপে ক্লাস বসান, বসানো ঘরে চেপে বদলান বা সরান। শুধু ওই সেকশনে যে শিক্ষকের বিষয়-বরাদ্দ
             আছে তাঁকেই বসানো যায়, আর একই শিক্ষক বা রুম একই সময়ে দুজায়গায় বসানো যায় না।

@@ -18,10 +18,16 @@ const ROOM_FIELDS = [
 ]
 const ROOM_EDIT_FIELDS = [...ROOM_FIELDS, { name: 'active', label: 'অবস্থা', required: true, options: ACTIVE_OPTIONS }]
 
+const BREAK_OPTIONS = [
+  { value: 'false', label: 'না (ক্লাস পিরিয়ড)' },
+  { value: 'true', label: 'হ্যাঁ (বিরতি / টিফিন)' },
+]
+
 const SLOT_FIELDS = [
-  { name: 'name', label: 'পিরিয়ডের নাম', hint: 'যেমন: ১ম পিরিয়ড', required: true },
+  { name: 'name', label: 'পিরিয়ডের নাম', hint: 'যেমন: ১ম পিরিয়ড অথবা টিফিন বিরতি', required: true },
   { name: 'startTime', label: 'শুরুর সময়', type: 'time', required: true },
   { name: 'endTime', label: 'শেষের সময়', type: 'time', required: true },
+  { name: 'breakSlot', label: 'বিরতি / টিফিন স্লট?', defaultValue: 'false', options: BREAK_OPTIONS },
 ]
 const SLOT_EDIT_FIELDS = [...SLOT_FIELDS, { name: 'active', label: 'অবস্থা', required: true, options: ACTIVE_OPTIONS }]
 
@@ -52,7 +58,12 @@ export default function RoutineSetupPage() {
   }
 
   async function saveSlot(values) {
-    const body = { name: values.name.trim(), startTime: values.startTime, endTime: values.endTime }
+    const body = {
+      name: values.name.trim(),
+      startTime: values.startTime,
+      endTime: values.endTime,
+      breakSlot: values.breakSlot === 'true',
+    }
     if (modal.item) {
       await api(`/api/time-slots/${modal.item.id}`, { method: 'PUT', body: { ...body, active: values.active === 'true' } })
     } else {
@@ -98,7 +109,12 @@ export default function RoutineSetupPage() {
                 <Table headers={['পিরিয়ড', 'সময়', 'অবস্থা', 'কাজ']}>
                   {slots.data?.map((slot) => (
                     <tr key={slot.id}>
-                      <Td className="font-medium text-[var(--ink-primary)]">{slot.name}</Td>
+                      <Td className="font-medium text-[var(--ink-primary)]">
+                        {slot.name}
+                        {slot.breakSlot && (
+                          <Badge tone="amber" className="ml-2">বিরতি / টিফিন</Badge>
+                        )}
+                      </Td>
                       <Td>
                         {shortTime(slot.startTime)}–{shortTime(slot.endTime)}
                       </Td>
@@ -174,6 +190,7 @@ export default function RoutineSetupPage() {
                     name: modal.item.name,
                     startTime: timeInputValue(modal.item.startTime),
                     endTime: timeInputValue(modal.item.endTime),
+                    breakSlot: String(Boolean(modal.item.breakSlot)),
                     active: String(modal.item.active),
                   }
                 : undefined

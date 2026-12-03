@@ -33,40 +33,49 @@ export default function RoutineGrid({ entries, slots, mode, canEdit, onCellClick
                   {shortTime(slot.startTime)}–{shortTime(slot.endTime)}
                 </p>
               </td>
-              {days.map((day) => {
-                const entry = byCell.get(`${day}:${slot.id}`)
-                return (
-                  <td key={day} className="h-16 border border-hairline p-1 align-top bg-surface">
-                    {entry ? (
-                      <button
-                        type="button"
-                        disabled={!canEdit}
-                        onClick={() => onEntryClick(entry)}
-                        className={`block w-full rounded-xl bg-subtle border border-hairline px-2 py-1.5 text-left ${
-                          canEdit ? 'hover:bg-strong transition' : 'cursor-default'
-                        }`}
-                      >
-                        <span className="block text-sm font-semibold text-primary">{entry.subjectName}</span>
-                        <span className="block text-xs text-muted">
-                          {mode === 'section' ? entry.teacherName : `${entry.className} / ${entry.sectionName}`}
-                        </span>
-                        {entry.roomName && <span className="block text-xs text-muted">রুম {entry.roomName}</span>}
-                      </button>
-                    ) : (
-                      canEdit && (
+              {slot.breakSlot ? (
+                <td
+                  colSpan={days.length}
+                  className="border border-hairline bg-subtle/60 px-3 py-3 text-center text-xs font-semibold text-muted"
+                >
+                  টিফিন / বিরতি ({shortTime(slot.startTime)}–{shortTime(slot.endTime)})
+                </td>
+              ) : (
+                days.map((day) => {
+                  const entry = byCell.get(`${day}:${slot.id}`)
+                  return (
+                    <td key={day} className="h-16 border border-hairline p-1 align-top bg-surface">
+                      {entry ? (
                         <button
                           type="button"
-                          onClick={() => onCellClick(day, slot)}
-                          aria-label={`${dayLabel(day)} ${slot.name} ঘরে ক্লাস বসান`}
-                          className="flex h-full min-h-12 w-full items-center justify-center rounded-xl text-lg text-muted hover:bg-subtle hover:text-primary transition"
+                          disabled={!canEdit}
+                          onClick={() => onEntryClick(entry)}
+                          className={`block w-full rounded-xl bg-subtle border border-hairline px-2 py-1.5 text-left ${
+                            canEdit ? 'hover:bg-strong transition' : 'cursor-default'
+                          }`}
                         >
-                          +
+                          <span className="block text-sm font-semibold text-primary">{entry.subjectName}</span>
+                          <span className="block text-xs text-muted">
+                            {mode === 'section' ? entry.teacherName : `${entry.className} / ${entry.sectionName}`}
+                          </span>
+                          {entry.roomName && <span className="block text-xs text-muted">রুম {entry.roomName}</span>}
                         </button>
-                      )
-                    )}
-                  </td>
-                )
-              })}
+                      ) : (
+                        canEdit && (
+                          <button
+                            type="button"
+                            onClick={() => onCellClick(day, slot)}
+                            aria-label={`${dayLabel(day)} ${slot.name} ঘরে ক্লাস বসান`}
+                            className="flex h-full min-h-12 w-full items-center justify-center rounded-xl text-lg text-muted hover:bg-subtle hover:text-primary transition"
+                          >
+                            +
+                          </button>
+                        )
+                      )}
+                    </td>
+                  )
+                })
+              )}
             </tr>
           ))}
         </tbody>
