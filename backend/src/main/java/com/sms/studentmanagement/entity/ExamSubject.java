@@ -56,4 +56,17 @@ public class ExamSubject extends BaseEntity {
 
     @Column(name = "practical_full", precision = 6, scale = 2)
     private BigDecimal practicalFull;
+
+    @Column(name = "cq_pass", precision = 6, scale = 2)
+    private BigDecimal cqPass;
+
+    @Column(name = "mcq_pass", precision = 6, scale = 2)
+    private BigDecimal mcqPass;
+
+    @Column(name = "practical_pass", precision = 6, scale = 2)
+    private BigDecimal practicalPass;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "combined_pair_subject_id")
+    private Subject combinedPairSubject;
 }

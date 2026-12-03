@@ -1,6 +1,8 @@
 package com.sms.studentmanagement.service;
 
+import com.sms.studentmanagement.dto.AcademicDtos.AssignSubjectRequest;
 import com.sms.studentmanagement.dto.AcademicDtos.ClassResponse;
+import com.sms.studentmanagement.dto.AcademicDtos.ClassSubjectResponse;
 import com.sms.studentmanagement.dto.AcademicDtos.SectionResponse;
 import com.sms.studentmanagement.dto.AcademicDtos.SubjectResponse;
 import com.sms.studentmanagement.entity.ClassSubject;
@@ -228,17 +230,22 @@ public class ClassService {
 
     // ---------- Class-Subject ----------
     @Transactional(readOnly = true)
-    public List<SubjectResponse> listClassSubjects(Long classId) {
+    public List<ClassSubjectResponse> listClassSubjects(Long classId) {
         findClass(classId);
         return classSubjectRepository.findAllWithSubject(classId).stream()
-                .map(cs -> SubjectResponse.from(cs.getSubject()))
+                .map(ClassSubjectResponse::from)
                 .toList();
     }
 
     @Transactional
-    public SubjectResponse assignSubject(Long classId, Long subjectId) {
+    public ClassSubjectResponse assignSubject(Long classId, Long subjectId) {
+        return assignSubject(classId, new AssignSubjectRequest(subjectId));
+    }
+
+    @Transactional
+    public ClassSubjectResponse assignSubject(Long classId, AssignSubjectRequest req) {
         SchoolClass schoolClass = findClass(classId);
-        Subject subject = subjectRepository.findById(subjectId)
+        Subject subject = subjectRepository.findById(req.subjectId())
                 .orElseThrow(() -> new NotFoundException("Subject পাওয়া যায়নি"));
         if (!schoolClass.isActive() || !subject.isActive()) {
             throw new ApiException(HttpStatus.BAD_REQUEST,
@@ -247,8 +254,45 @@ public class ClassService {
         ClassSubject assignment = new ClassSubject();
         assignment.setSchoolClass(schoolClass);
         assignment.setSubject(subject);
+        applyCurriculumConfig(assignment, req, subject.getId());
         classSubjectRepository.saveAndFlush(assignment);
-        return SubjectResponse.from(subject);
+        return ClassSubjectResponse.from(assignment);
+    }
+
+    @Transactional
+    public ClassSubjectResponse updateClassSubject(Long classId, Long subjectId, AssignSubjectRequest req) {
+        findClass(classId);
+        ClassSubject assignment = classSubjectRepository.findBySchoolClassIdAndSubjectId(classId, subjectId)
+                .orElseThrow(() -> new NotFoundException("এই Class-এ এই Subject যুক্ত নেই"));
+        applyCurriculumConfig(assignment, req, subjectId);
+        classSubjectRepository.flush();
+        return ClassSubjectResponse.from(assignment);
+    }
+
+    private void applyCurriculumConfig(ClassSubject cs, AssignSubjectRequest req, Long subjectId) {
+        cs.setSubjectOrder(req.subjectOrder() != null ? req.subjectOrder() : 0);
+        cs.setSubjectGroup(req.subjectGroup() != null && !req.subjectGroup().isBlank()
+                ? req.subjectGroup().trim().toUpperCase() : "COMMON");
+        cs.setSubjectType(req.subjectType() != null && !req.subjectType().isBlank()
+                ? req.subjectType().trim().toUpperCase() : "COMPULSORY");
+        cs.setFullMarks(req.fullMarks() != null ? req.fullMarks() : new java.math.BigDecimal("100.00"));
+        cs.setPassMarks(req.passMarks() != null ? req.passMarks() : new java.math.BigDecimal("33.00"));
+        cs.setCqFull(req.cqFull());
+        cs.setCqPass(req.cqPass());
+        cs.setMcqFull(req.mcqFull());
+        cs.setMcqPass(req.mcqPass());
+        cs.setPracticalFull(req.practicalFull());
+        cs.setPracticalPass(req.practicalPass());
+        if (req.combinedPairSubjectId() != null) {
+            if (req.combinedPairSubjectId().equals(subjectId)) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "একই বিষয় নিজের সাথে পেয়ার করা যাবে না");
+            }
+            Subject pair = subjectRepository.findById(req.combinedPairSubjectId())
+                    .orElseThrow(() -> new NotFoundException("পেয়ার Subject পাওয়া যায়নি"));
+            cs.setCombinedPairSubject(pair);
+        } else {
+            cs.setCombinedPairSubject(null);
+        }
     }
 
     @Transactional

@@ -12,6 +12,7 @@ public interface ExamSubjectRepository extends JpaRepository<ExamSubject, Long> 
     @Query("""
             select es from ExamSubject es
             join fetch es.subject sub
+            left join fetch es.combinedPairSubject
             where es.exam.id = :examId
             order by sub.name
             """)
@@ -26,6 +27,8 @@ public interface ExamSubjectRepository extends JpaRepository<ExamSubject, Long> 
     Optional<ExamSubject> findWithRefs(@Param("id") Long id);
 
     boolean existsByExamIdAndSubjectId(Long examId, Long subjectId);
+
+    boolean existsBySubjectId(Long subjectId);
 
     long deleteByExamId(Long examId);
 

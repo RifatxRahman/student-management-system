@@ -1,6 +1,7 @@
 package com.sms.studentmanagement.dto;
 
 import com.sms.studentmanagement.entity.AcademicSession;
+import com.sms.studentmanagement.entity.ClassSubject;
 import com.sms.studentmanagement.entity.SchoolClass;
 import com.sms.studentmanagement.entity.Section;
 import com.sms.studentmanagement.entity.Subject;
@@ -10,6 +11,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public final class AcademicDtos {
@@ -134,21 +136,96 @@ public final class AcademicDtos {
     // ---------- Subject ----------
     public record SubjectRequest(
             @NotBlank @Size(max = 100) String name,
+            @Size(max = 120) String nameEn,
             @NotBlank
             @Size(max = 20)
             @Pattern(regexp = "^[A-Za-z0-9_-]+$",
                     message = "কোডে শুধু ইংরেজি অক্ষর, সংখ্যা, আন্ডারস্কোর ও হাইফেন চলবে")
             String code) {
+
+        public SubjectRequest(String name, String code) {
+            this(name, null, code);
+        }
     }
 
-    public record SubjectResponse(Long id, String name, String code, boolean active) {
+    public record SubjectResponse(Long id, String name, String nameEn, String code, boolean active) {
+
+        public SubjectResponse(Long id, String name, String code, boolean active) {
+            this(id, name, null, code, active);
+        }
 
         public static SubjectResponse from(Subject s) {
-            return new SubjectResponse(s.getId(), s.getName(), s.getCode(), s.isActive());
+            return new SubjectResponse(s.getId(), s.getName(), s.getNameEn(), s.getCode(), s.isActive());
         }
     }
 
     // ---------- Class-Subject ----------
-    public record AssignSubjectRequest(@NotNull Long subjectId) {
+    public record AssignSubjectRequest(
+            @NotNull Long subjectId,
+            Integer subjectOrder,
+            String subjectGroup,
+            String subjectType,
+            BigDecimal fullMarks,
+            BigDecimal passMarks,
+            BigDecimal cqFull,
+            BigDecimal cqPass,
+            BigDecimal mcqFull,
+            BigDecimal mcqPass,
+            BigDecimal practicalFull,
+            BigDecimal practicalPass,
+            Long combinedPairSubjectId) {
+
+        public AssignSubjectRequest(Long subjectId) {
+            this(subjectId, 0, "COMMON", "COMPULSORY",
+                    new BigDecimal("100.00"), new BigDecimal("33.00"),
+                    null, null, null, null, null, null, null);
+        }
+    }
+
+    public record ClassSubjectResponse(
+            Long id,
+            String name,
+            String nameEn,
+            String code,
+            boolean active,
+            Long classSubjectId,
+            int subjectOrder,
+            String subjectGroup,
+            String subjectType,
+            BigDecimal fullMarks,
+            BigDecimal passMarks,
+            BigDecimal cqFull,
+            BigDecimal cqPass,
+            BigDecimal mcqFull,
+            BigDecimal mcqPass,
+            BigDecimal practicalFull,
+            BigDecimal practicalPass,
+            Long combinedPairSubjectId,
+            String combinedPairSubjectName) {
+
+        public static ClassSubjectResponse from(ClassSubject cs) {
+            Subject s = cs.getSubject();
+            Subject pair = cs.getCombinedPairSubject();
+            return new ClassSubjectResponse(
+                    s.getId(),
+                    s.getName(),
+                    s.getNameEn(),
+                    s.getCode(),
+                    s.isActive(),
+                    cs.getId(),
+                    cs.getSubjectOrder(),
+                    cs.getSubjectGroup(),
+                    cs.getSubjectType(),
+                    cs.getFullMarks(),
+                    cs.getPassMarks(),
+                    cs.getCqFull(),
+                    cs.getCqPass(),
+                    cs.getMcqFull(),
+                    cs.getMcqPass(),
+                    cs.getPracticalFull(),
+                    cs.getPracticalPass(),
+                    pair != null ? pair.getId() : null,
+                    pair != null ? pair.getName() : null);
+        }
     }
 }

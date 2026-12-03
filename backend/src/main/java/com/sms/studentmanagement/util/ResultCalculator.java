@@ -4,7 +4,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public final class ResultCalculator {
 
@@ -16,7 +18,17 @@ public final class ResultCalculator {
     /** entered = মার্কস সারি আছে কি না। absent = অনুপস্থিত। marks = নম্বর (অনুপস্থিত হলে null)। */
     public record SubjectInput(
             Long examSubjectId, BigDecimal fullMarks, BigDecimal passMarks, boolean optional,
-            boolean entered, boolean absent, BigDecimal marks) {
+            boolean entered, boolean absent, BigDecimal marks,
+            Long subjectId, Long combinedPairSubjectId,
+            BigDecimal cqPass, BigDecimal mcqPass, BigDecimal practicalPass,
+            BigDecimal cqMarks, BigDecimal mcqMarks, BigDecimal practicalMarks) {
+
+        public SubjectInput(
+                Long examSubjectId, BigDecimal fullMarks, BigDecimal passMarks, boolean optional,
+                boolean entered, boolean absent, BigDecimal marks) {
+            this(examSubjectId, fullMarks, passMarks, optional, entered, absent, marks,
+                    null, null, null, null, null, null, null, null);
+        }
     }
 
     /** counted = false মানে এই বিষয়ে কিছু ধরা হয়নি (ঐচ্ছিক বিষয় শিক্ষার্থী নেয়নি)। */
@@ -41,6 +53,13 @@ public final class ResultCalculator {
                 .orElseThrow(() -> new IllegalStateException("গ্রেড স্কেল খালি"));
 
         List<SubjectResult> results = new ArrayList<>();
+        Map<Long, SubjectInput> bySubjectId = new HashMap<>();
+        for (SubjectInput in : inputs) {
+            if (in.subjectId() != null && in.entered() && !(in.optional() && in.absent())) {
+                bySubjectId.put(in.subjectId(), in);
+            }
+        }
+
         BigDecimal totalMarks = BigDecimal.ZERO;
         BigDecimal totalFull = BigDecimal.ZERO;
         BigDecimal pointSum = BigDecimal.ZERO;
@@ -61,11 +80,37 @@ public final class ResultCalculator {
             }
 
             BigDecimal marks = in.absent() ? null : in.marks();
-            boolean passed = !in.absent() && marks.compareTo(in.passMarks()) >= 0;
+            SubjectInput partner = in.combinedPairSubjectId() != null
+                    ? bySubjectId.get(in.combinedPairSubjectId())
+                    : null;
+
+            boolean passed;
+            BigDecimal evalMarks;
+            BigDecimal evalFull;
+            if (partner != null) {
+                passed = !in.absent() && !partner.absent()
+                        && nz(marks).add(nz(partner.marks()))
+                                .compareTo(nz(in.passMarks()).add(nz(partner.passMarks()))) >= 0
+                        && meetsCombinedComponentPass(in.cqPass(), partner.cqPass(), in.cqMarks(), partner.cqMarks())
+                        && meetsCombinedComponentPass(in.mcqPass(), partner.mcqPass(), in.mcqMarks(), partner.mcqMarks())
+                        && meetsCombinedComponentPass(
+                                in.practicalPass(), partner.practicalPass(), in.practicalMarks(), partner.practicalMarks());
+                evalMarks = nz(marks).add(nz(partner.marks()));
+                evalFull = nz(in.fullMarks()).add(nz(partner.fullMarks()));
+            } else {
+                passed = !in.absent()
+                        && marks.compareTo(in.passMarks()) >= 0
+                        && meetsComponentPass(in.cqPass(), in.cqMarks())
+                        && meetsComponentPass(in.mcqPass(), in.mcqMarks())
+                        && meetsComponentPass(in.practicalPass(), in.practicalMarks());
+                evalMarks = marks;
+                evalFull = in.fullMarks();
+            }
+
             String grade;
             BigDecimal point;
             if (passed) {
-                GradeCalculator.Result found = GradeCalculator.lookup(bands, marks, in.fullMarks());
+                GradeCalculator.Result found = GradeCalculator.lookup(bands, evalMarks, evalFull);
                 grade = found.grade();
                 point = found.gradePoint();
             } else {
@@ -119,5 +164,25 @@ public final class ResultCalculator {
                         .min(Comparator.comparing(GradeBand::minPercent))
                         .map(GradeBand::grade)
                         .orElseThrow());
+    }
+
+    private static BigDecimal nz(BigDecimal v) {
+        return v == null ? BigDecimal.ZERO : v;
+    }
+
+    private static boolean meetsComponentPass(BigDecimal passThreshold, BigDecimal obtained) {
+        if (passThreshold == null || passThreshold.compareTo(BigDecimal.ZERO) <= 0) {
+            return true;
+        }
+        return obtained != null && obtained.compareTo(passThreshold) >= 0;
+    }
+
+    private static boolean meetsCombinedComponentPass(
+            BigDecimal passA, BigDecimal passB, BigDecimal marksA, BigDecimal marksB) {
+        BigDecimal required = nz(passA).add(nz(passB));
+        if (required.compareTo(BigDecimal.ZERO) <= 0) {
+            return true;
+        }
+        return nz(marksA).add(nz(marksB)).compareTo(required) >= 0;
     }
 }

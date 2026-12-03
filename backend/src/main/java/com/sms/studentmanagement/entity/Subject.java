@@ -24,6 +24,9 @@ public class Subject extends BaseEntity {
     @Column(nullable = false, length = 100)
     private String name;
 
+    @Column(name = "name_en", length = 120)
+    private String nameEn;
+
     @Column(nullable = false, length = 20)
     private String code;
 

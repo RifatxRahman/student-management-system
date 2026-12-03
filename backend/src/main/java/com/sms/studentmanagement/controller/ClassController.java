@@ -3,9 +3,9 @@ package com.sms.studentmanagement.controller;
 import com.sms.studentmanagement.dto.AcademicDtos.AssignSubjectRequest;
 import com.sms.studentmanagement.dto.AcademicDtos.ClassRequest;
 import com.sms.studentmanagement.dto.AcademicDtos.ClassResponse;
+import com.sms.studentmanagement.dto.AcademicDtos.ClassSubjectResponse;
 import com.sms.studentmanagement.dto.AcademicDtos.SectionRequest;
 import com.sms.studentmanagement.dto.AcademicDtos.SectionResponse;
-import com.sms.studentmanagement.dto.AcademicDtos.SubjectResponse;
 import com.sms.studentmanagement.service.ClassService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -80,15 +80,23 @@ public class ClassController {
 
     // ---------- Class-Subject ----------
     @GetMapping("/{id}/subjects")
-    public List<SubjectResponse> subjects(@PathVariable Long id) {
+    public List<ClassSubjectResponse> subjects(@PathVariable Long id) {
         return service.listClassSubjects(id);
     }
 
     @PostMapping("/{id}/subjects")
     @ResponseStatus(HttpStatus.CREATED)
-    public SubjectResponse assignSubject(
+    public ClassSubjectResponse assignSubject(
             @PathVariable Long id, @Valid @RequestBody AssignSubjectRequest request) {
-        return service.assignSubject(id, request.subjectId());
+        return service.assignSubject(id, request);
+    }
+
+    @PutMapping("/{id}/subjects/{subjectId}")
+    public ClassSubjectResponse updateSubject(
+            @PathVariable Long id,
+            @PathVariable Long subjectId,
+            @RequestBody AssignSubjectRequest request) {
+        return service.updateClassSubject(id, subjectId, request);
     }
 
     @DeleteMapping("/{id}/subjects/{subjectId}")

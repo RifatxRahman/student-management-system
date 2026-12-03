@@ -199,7 +199,13 @@ public class ResultService {
                 }
                 inputs.add(new SubjectInput(
                         es.getId(), es.getFullMarks(), es.getPassMarks(), es.isOptional(),
-                        mark != null, mark != null && mark.isAbsent(), mark == null ? null : mark.getMarksObtained()));
+                        mark != null, mark != null && mark.isAbsent(), mark == null ? null : mark.getMarksObtained(),
+                        es.getSubject().getId(),
+                        es.getCombinedPairSubject() != null ? es.getCombinedPairSubject().getId() : null,
+                        es.getCqPass(), es.getMcqPass(), es.getPracticalPass(),
+                        mark == null ? null : mark.getCqMarks(),
+                        mark == null ? null : mark.getMcqMarks(),
+                        mark == null ? null : mark.getPracticalMarks()));
             }
             if (complete) {
                 computed.add(new Computed(enrollment, ResultCalculator.calculate(
