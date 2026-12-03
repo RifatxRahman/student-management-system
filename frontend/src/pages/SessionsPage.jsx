@@ -66,17 +66,22 @@ export default function SessionsPage() {
                   <Td>{formatDate(session.startDate)}</Td>
                   <Td>{formatDate(session.endDate)}</Td>
                   <Td>
-                    <Badge tone={session.active ? 'green' : 'gray'}>
-                      {session.active ? 'সক্রিয়' : 'নিষ্ক্রিয়'}
-                    </Badge>
+                    <div className="flex flex-wrap gap-1">
+                      <Badge tone={session.active ? 'green' : 'gray'}>
+                        {session.active ? 'সক্রিয়' : 'নিষ্ক্রিয়'}
+                      </Badge>
+                      {session.locked && <Badge tone="amber">লক করা</Badge>}
+                    </div>
                   </Td>
                   <Td>
                     {isAdmin && (
                       <div className="flex flex-wrap gap-2">
-                        <Button variant="secondary" size="sm" onClick={() => setModal({ session })}>
-                          সম্পাদনা
-                        </Button>
-                        {session.active ? (
+                        {!session.locked && (
+                          <Button variant="secondary" size="sm" onClick={() => setModal({ session })}>
+                            সম্পাদনা
+                          </Button>
+                        )}
+                        {!session.locked && (session.active ? (
                           <Button
                             variant="ghost"
                             size="sm"
@@ -90,6 +95,23 @@ export default function SessionsPage() {
                             onClick={() => run(() => api(`/api/sessions/${session.id}/activate`, { method: 'POST' }))}
                           >
                             সক্রিয় করুন
+                          </Button>
+                        ))}
+                        {session.locked ? (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => run(() => api(`/api/sessions/${session.id}/unlock`, { method: 'POST' }))}
+                          >
+                            আনলক করুন
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => run(() => api(`/api/sessions/${session.id}/lock`, { method: 'POST' }))}
+                          >
+                            লক করুন
                           </Button>
                         )}
                       </div>

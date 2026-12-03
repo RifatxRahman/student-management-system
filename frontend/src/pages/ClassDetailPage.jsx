@@ -16,6 +16,7 @@ export default function ClassDetailPage() {
   const assigned = useFetch(`/api/classes/${id}/subjects`)
   const allSubjects = useFetch('/api/subjects')
   const institutions = useFetch('/api/institutions')
+  const teachers = useFetch('/api/teachers')
 
   const [modal, setModal] = useState(null) // { type: 'section', section? } অথবা { type: 'subject' }
   const [actionError, setActionError] = useState('')
@@ -27,6 +28,17 @@ export default function ClassDetailPage() {
     { name: 'shift', label: 'শিফট (ঐচ্ছিক)', hint: 'যেমন: Morning, Day' },
     { name: 'medium', label: 'মাধ্যম (ঐচ্ছিক)', hint: 'যেমন: Bangla, English, Alia' },
     { name: 'groupName', label: 'বিভাগ / গ্রুপ (ঐচ্ছিক)', hint: 'যেমন: Science, Business Studies' },
+    { name: 'capacity', label: 'আসন সংখ্যা (ঐচ্ছিক)', type: 'number', hint: 'যেমন: 50' },
+    {
+      name: 'classTeacherId',
+      label: 'শ্রেণি শিক্ষক (ঐচ্ছিক)',
+      options: [
+        { value: '', label: 'নির্ধারিত নয়' },
+        ...(teachers.data ?? [])
+          .filter((t) => t.active !== false)
+          .map((t) => ({ value: String(t.id), label: t.fullName })),
+      ],
+    },
     {
       name: 'institutionId',
       label: 'স্কুল / ব্রাঞ্চ (ঐচ্ছিক)',
@@ -53,6 +65,8 @@ export default function ClassDetailPage() {
       shift: values.shift || null,
       medium: values.medium || null,
       groupName: values.groupName || null,
+      capacity: values.capacity ? Number(values.capacity) : null,
+      classTeacherId: values.classTeacherId ? Number(values.classTeacherId) : null,
       institutionId: values.institutionId ? Number(values.institutionId) : null,
     }
     const section = modal.section
@@ -113,7 +127,7 @@ export default function ClassDetailPage() {
               {sections.data?.length === 0 ? (
                 <EmptyState>এই ক্লাসে এখনো কোনো সেকশন নেই।</EmptyState>
               ) : (
-                <Table headers={['নাম', 'শিফট / মাধ্যম / বিভাগ', 'অবস্থা', isAdmin ? 'কাজ' : '']}>
+                <Table headers={['নাম', 'শিফট / মাধ্যম / বিভাগ', 'আসন / শ্রেণি শিক্ষক', 'অবস্থা', isAdmin ? 'কাজ' : '']}>
                   {sections.data?.map((section) => (
                     <tr key={section.id}>
                       <Td className="font-medium text-[var(--ink-primary)]">
@@ -124,6 +138,12 @@ export default function ClassDetailPage() {
                       </Td>
                       <Td className="text-xs text-muted">
                         {[section.shift, section.medium, section.groupName].filter(Boolean).join(' · ') || '—'}
+                      </Td>
+                      <Td className="text-xs text-muted">
+                        {section.capacity != null ? <span className="num">{section.capacity} আসন</span> : '—'}
+                        {section.classTeacherName && (
+                          <span className="block text-primary">{section.classTeacherName}</span>
+                        )}
                       </Td>
                       <Td>
                         <Badge tone={section.active ? 'green' : 'gray'}>
@@ -154,6 +174,18 @@ export default function ClassDetailPage() {
                               }
                             >
                               {section.active ? 'নিষ্ক্রিয় করুন' : 'সক্রিয় করুন'}
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() =>
+                                run(
+                                  () => api(`/api/sections/${section.id}`, { method: 'DELETE' }),
+                                  sections.reload,
+                                )
+                              }
+                            >
+                              মুছুন
                             </Button>
                           </div>
                         )}
@@ -221,6 +253,8 @@ export default function ClassDetailPage() {
               modal.section
                 ? {
                     ...modal.section,
+                    capacity: modal.section.capacity != null ? String(modal.section.capacity) : '',
+                    classTeacherId: modal.section.classTeacherId ? String(modal.section.classTeacherId) : '',
                     institutionId: modal.section.institutionId ? String(modal.section.institutionId) : '',
                   }
                 : undefined

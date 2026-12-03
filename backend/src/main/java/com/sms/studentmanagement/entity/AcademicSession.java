@@ -33,4 +33,7 @@ public class AcademicSession extends BaseEntity {
 
     @Column(name = "is_active", nullable = false)
     private boolean active;
+
+    @Column(name = "is_locked", nullable = false)
+    private boolean locked = false;
 }

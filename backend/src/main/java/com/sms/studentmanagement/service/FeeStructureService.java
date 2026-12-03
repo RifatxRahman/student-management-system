@@ -151,6 +151,9 @@ public class FeeStructureService {
     public FeeStructureResponse createFeeStructure(FeeStructureRequest request) {
         AcademicSession session = sessionRepository.findById(request.sessionId())
                 .orElseThrow(() -> new NotFoundException("শিক্ষাবর্ষ (সেশন) পাওয়া যায়নি: " + request.sessionId()));
+        if (session.isLocked()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "এই শিক্ষাবর্ষ লক করা আছে; ফি কাঠামো যোগ করা যাবে না");
+        }
         SchoolClass schoolClass = classRepository.findById(request.classId())
                 .orElseThrow(() -> new NotFoundException("শ্রেণি (ক্লাস) পাওয়া যায়নি: " + request.classId()));
         FeeHead feeHead = findFeeHead(request.feeHeadId());
@@ -187,6 +190,12 @@ public class FeeStructureService {
         FeeStructure fs = findFeeStructure(id);
         AcademicSession session = sessionRepository.findById(request.sessionId())
                 .orElseThrow(() -> new NotFoundException("শিক্ষাবর্ষ (সেশন) পাওয়া যায়নি: " + request.sessionId()));
+        if (fs.getSession().isLocked() || session.isLocked()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "এই শিক্ষাবর্ষ লক করা আছে; ফি কাঠামো পরিবর্তন করা যাবে না");
+        }
+        if (session.isLocked()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "এই শিক্ষাবর্ষ লক করা আছে; ফি কাঠামো যোগ করা যাবে না");
+        }
         SchoolClass schoolClass = classRepository.findById(request.classId())
                 .orElseThrow(() -> new NotFoundException("শ্রেণি (ক্লাস) পাওয়া যায়নি: " + request.classId()));
         FeeHead feeHead = findFeeHead(request.feeHeadId());

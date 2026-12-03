@@ -143,6 +143,10 @@ public class MarksService {
         // (১) মালিকানা: এই শিক্ষকের কি এই সেকশনের এই বিষয়ে বরাদ্দ আছে?
         requireEntryAccess(actor, exam, section.getId(), request.subjectId());
 
+        if (exam.getSession().isLocked()) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    "এই শিক্ষাবর্ষ লক করা আছে; মার্কস পরিবর্তন করা যাবে না");
+        }
         if (exam.isLocked()) {
             throw new ApiException(HttpStatus.FORBIDDEN,
                     "পরীক্ষাটি সম্পূর্ণ লক করা হয়েছে। মার্কস পরিবর্তন করতে আগে আনলক করুন");

@@ -143,6 +143,9 @@ public class AttendanceService {
         if (roster.isEmpty()) {
             throw bad("এই তারিখে এই সেকশনে কোনো শিক্ষার্থী নেই");
         }
+        if (enrolled.get(0).getSession() != null && enrolled.get(0).getSession().isLocked()) {
+            throw bad("এই শিক্ষাবর্ষ লক করা আছে; হাজিরা পরিবর্তন করা যাবে না");
+        }
         Set<Long> seen = new HashSet<>();
         List<MarkEntry> entries = request.entries();
         for (int i = 0; i < entries.size(); i++) {

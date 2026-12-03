@@ -40,6 +40,10 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
 
     boolean existsByStudentIdAndStatus(Long studentId, EnrollmentStatus status);
 
+    boolean existsBySchoolClassId(Long schoolClassId);
+
+    boolean existsBySectionId(Long sectionId);
+
     boolean existsByStudentIdAndSessionIdAndStatus(Long studentId, Long sessionId, EnrollmentStatus status);
 
     boolean existsBySessionIdAndSectionIdAndRollNumberAndStatus(

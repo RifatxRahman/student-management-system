@@ -44,6 +44,13 @@ public class Section extends BaseEntity {
     @Column(name = "group_name", length = 50)
     private String groupName;
 
+    @Column
+    private Integer capacity;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "class_teacher_id")
+    private Teacher classTeacher;
+
     @Column(name = "is_active", nullable = false)
     private boolean active = true;
 }

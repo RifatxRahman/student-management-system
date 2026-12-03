@@ -36,12 +36,20 @@ public class ClassController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ClassResponse create(@Valid @RequestBody ClassRequest request) {
-        return service.createClass(request.name(), request.displayOrder());
+        return service.createClass(
+                request.name(), request.nameEn(), request.displayOrder(), request.hasGroup());
     }
 
     @PutMapping("/{id}")
     public ClassResponse update(@PathVariable Long id, @Valid @RequestBody ClassRequest request) {
-        return service.updateClass(id, request.name(), request.displayOrder());
+        return service.updateClass(
+                id, request.name(), request.nameEn(), request.displayOrder(), request.hasGroup());
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable Long id) {
+        service.deleteClass(id);
     }
 
     @PostMapping("/{id}/activate")
@@ -65,7 +73,9 @@ public class ClassController {
     public SectionResponse createSection(
             @PathVariable Long id, @Valid @RequestBody SectionRequest request) {
         return service.createSection(
-                id, request.name(), request.shift(), request.medium(), request.groupName(), request.institutionId());
+                id, request.name(), request.shift(), request.medium(),
+                request.groupName(), request.institutionId(),
+                request.capacity(), request.classTeacherId());
     }
 
     // ---------- Class-Subject ----------

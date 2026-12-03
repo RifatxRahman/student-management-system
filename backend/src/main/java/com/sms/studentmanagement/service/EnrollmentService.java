@@ -44,6 +44,9 @@ public class EnrollmentService {
         }
         AcademicSession session = sessionRepository.findById(sessionId)
                 .orElseThrow(() -> new NotFoundException("সেশন পাওয়া যায়নি"));
+        if (session.isLocked()) {
+            throw bad("এই শিক্ষাবর্ষ লক করা আছে; নতুন ভর্তি করা যাবে না");
+        }
         SchoolClass schoolClass = classRepository.findById(classId)
                 .orElseThrow(() -> new NotFoundException("ক্লাস পাওয়া যায়নি"));
         Section section = sectionRepository.findById(sectionId)
@@ -81,6 +84,9 @@ public class EnrollmentService {
             Long enrollmentId, Long classId, Long sectionId, Integer rollNumber, LocalDate effectiveDate) {
 
         Enrollment current = findActive(enrollmentId);
+        if (current.getSession().isLocked()) {
+            throw bad("এই শিক্ষাবর্ষ লক করা আছে; বদলি করা যাবে না");
+        }
         SchoolClass schoolClass = classRepository.findById(classId)
                 .orElseThrow(() -> new NotFoundException("ক্লাস পাওয়া যায়নি"));
         Section section = sectionRepository.findById(sectionId)
@@ -123,6 +129,9 @@ public class EnrollmentService {
     @Transactional
     public EnrollmentResponse withdraw(Long enrollmentId, LocalDate endDate) {
         Enrollment enrollment = findActive(enrollmentId);
+        if (enrollment.getSession().isLocked()) {
+            throw bad("এই শিক্ষাবর্ষ লক করা আছে; পরিবর্তন করা যাবে না");
+        }
         LocalDate date = endDate != null ? endDate : DhakaTime.today();
         if (date.isBefore(enrollment.getStartDate())) {
             throw bad("শেষ তারিখ ভর্তির শুরুর আগে হতে পারে না");

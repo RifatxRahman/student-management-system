@@ -53,4 +53,14 @@ public class SessionController {
     public SessionResponse deactivate(@PathVariable Long id) {
         return service.deactivate(id);
     }
+
+    @PostMapping("/{id}/lock")
+    public SessionResponse lock(@PathVariable Long id) {
+        return service.lock(id);
+    }
+
+    @PostMapping("/{id}/unlock")
+    public SessionResponse unlock(@PathVariable Long id) {
+        return service.unlock(id);
+    }
 }

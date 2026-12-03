@@ -25,24 +25,40 @@ public final class AcademicDtos {
     }
 
     public record SessionResponse(
-            Long id, String name, LocalDate startDate, LocalDate endDate, boolean active) {
+            Long id, String name, LocalDate startDate, LocalDate endDate, boolean active, boolean locked) {
+
+        public SessionResponse(Long id, String name, LocalDate startDate, LocalDate endDate, boolean active) {
+            this(id, name, startDate, endDate, active, false);
+        }
 
         public static SessionResponse from(AcademicSession s) {
             return new SessionResponse(
-                    s.getId(), s.getName(), s.getStartDate(), s.getEndDate(), s.isActive());
+                    s.getId(), s.getName(), s.getStartDate(), s.getEndDate(), s.isActive(), s.isLocked());
         }
     }
 
     // ---------- Class ----------
     public record ClassRequest(
             @NotBlank @Size(max = 50) String name,
-            @Min(0) @Max(1000) int displayOrder) {
+            @Size(max = 80) String nameEn,
+            @Min(0) @Max(1000) int displayOrder,
+            boolean hasGroup) {
+
+        public ClassRequest(String name, int displayOrder) {
+            this(name, null, displayOrder, false);
+        }
     }
 
-    public record ClassResponse(Long id, String name, int displayOrder, boolean active) {
+    public record ClassResponse(
+            Long id, String name, String nameEn, int displayOrder, boolean hasGroup, boolean active) {
+
+        public ClassResponse(Long id, String name, int displayOrder, boolean active) {
+            this(id, name, null, displayOrder, false, active);
+        }
 
         public static ClassResponse from(SchoolClass c) {
-            return new ClassResponse(c.getId(), c.getName(), c.getDisplayOrder(), c.isActive());
+            return new ClassResponse(
+                    c.getId(), c.getName(), c.getNameEn(), c.getDisplayOrder(), c.isHasGroup(), c.isActive());
         }
     }
 
@@ -52,33 +68,65 @@ public final class AcademicDtos {
             @Size(max = 40) String shift,
             @Size(max = 40) String medium,
             @Size(max = 50) String groupName,
-            Long institutionId) {
+            Long institutionId,
+            @Min(1) @Max(1000) Integer capacity,
+            Long classTeacherId) {
+
         public SectionRequest(String name) {
-            this(name, null, null, null, null);
+            this(name, null, null, null, null, null, null);
+        }
+
+        public SectionRequest(
+                String name, String shift, String medium, String groupName, Long institutionId) {
+            this(name, shift, medium, groupName, institutionId, null, null);
         }
     }
 
     public record SectionResponse(
             Long id,
             Long classId,
+            String className,
+            Integer classOrder,
             String name,
             String shift,
             String medium,
             String groupName,
             Long institutionId,
             String institutionName,
+            Integer capacity,
+            Long classTeacherId,
+            String classTeacherName,
             boolean active) {
+
+        public SectionResponse(
+                Long id,
+                Long classId,
+                String name,
+                String shift,
+                String medium,
+                String groupName,
+                Long institutionId,
+                String institutionName,
+                boolean active) {
+            this(id, classId, null, null, name, shift, medium, groupName,
+                    institutionId, institutionName, null, null, null, active);
+        }
 
         public static SectionResponse from(Section s) {
             return new SectionResponse(
                     s.getId(),
                     s.getSchoolClass().getId(),
+                    s.getSchoolClass().getName(),
+                    s.getSchoolClass().getDisplayOrder(),
                     s.getName(),
                     s.getShift(),
                     s.getMedium(),
                     s.getGroupName(),
                     s.getInstitution() != null ? s.getInstitution().getId() : null,
                     s.getInstitution() != null ? s.getInstitution().getName() : null,
+                    s.getCapacity(),
+                    s.getClassTeacher() != null ? s.getClassTeacher().getId() : null,
+                    s.getClassTeacher() != null ? s.getClassTeacher().getFullName() : null,
                     s.isActive());
         }
     }
