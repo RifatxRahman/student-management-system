@@ -298,7 +298,7 @@ public class StudentExcelService {
                 }
 
                 // ৮. অভিভাবক তৈরি বা লিঙ্ক
-                Guardian guardian = guardianRepository.findByPhone(normGuardianPhone)
+                Guardian guardian = guardianRepository.findFirstByPhoneOrderByIdAsc(normGuardianPhone)
                         .orElseGet(() -> {
                             Guardian g = new Guardian();
                             g.setFullName(guardianName.trim());

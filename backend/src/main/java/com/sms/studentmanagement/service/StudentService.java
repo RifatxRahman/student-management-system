@@ -169,7 +169,7 @@ public class StudentService {
             throw bad("অভিভাবকের নাম ও মোবাইল নম্বর দিন (অথবা তালিকা থেকে অভিভাবক বাছুন)");
         }
         String phone = PhoneNumbers.normalize(rawPhone);
-        return guardianRepository.findByPhone(phone).orElseGet(() -> {
+        return guardianRepository.findFirstByPhoneOrderByIdAsc(phone).orElseGet(() -> {
             Guardian g = new Guardian();
             g.setFullName(rawName);
             g.setPhone(phone);
