@@ -25,11 +25,18 @@ async function parseError(res) {
   } catch {
     // উত্তরে কোনো লেখা নেই
   }
-  return new ApiError(
-    res.status,
-    body?.message || 'কিছু একটা সমস্যা হয়েছে, আবার চেষ্টা করুন',
-    body?.fieldErrors,
-  )
+  const fieldSummary = body?.fieldErrors
+    ? Object.entries(body.fieldErrors)
+        .map(([k, v]) => `${k}: ${v}`)
+        .join(', ')
+    : ''
+  const message =
+    (body?.message && body.message !== 'Validation failed' ? body.message : '') ||
+    fieldSummary ||
+    (res.status >= 500
+      ? `সার্ভার ত্রুটি (HTTP ${res.status}) — ব্যাকএন্ড চালু আছে কি না ও লগ দেখুন`
+      : `অনুরোধ ব্যর্থ হয়েছে (HTTP ${res.status})`)
+  return new ApiError(res.status, message, body?.fieldErrors)
 }
 
 async function doRefresh() {
