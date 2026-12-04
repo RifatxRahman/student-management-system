@@ -26,6 +26,7 @@ import com.sms.studentmanagement.repository.AttendanceRepository;
 import com.sms.studentmanagement.repository.EnrollmentRepository;
 import com.sms.studentmanagement.repository.ExamRepository;
 import com.sms.studentmanagement.repository.ExamResultRepository;
+import com.sms.studentmanagement.repository.ExamSeatPlanRepository;
 import com.sms.studentmanagement.repository.ExamSubjectRepository;
 import com.sms.studentmanagement.repository.FeePaymentRepository;
 import com.sms.studentmanagement.repository.HolidayRepository;
@@ -60,6 +61,7 @@ class DocumentPrintServicePhase3Test {
     @Mock ExamRepository examRepository;
     @Mock ExamSubjectRepository examSubjectRepository;
     @Mock ExamResultRepository examResultRepository;
+    @Mock ExamSeatPlanRepository examSeatPlanRepository;
     @Mock ResultSubjectRepository resultSubjectRepository;
     @Mock AcademicSessionRepository sessionRepository;
     @Mock SchoolClassRepository classRepository;
@@ -83,7 +85,8 @@ class DocumentPrintServicePhase3Test {
     void setUp() {
         service = new DocumentPrintService(
                 resultService, examService, gradeScaleService, institutionService, templateService,
-                examRepository, examSubjectRepository, examResultRepository, resultSubjectRepository,
+                examRepository, examSubjectRepository, examResultRepository, examSeatPlanRepository,
+                resultSubjectRepository,
                 sessionRepository, classRepository, new ResultProperties(),
                 studentRepository, studentGuardianRepository, enrollmentRepository, sectionRepository,
                 attendanceRepository, assignmentRepository, invoiceRepository, feePaymentRepository,

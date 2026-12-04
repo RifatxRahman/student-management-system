@@ -75,7 +75,10 @@ public final class DocumentPrintDtos {
             String shift,
             String groupName,
             int rollNumber,
-            BigDecimal outstandingDue) {
+            BigDecimal outstandingDue,
+            String roomName,
+            Integer benchNumber,
+            String seatPosition) {
     }
 
     public record AdmitBundleResponse(

@@ -37,6 +37,7 @@ import com.sms.studentmanagement.entity.Enrollment;
 import com.sms.studentmanagement.entity.EnrollmentStatus;
 import com.sms.studentmanagement.entity.Exam;
 import com.sms.studentmanagement.entity.ExamResult;
+import com.sms.studentmanagement.entity.ExamSeatPlan;
 import com.sms.studentmanagement.entity.ExamStatus;
 import com.sms.studentmanagement.entity.ExamSubject;
 import com.sms.studentmanagement.entity.ExamType;
@@ -62,6 +63,7 @@ import com.sms.studentmanagement.repository.AttendanceRepository;
 import com.sms.studentmanagement.repository.EnrollmentRepository;
 import com.sms.studentmanagement.repository.ExamRepository;
 import com.sms.studentmanagement.repository.ExamResultRepository;
+import com.sms.studentmanagement.repository.ExamSeatPlanRepository;
 import com.sms.studentmanagement.repository.ExamSubjectRepository;
 import com.sms.studentmanagement.repository.FeePaymentRepository;
 import com.sms.studentmanagement.repository.HolidayRepository;
@@ -115,6 +117,7 @@ public class DocumentPrintService {
     private final ExamRepository examRepository;
     private final ExamSubjectRepository examSubjectRepository;
     private final ExamResultRepository examResultRepository;
+    private final ExamSeatPlanRepository examSeatPlanRepository;
     private final ResultSubjectRepository resultSubjectRepository;
     private final AcademicSessionRepository sessionRepository;
     private final SchoolClassRepository classRepository;
@@ -284,6 +287,10 @@ public class DocumentPrintService {
         List<Long> studentIds = enrollments.stream().map(e -> e.getStudent().getId()).distinct().toList();
         Map<Long, Parents> parentsMap = studentIds.isEmpty() ? Map.of() : loadParents(studentIds);
         Map<Long, BigDecimal> duesByStudent = loadOutstandingDues(studentIds);
+        Map<Long, ExamSeatPlan> seatPlanByEnrollment = new HashMap<>();
+        for (ExamSeatPlan sp : examSeatPlanRepository.findAllByExamId(examId)) {
+            seatPlanByEnrollment.put(sp.getEnrollment().getId(), sp);
+        }
 
         List<AdmitStudentRow> students = enrollments.stream()
                 .sorted(Comparator.comparing((Enrollment e) -> e.getSection().getName())
@@ -295,6 +302,7 @@ public class DocumentPrintService {
                     String medium = sec.getMedium() != null ? sec.getMedium() : institution.getDefaultMedium();
                     String shift = sec.getShift() != null ? sec.getShift() : institution.getDefaultShift();
                     String group = e.getGroupName() != null ? e.getGroupName() : sec.getGroupName();
+                    ExamSeatPlan sp = seatPlanByEnrollment.get(e.getId());
                     return new AdmitStudentRow(
                             e.getId(),
                             st.getId(),
@@ -311,7 +319,10 @@ public class DocumentPrintService {
                             shift,
                             group,
                             e.getRollNumber(),
-                            duesByStudent.getOrDefault(st.getId(), BigDecimal.ZERO));
+                            duesByStudent.getOrDefault(st.getId(), BigDecimal.ZERO),
+                            sp != null ? sp.getRoomName() : null,
+                            sp != null ? sp.getBenchNumber() : null,
+                            sp != null ? sp.getSeatPosition() : null);
                 })
                 .toList();
 
