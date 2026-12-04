@@ -82,9 +82,10 @@ export default function ExamsPage() {
           {exams.data?.length === 0 ? (
             <EmptyState>কোনো পরীক্ষা পাওয়া যায়নি।</EmptyState>
           ) : (
-            <Table headers={['পরীক্ষা', 'ধরন', 'ক্লাস', 'সেশন', 'অবস্থা']}>
+            <Table headers={['পরীক্ষা', 'ধরন', 'ক্লাস', 'সেশন', 'অবস্থা', 'কুইক অ্যাকশন']}>
               {exams.data?.map((exam) => {
                 const info = examStatusInfo(exam.status)
+                const isPublished = exam.status === 'PUBLISHED'
                 return (
                   <tr key={exam.id}>
                     <Td className="font-medium text-[var(--ink-primary)]">
@@ -96,7 +97,37 @@ export default function ExamsPage() {
                     <Td>{exam.className}</Td>
                     <Td>{exam.sessionName}</Td>
                     <Td>
-                      <Badge tone={info.tone}>{info.label}</Badge>
+                      <div className="flex items-center gap-1.5">
+                        <Badge tone={info.tone}>{info.label}</Badge>
+                        {exam.locked && <Badge tone="red">লক</Badge>}
+                      </div>
+                    </Td>
+                    <Td>
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <Link to={`/exams/${exam.id}`} className="text-primary hover:underline">
+                          বিস্তারিত
+                        </Link>
+                        <span className="text-muted">·</span>
+                        <Link to={`/exams/${exam.id}/admit-cards`} className="text-secondary hover:text-primary hover:underline">
+                          প্রবেশপত্র
+                        </Link>
+                        <span className="text-muted">·</span>
+                        <Link to={`/exams/${exam.id}/seat-plans`} className="text-secondary hover:text-primary hover:underline">
+                          সিট প্ল্যান
+                        </Link>
+                        <span className="text-muted">·</span>
+                        <Link to={`/exams/${exam.id}/marks`} className="text-secondary hover:text-primary hover:underline">
+                          মার্কস
+                        </Link>
+                        {isPublished && (
+                          <>
+                            <span className="text-muted">·</span>
+                            <Link to={`/exams/${exam.id}/results`} className="text-secondary hover:text-primary hover:underline">
+                              ফলাফল ও বিশ্লেষণ
+                            </Link>
+                          </>
+                        )}
+                      </div>
                     </Td>
                   </tr>
                 )
