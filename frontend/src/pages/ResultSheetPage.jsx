@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import PrintFrame from '../components/print/PrintFrame.jsx'
 import { parseTemplateConfig, useInstitutionAssets } from '../components/print/printUtils.js'
@@ -26,6 +26,8 @@ export default function ResultSheetPage() {
 
   const [selectedInstitutionId, setSelectedInstitutionId] = useState('')
   const [selectedTemplateId, setSelectedTemplateId] = useState('')
+  const [sortBy, setSortBy] = useState('ROLL') // 'ROLL' | 'MERIT'
+  const [showComponents, setShowComponents] = useState(false)
 
   const institutions = useQuery('/api/institutions')
   const queryParams = new URLSearchParams()
@@ -56,7 +58,23 @@ export default function ResultSheetPage() {
   const loading = exam.loading || bundle.loading
   const error = exam.error || bundle.error
 
-  const rows = bundle.data?.rows ?? []
+  const rows = useMemo(() => {
+    const raw = bundle.data?.rows ?? []
+    if (sortBy === 'MERIT') {
+      return raw.slice().sort((a, b) => {
+        if (a.passed !== b.passed) return a.passed ? -1 : 1
+        const posA = sectionId ? a.positionInSection : a.positionInClass
+        const posB = sectionId ? b.positionInSection : b.positionInClass
+        if (posA != null && posB != null && posA !== posB) return posA - posB
+        return a.rollNumber - b.rollNumber
+      })
+    }
+    return raw
+  }, [bundle.data?.rows, sectionId, sortBy])
+  const hasAnyComponents = useMemo(
+    () => (exam.data?.subjects ?? []).some((s) => s.hasComponents),
+    [exam.data?.subjects],
+  )
   const inst = bundle.data?.institution
   const examData = exam.data?.exam
 
@@ -93,6 +111,27 @@ export default function ResultSheetPage() {
           ))}
         </select>
       </label>
+      <label className="flex items-center gap-2">
+        <span className="font-semibold text-primary">ক্রম:</span>
+        <select
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value)}
+          className="rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-primary outline-none focus-ring"
+        >
+          <option value="ROLL" className="bg-surface text-primary">রোল অনুযায়ী</option>
+          <option value="MERIT" className="bg-surface text-primary">মেধাক্রম অনুযায়ী</option>
+        </select>
+      </label>
+      {hasAnyComponents && (
+        <label className="flex items-center gap-1.5 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={showComponents}
+            onChange={(e) => setShowComponents(e.target.checked)}
+          />
+          <span className="font-semibold text-primary">CQ/MCQ বিস্তারিত (Tabulation)</span>
+        </label>
+      )}
     </div>
   )
 
@@ -199,11 +238,18 @@ export default function ResultSheetPage() {
                           const s = row.subjects.find((x) => x.examSubjectId === es.id)
                           let text = '—'
                           if (s) {
-                            text = s.absent
-                              ? isEn
-                                ? 'Abs'
-                                : 'অনু.'
-                              : `${fmtNum(s.marks)} (${s.grade})${s.passed ? '' : '*'}`
+                            if (s.absent) {
+                              text = isEn ? 'Abs' : 'অনু.'
+                            } else if (showComponents && es.hasComponents) {
+                              const parts = []
+                              if (s.cqMarks != null) parts.push(`CQ:${fmtNum(s.cqMarks)}`)
+                              if (s.mcqMarks != null) parts.push(`MCQ:${fmtNum(s.mcqMarks)}`)
+                              if (s.caMarks != null) parts.push(`CA:${fmtNum(s.caMarks)}`)
+                              if (s.practicalMarks != null) parts.push(`PRC:${fmtNum(s.practicalMarks)}`)
+                              text = `${fmtNum(s.marks)} (${s.grade})${s.passed ? '' : '*'}${parts.length ? ` [${parts.join(', ')}]` : ''}`
+                            } else {
+                              text = `${fmtNum(s.marks)} (${s.grade})${s.passed ? '' : '*'}`
+                            }
                           }
                           return (
                             <td key={es.id} className="border border-gray-500 px-1.5 py-1 text-center tabular-nums">

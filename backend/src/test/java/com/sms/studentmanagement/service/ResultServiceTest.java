@@ -21,6 +21,7 @@ import com.sms.studentmanagement.entity.ExamResult;
 import com.sms.studentmanagement.entity.ExamStatus;
 import com.sms.studentmanagement.entity.ExamSubject;
 import com.sms.studentmanagement.entity.Mark;
+import com.sms.studentmanagement.entity.ResultSubject;
 import com.sms.studentmanagement.entity.SchoolClass;
 import com.sms.studentmanagement.entity.Section;
 import com.sms.studentmanagement.entity.Student;
@@ -293,5 +294,63 @@ class ResultServiceTest {
 
         ApiException error = assertThrows(ApiException.class, () -> service.results(teacher, 7L, 10L));
         assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
+    }
+
+    @Test
+    void analyzeComputesPassRateAndSubjectStats() {
+        exam.setStatus(ExamStatus.PUBLISHED);
+        ExamResult r1 = new ExamResult();
+        r1.setId(1L);
+        r1.setExam(exam);
+        r1.setEnrollment(marks.get(0).getEnrollment());
+        r1.setTotalMarks(bd("85.00"));
+        r1.setTotalFullMarks(bd("100.00"));
+        r1.setAverageMarks(bd("85.00"));
+        r1.setGpa(bd("5.00"));
+        r1.setGrade("A+");
+        r1.setPassed(true);
+        r1.setPositionInClass(1);
+        r1.setPositionInSection(1);
+
+        ExamResult r2 = new ExamResult();
+        r2.setId(2L);
+        r2.setExam(exam);
+        r2.setEnrollment(marks.get(1).getEnrollment());
+        r2.setTotalMarks(bd("20.00"));
+        r2.setTotalFullMarks(bd("100.00"));
+        r2.setAverageMarks(bd("20.00"));
+        r2.setGpa(bd("0.00"));
+        r2.setGrade("F");
+        r2.setPassed(false);
+
+        ResultSubject rs1 = new ResultSubject();
+        rs1.setResult(r1);
+        rs1.setExamSubject(math);
+        rs1.setMarksObtained(bd("85.00"));
+        rs1.setAbsent(false);
+        rs1.setGrade("A+");
+        rs1.setGradePoint(bd("5.00"));
+        rs1.setPassed(true);
+
+        ResultSubject rs2 = new ResultSubject();
+        rs2.setResult(r2);
+        rs2.setExamSubject(math);
+        rs2.setMarksObtained(null);
+        rs2.setAbsent(true);
+        rs2.setGrade("F");
+        rs2.setGradePoint(bd("0.00"));
+        rs2.setPassed(false);
+
+        when(resultRepository.findAllForExam(7L)).thenReturn(List.of(r1, r2));
+        when(resultSubjectRepository.findAllForExam(7L)).thenReturn(List.of(rs1, rs2));
+
+        var analysis = service.analyze(admin, 7L, null);
+        assertEquals(2, analysis.totalStudents());
+        assertEquals(1, analysis.passedCount());
+        assertEquals(1, analysis.failedCount());
+        assertEquals(0, bd("50.00").compareTo(analysis.passRate()));
+        assertEquals(1, analysis.subjectAnalysis().size());
+        assertEquals(1, analysis.subjectAnalysis().get(0).appearedCount());
+        assertEquals(1, analysis.subjectAnalysis().get(0).absentCount());
     }
 }

@@ -2,11 +2,14 @@ package com.sms.studentmanagement.service;
 
 import com.sms.studentmanagement.config.ResultProperties;
 import com.sms.studentmanagement.dto.ExamDtos.ExamResponse;
+import com.sms.studentmanagement.dto.ResultDtos.ExamResultAnalysis;
+import com.sms.studentmanagement.dto.ResultDtos.GradeDistributionRow;
 import com.sms.studentmanagement.dto.ResultDtos.MissingMark;
 import com.sms.studentmanagement.dto.ResultDtos.PublishResult;
 import com.sms.studentmanagement.dto.ResultDtos.ResultPreview;
 import com.sms.studentmanagement.dto.ResultDtos.ResultRow;
 import com.sms.studentmanagement.dto.ResultDtos.ResultSubjectRow;
+import com.sms.studentmanagement.dto.ResultDtos.SubjectAnalysisRow;
 import com.sms.studentmanagement.entity.Enrollment;
 import com.sms.studentmanagement.entity.EnrollmentStatus;
 import com.sms.studentmanagement.entity.Exam;
@@ -167,6 +170,95 @@ public class ResultService {
                 .map(r -> storedRow(r, subjectsByResult.getOrDefault(r.getId(), List.of())))
                 .sorted(rowOrder(sectionId != null))
                 .toList();
+    }
+
+    // ---------- ফলাফল বিশ্লেষণ (Result Analysis) ----------
+    @Transactional(readOnly = true)
+    public ExamResultAnalysis analyze(Actor actor, Long examId, Long sectionId) {
+        List<ResultRow> rows = results(actor, examId, sectionId);
+        if (rows.isEmpty()) {
+            return new ExamResultAnalysis(
+                    0, 0, 0, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, List.of(), List.of());
+        }
+
+        int total = rows.size();
+        int passed = (int) rows.stream().filter(ResultRow::passed).count();
+        int failed = total - passed;
+        BigDecimal passRate = BigDecimal.valueOf(passed * 100.0 / total).setScale(2, RoundingMode.HALF_UP);
+
+        BigDecimal highest = rows.stream()
+                .map(ResultRow::totalMarks)
+                .max(Comparator.naturalOrder())
+                .orElse(BigDecimal.ZERO);
+        BigDecimal lowest = rows.stream()
+                .map(ResultRow::totalMarks)
+                .min(Comparator.naturalOrder())
+                .orElse(BigDecimal.ZERO);
+        BigDecimal gpaSum = rows.stream().map(ResultRow::gpa).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal avgGpa = gpaSum.divide(BigDecimal.valueOf(total), 2, RoundingMode.HALF_UP);
+
+        Map<String, Integer> gradeCounts = new java.util.LinkedHashMap<>();
+        for (GradeBand band : gradeScaleService.currentBands()) {
+            gradeCounts.put(band.grade(), 0);
+        }
+        for (ResultRow row : rows) {
+            gradeCounts.merge(row.grade(), 1, Integer::sum);
+        }
+        List<GradeDistributionRow> gradeDist = gradeCounts.entrySet().stream()
+                .map(entry -> new GradeDistributionRow(
+                        entry.getKey(),
+                        entry.getValue(),
+                        BigDecimal.valueOf(entry.getValue() * 100.0 / total).setScale(2, RoundingMode.HALF_UP)))
+                .toList();
+
+        List<ExamSubject> subjects = examSubjectRepository.findAllWithSubject(examId);
+        Map<Long, List<ResultSubjectRow>> bySubject = new HashMap<>();
+        for (ResultRow row : rows) {
+            for (ResultSubjectRow sub : row.subjects()) {
+                bySubject.computeIfAbsent(sub.examSubjectId(), k -> new ArrayList<>()).add(sub);
+            }
+        }
+
+        List<SubjectAnalysisRow> subjectAnalysis = new ArrayList<>();
+        for (ExamSubject es : subjects) {
+            List<ResultSubjectRow> list = bySubject.getOrDefault(es.getId(), List.of());
+            if (list.isEmpty()) {
+                continue;
+            }
+            int absentCount = (int) list.stream().filter(ResultSubjectRow::absent).count();
+            int appeared = list.size() - absentCount;
+            int subPassed = (int) list.stream().filter(ResultSubjectRow::passed).count();
+            int subFailed = list.size() - subPassed;
+            BigDecimal subPassRate = BigDecimal.valueOf(subPassed * 100.0 / list.size())
+                    .setScale(2, RoundingMode.HALF_UP);
+            BigDecimal subHighest = list.stream()
+                    .filter(s -> !s.absent() && s.marks() != null)
+                    .map(ResultSubjectRow::marks)
+                    .max(Comparator.naturalOrder())
+                    .orElse(BigDecimal.ZERO);
+            BigDecimal subSum = list.stream()
+                    .filter(s -> !s.absent() && s.marks() != null)
+                    .map(ResultSubjectRow::marks)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal subAvg = appeared > 0
+                    ? subSum.divide(BigDecimal.valueOf(appeared), 2, RoundingMode.HALF_UP)
+                    : BigDecimal.ZERO;
+            subjectAnalysis.add(new SubjectAnalysisRow(
+                    es.getId(),
+                    es.getSubject().getName(),
+                    es.isOptional(),
+                    es.getFullMarks(),
+                    appeared,
+                    absentCount,
+                    subPassed,
+                    subFailed,
+                    subPassRate,
+                    subHighest,
+                    subAvg));
+        }
+
+        return new ExamResultAnalysis(
+                total, passed, failed, passRate, highest, lowest, avgGpa, gradeDist, subjectAnalysis);
     }
 
     // ---------- ভেতরের হিসাব ----------

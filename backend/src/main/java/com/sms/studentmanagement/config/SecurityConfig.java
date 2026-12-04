@@ -74,7 +74,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/marks/**").hasAnyRole("ADMIN", "TEACHER")
                         // ৪খ) রেজাল্ট প্রিভিউ ও প্রকাশ: শুধু Admin। প্রকাশিত ফল: Admin ও Teacher (নিজের সেকশন)
                         .requestMatchers("/api/exams/*/preview", "/api/exams/*/publish").hasRole("ADMIN")
-                        .requestMatchers("/api/exams/*/results").hasAnyRole("ADMIN", "TEACHER")
+                        .requestMatchers("/api/exams/*/results", "/api/exams/*/analysis").hasAnyRole("ADMIN", "TEACHER")
                         .requestMatchers("/api/documents/students/*/photo").authenticated()
                         .requestMatchers("/api/documents/due-list", "/api/documents/invoices/*/receipt-bundle")
                         .hasAnyRole("ADMIN", "ACCOUNTANT", "STAFF")

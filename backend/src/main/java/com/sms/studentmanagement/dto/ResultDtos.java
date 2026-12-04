@@ -44,4 +44,33 @@ public final class ResultDtos {
 
     public record PublishResult(int students, int passed, int failed) {
     }
+
+    public record GradeDistributionRow(String grade, int count, BigDecimal percentage) {
+    }
+
+    public record SubjectAnalysisRow(
+            Long examSubjectId,
+            String subjectName,
+            boolean optional,
+            BigDecimal fullMarks,
+            int appearedCount,
+            int absentCount,
+            int passedCount,
+            int failedCount,
+            BigDecimal passRate,
+            BigDecimal highestMarks,
+            BigDecimal averageMarks) {
+    }
+
+    public record ExamResultAnalysis(
+            int totalStudents,
+            int passedCount,
+            int failedCount,
+            BigDecimal passRate,
+            BigDecimal highestTotal,
+            BigDecimal lowestTotal,
+            BigDecimal averageGpa,
+            List<GradeDistributionRow> gradeDistribution,
+            List<SubjectAnalysisRow> subjectAnalysis) {
+    }
 }

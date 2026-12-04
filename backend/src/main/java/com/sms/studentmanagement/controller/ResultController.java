@@ -1,5 +1,6 @@
 package com.sms.studentmanagement.controller;
 
+import com.sms.studentmanagement.dto.ResultDtos.ExamResultAnalysis;
 import com.sms.studentmanagement.dto.ResultDtos.PublishResult;
 import com.sms.studentmanagement.dto.ResultDtos.ResultPreview;
 import com.sms.studentmanagement.dto.ResultDtos.ResultRow;
@@ -38,5 +39,11 @@ public class ResultController {
     public List<ResultRow> results(
             Authentication authentication, @PathVariable Long id, @RequestParam(required = false) Long sectionId) {
         return service.results(Actor.from(authentication), id, sectionId);
+    }
+
+    @GetMapping("/{id}/analysis")
+    public ExamResultAnalysis analysis(
+            Authentication authentication, @PathVariable Long id, @RequestParam(required = false) Long sectionId) {
+        return service.analyze(Actor.from(authentication), id, sectionId);
     }
 }
