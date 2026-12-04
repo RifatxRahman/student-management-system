@@ -14,7 +14,7 @@ public interface ExamSubjectRepository extends JpaRepository<ExamSubject, Long> 
             join fetch es.subject sub
             left join fetch es.combinedPairSubject
             where es.exam.id = :examId
-            order by sub.name
+            order by es.subjectOrder asc, sub.name asc
             """)
     List<ExamSubject> findAllWithSubject(@Param("examId") Long examId);
 

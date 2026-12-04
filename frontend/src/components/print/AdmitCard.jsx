@@ -1,4 +1,4 @@
-import { bnNumber, plain, toBanglaDigits } from '../../utils/format.js'
+import { bnNumber, formatDate, plain, toBanglaDigits } from '../../utils/format.js'
 import PrintStudentPhoto from './PrintStudentPhoto.jsx'
 import { parseTemplateConfig } from './printUtils.js'
 
@@ -163,38 +163,51 @@ export default function AdmitCard({ institution, exam, student, subjects = [], t
           </div>
 
           {/* ৩. বিষয় তালিকা টেবিল */}
-          {cfg.showSubjects && subjects.length > 0 && (
-            <div>
-              <p className="mb-1 text-xs font-bold text-[#111414]">
-                {isEn ? 'Exam Subjects' : 'পরীক্ষার বিষয় তালিকা'}
-              </p>
-              <table className="w-full border-collapse text-[11px]">
-                <thead>
-                  <tr className="bg-[#F5F7F7]">
-                    <th className="border border-[#4B5563] px-2 py-1 text-center w-12">ক্রমিক</th>
-                    <th className="border border-[#4B5563] px-2 py-1 text-center w-20">বিষয় কোড</th>
-                    <th className="border border-[#4B5563] px-2 py-1 text-left">বিষয়ের নাম</th>
-                    <th className="border border-[#4B5563] px-2 py-1 text-center w-20">পূর্ণমান</th>
-                    <th className="border border-[#4B5563] px-2 py-1 text-center w-36">কক্ষ পরিদর্শকের স্বাক্ষর</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {subjects.map((sub, idx) => (
-                    <tr key={sub.id || idx}>
-                      <td className="border border-[#4B5563] px-2 py-1 text-center num">{idx + 1}</td>
-                      <td className="border border-[#4B5563] px-2 py-1 text-center num">{sub.subjectCode || '—'}</td>
-                      <td className="border border-[#4B5563] px-2 py-1 font-medium">
-                        {sub.subjectName}
-                        {sub.optional ? ' (ঐচ্ছিক)' : ''}
-                      </td>
-                      <td className="border border-[#4B5563] px-2 py-1 text-center num">{fmtNum(sub.fullMarks)}</td>
-                      <td className="border border-[#4B5563] px-2 py-1"></td>
+          {cfg.showSubjects && subjects.length > 0 && (() => {
+            const hasSchedule = subjects.some((s) => s.examDate || s.examTime)
+            return (
+              <div>
+                <p className="mb-1 text-xs font-bold text-[#111414]">
+                  {isEn ? 'Exam Subjects' : 'পরীক্ষার বিষয় তালিকা'}
+                </p>
+                <table className="w-full border-collapse text-[11px]">
+                  <thead>
+                    <tr className="bg-[#F5F7F7]">
+                      <th className="border border-[#4B5563] px-2 py-1 text-center w-12">ক্রমিক</th>
+                      <th className="border border-[#4B5563] px-2 py-1 text-center w-20">বিষয় কোড</th>
+                      <th className="border border-[#4B5563] px-2 py-1 text-left">বিষয়ের নাম</th>
+                      {hasSchedule && (
+                        <th className="border border-[#4B5563] px-2 py-1 text-center w-32">তারিখ ও সময়</th>
+                      )}
+                      <th className="border border-[#4B5563] px-2 py-1 text-center w-20">পূর্ণমান</th>
+                      <th className="border border-[#4B5563] px-2 py-1 text-center w-36">কক্ষ পরিদর্শকের স্বাক্ষর</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+                  </thead>
+                  <tbody>
+                    {subjects.map((sub, idx) => (
+                      <tr key={sub.id || idx}>
+                        <td className="border border-[#4B5563] px-2 py-1 text-center num">{idx + 1}</td>
+                        <td className="border border-[#4B5563] px-2 py-1 text-center num">{sub.subjectCode || '—'}</td>
+                        <td className="border border-[#4B5563] px-2 py-1 font-medium">
+                          {sub.subjectName}
+                          {sub.optional ? ' (ঐচ্ছিক)' : ''}
+                        </td>
+                        {hasSchedule && (
+                          <td className="border border-[#4B5563] px-2 py-1 text-center num text-[10px]">
+                            {sub.examDate ? formatDate(sub.examDate) : ''}
+                            {sub.examTime ? (sub.examDate ? ` · ${sub.examTime}` : sub.examTime) : ''}
+                            {!sub.examDate && !sub.examTime ? '—' : ''}
+                          </td>
+                        )}
+                        <td className="border border-[#4B5563] px-2 py-1 text-center num">{fmtNum(sub.fullMarks)}</td>
+                        <td className="border border-[#4B5563] px-2 py-1"></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )
+          })()}
 
           {/* ৪. জরুরি নির্দেশাবলী */}
           {cfg.showInstructions && instructionLines.length > 0 && (

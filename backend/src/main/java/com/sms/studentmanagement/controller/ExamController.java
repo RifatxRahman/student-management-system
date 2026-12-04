@@ -3,6 +3,7 @@ package com.sms.studentmanagement.controller;
 import com.sms.studentmanagement.dto.ExamDtos.ExamDetail;
 import com.sms.studentmanagement.dto.ExamDtos.ExamRequest;
 import com.sms.studentmanagement.dto.ExamDtos.ExamResponse;
+import com.sms.studentmanagement.dto.ExamDtos.ExamSubjectOrderRequest;
 import com.sms.studentmanagement.dto.ExamDtos.ExamSubjectRequest;
 import com.sms.studentmanagement.dto.ExamDtos.ExamSubjectUpdateRequest;
 import com.sms.studentmanagement.dto.ExamDtos.ExamUpdateRequest;
@@ -74,6 +75,12 @@ public class ExamController {
     @DeleteMapping("/subjects/{examSubjectId}")
     public ExamDetail removeSubject(@PathVariable Long examSubjectId) {
         return service.removeSubject(examSubjectId);
+    }
+
+    @PutMapping("/{id}/subjects/order")
+    public ExamDetail updateSubjectOrder(
+            @PathVariable Long id, @Valid @RequestBody ExamSubjectOrderRequest request) {
+        return service.updateSubjectOrder(id, request);
     }
 
     @PostMapping("/{id}/lock")

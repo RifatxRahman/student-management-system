@@ -3,6 +3,7 @@ package com.sms.studentmanagement.service;
 import com.sms.studentmanagement.dto.ExamDtos.ExamDetail;
 import com.sms.studentmanagement.dto.ExamDtos.ExamRequest;
 import com.sms.studentmanagement.dto.ExamDtos.ExamResponse;
+import com.sms.studentmanagement.dto.ExamDtos.ExamSubjectOrderRequest;
 import com.sms.studentmanagement.dto.ExamDtos.ExamSubjectRequest;
 import com.sms.studentmanagement.dto.ExamDtos.ExamSubjectResponse;
 import com.sms.studentmanagement.dto.ExamDtos.ExamSubjectUpdateRequest;
@@ -25,6 +26,7 @@ import com.sms.studentmanagement.repository.SubjectRepository;
 import com.sms.studentmanagement.util.Changes;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -66,6 +68,9 @@ public class ExamService {
     @Transactional
     public ExamDetail setLocked(Long id, boolean lock) {
         Exam exam = findExam(id);
+        if (exam.getSession().isLocked()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "এই শিক্ষাবর্ষ লক করা আছে; পরীক্ষা আনলক/পরিবর্তন করা যাবে না");
+        }
         if (exam.isLocked() == lock) {
             return detail(exam);
         }
@@ -81,11 +86,15 @@ public class ExamService {
     public ExamDetail create(ExamRequest request) {
         AcademicSession session = sessionRepository.findById(request.sessionId())
                 .orElseThrow(() -> new NotFoundException("সেশন পাওয়া যায়নি"));
+        if (session.isLocked()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "এই শিক্ষাবর্ষ লক করা আছে; নতুন পরীক্ষা তৈরি করা যাবে না");
+        }
         SchoolClass schoolClass = classRepository.findById(request.classId())
                 .orElseThrow(() -> new NotFoundException("ক্লাস পাওয়া যায়নি"));
         if (!schoolClass.isActive()) {
             throw bad("নিষ্ক্রিয় ক্লাসের জন্য পরীক্ষা বানানো যায় না");
         }
+        validateDates(request.startDate(), request.endDate());
         String name = request.name().trim();
         if (examRepository.existsBySessionIdAndSchoolClassIdAndName(session.getId(), schoolClass.getId(), name)) {
             throw conflict("এই সেশনে এই ক্লাসে একই নামের পরীক্ষা আগে থেকেই আছে");
@@ -97,6 +106,8 @@ public class ExamService {
         exam.setName(name);
         exam.setExamType(request.type());
         exam.setStatus(ExamStatus.DRAFT);
+        exam.setStartDate(request.startDate());
+        exam.setEndDate(request.endDate());
         examRepository.save(exam);
 
         int copied = 0;
@@ -107,7 +118,24 @@ public class ExamService {
             for (int i = 0; i < classSubjects.size(); i++) {
                 com.sms.studentmanagement.entity.ClassSubject cs = classSubjects.get(i);
                 if (cs.getSubject().isActive()) {
-                    rows.add(newExamSubject(exam, cs.getSubject(), DEFAULT_FULL_MARKS, DEFAULT_PASS_MARKS, false));
+                    BigDecimal full = cs.getFullMarks() != null ? cs.getFullMarks() : DEFAULT_FULL_MARKS;
+                    BigDecimal pass = cs.getPassMarks() != null ? cs.getPassMarks() : DEFAULT_PASS_MARKS;
+                    boolean opt = "OPTIONAL".equalsIgnoreCase(cs.getSubjectType());
+                    ExamSubject es = newExamSubject(exam, cs.getSubject(), full, pass, opt);
+                    es.setSubjectOrder(cs.getSubjectOrder());
+                    es.setCqPass(cs.getCqPass());
+                    es.setMcqPass(cs.getMcqPass());
+                    es.setPracticalPass(cs.getPracticalPass());
+                    es.setCombinedPairSubject(cs.getCombinedPairSubject());
+                    if (cs.getCqFull() != null || cs.getMcqFull() != null || cs.getPracticalFull() != null) {
+                        BigDecimal sum = zeroIfNull(cs.getCqFull())
+                                .add(zeroIfNull(cs.getMcqFull()))
+                                .add(zeroIfNull(cs.getPracticalFull()));
+                        if (sum.compareTo(full) == 0) {
+                            applyComponents(es, true, cs.getMcqFull(), cs.getCqFull(), null, cs.getPracticalFull());
+                        }
+                    }
+                    rows.add(es);
                 }
             }
             examSubjectRepository.saveAll(rows);
@@ -130,11 +158,17 @@ public class ExamService {
             throw conflict("এই সেশনে এই ক্লাসে একই নামের পরীক্ষা আগে থেকেই আছে");
         }
 
+        validateDates(request.startDate(), request.endDate());
+
         Changes changes = new Changes()
                 .track("নাম", exam.getName(), name)
-                .track("ধরন", exam.getExamType(), request.type());
+                .track("ধরন", exam.getExamType(), request.type())
+                .track("শুরু", exam.getStartDate(), request.startDate())
+                .track("শেষ", exam.getEndDate(), request.endDate());
         exam.setName(name);
         exam.setExamType(request.type());
+        exam.setStartDate(request.startDate());
+        exam.setEndDate(request.endDate());
         if (!changes.isEmpty()) {
             auditService.log("EXAM_UPDATED", "EXAM", exam.getId(), name + " | " + changes.describe());
         }
@@ -174,6 +208,9 @@ public class ExamService {
                 request.mcqFull(), request.cqFull(), request.caFull(), request.practicalFull());
 
         ExamSubject es = newExamSubject(exam, subject, request.fullMarks(), request.passMarks(), request.optional());
+        es.setSubjectOrder(request.subjectOrder() != null ? request.subjectOrder() : 0);
+        es.setExamDate(request.examDate());
+        es.setExamTime(request.examTime() != null && !request.examTime().isBlank() ? request.examTime().trim() : null);
         applyComponents(es, request.hasComponents(),
                 request.mcqFull(), request.cqFull(), request.caFull(), request.practicalFull());
         examSubjectRepository.save(es);
@@ -205,6 +242,13 @@ public class ExamService {
         examSubject.setFullMarks(request.fullMarks());
         examSubject.setPassMarks(request.passMarks());
         examSubject.setOptional(request.optional());
+        if (request.subjectOrder() != null) {
+            examSubject.setSubjectOrder(request.subjectOrder());
+        }
+        examSubject.setExamDate(request.examDate());
+        examSubject.setExamTime(request.examTime() != null && !request.examTime().isBlank()
+                ? request.examTime().trim()
+                : null);
         applyComponents(examSubject, request.hasComponents(),
                 request.mcqFull(), request.cqFull(), request.caFull(), request.practicalFull());
         if (!changes.isEmpty()) {
@@ -224,6 +268,32 @@ public class ExamService {
         }
         examSubjectRepository.delete(examSubject);
         auditService.log("EXAM_SUBJECT_REMOVED", "EXAM", exam.getId(), examSubject.getSubject().getName());
+        return detail(exam);
+    }
+
+    @Transactional
+    public ExamDetail updateSubjectOrder(Long examId, ExamSubjectOrderRequest request) {
+        Exam exam = findExam(examId);
+        if (exam.getSession().isLocked()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "এই শিক্ষাবর্ষ লক করা আছে; ক্রম পরিবর্তন করা যাবে না");
+        }
+        if (exam.isLocked()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "পরীক্ষাটি লক করা আছে; পরিবর্তন করতে আগে আনলক করুন");
+        }
+        List<ExamSubject> existing = examSubjectRepository.findAllWithSubject(examId);
+        java.util.Map<Long, ExamSubject> byId = new java.util.HashMap<>();
+        for (ExamSubject es : existing) {
+            byId.put(es.getId(), es);
+        }
+        List<Long> ids = request.examSubjectIds();
+        for (int i = 0; i < ids.size(); i++) {
+            ExamSubject es = byId.get(ids.get(i));
+            if (es != null) {
+                es.setSubjectOrder(i + 1);
+            }
+        }
+        examSubjectRepository.saveAll(existing);
+        auditService.log("EXAM_SUBJECT_ORDER_UPDATED", "EXAM", examId, ids.size() + "টি বিষয়ের ক্রম হালনাগাদ");
         return detail(exam);
     }
 
@@ -264,8 +334,20 @@ public class ExamService {
     }
 
     private static void requireDraft(Exam exam) {
+        if (exam.getSession().isLocked()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "এই শিক্ষাবর্ষ লক করা আছে; পরীক্ষা পরিবর্তন করা যাবে না");
+        }
+        if (exam.isLocked()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "পরীক্ষাটি লক করা আছে; পরিবর্তন করতে আগে আনলক করুন");
+        }
         if (exam.getStatus() != ExamStatus.DRAFT) {
             throw conflict("প্রকাশিত পরীক্ষা আর বদলানো যায় না");
+        }
+    }
+
+    private static void validateDates(LocalDate startDate, LocalDate endDate) {
+        if (startDate != null && endDate != null && endDate.isBefore(startDate)) {
+            throw bad("শেষ তারিখ শুরুর তারিখের আগে হতে পারে না");
         }
     }
 

@@ -10,7 +10,15 @@ import { Alert, Modal, SelectField, TextField } from './ui.jsx'
 export function ExamCreateModal({ onDone, onClose }) {
   const sessions = useQuery('/api/sessions')
   const classes = useQuery('/api/classes')
-  const [values, setValues] = useState({ sessionId: '', classId: '', name: '', type: 'MIDTERM', copySubjects: true })
+  const [values, setValues] = useState({
+    sessionId: '',
+    classId: '',
+    name: '',
+    type: 'MIDTERM',
+    copySubjects: true,
+    startDate: '',
+    endDate: '',
+  })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -45,6 +53,8 @@ export function ExamCreateModal({ onDone, onClose }) {
           name: values.name.trim(),
           type: values.type,
           copySubjects: values.copySubjects,
+          startDate: values.startDate || null,
+          endDate: values.endDate || null,
         },
       })
       onDone(detail)
@@ -69,6 +79,10 @@ export function ExamCreateModal({ onDone, onClose }) {
           required
         />
         <SelectField label="ধরন" options={EXAM_TYPE_OPTIONS} value={values.type} onChange={change('type')} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TextField label="শুরুর তারিখ (ঐচ্ছিক)" type="date" value={values.startDate} onChange={change('startDate')} />
+          <TextField label="শেষের তারিখ (ঐচ্ছিক)" type="date" value={values.endDate} onChange={change('endDate')} />
+        </div>
         <label className="flex items-start gap-2 text-sm text-[var(--ink-secondary)] cursor-pointer">
           <input
             type="checkbox"
@@ -91,11 +105,21 @@ export function ExamCreateModal({ onDone, onClose }) {
 const EDIT_FIELDS = [
   { name: 'name', label: 'পরীক্ষার নাম', required: true },
   { name: 'type', label: 'ধরন', required: true, options: EXAM_TYPE_OPTIONS },
+  { name: 'startDate', label: 'শুরুর তারিখ (ঐচ্ছিক)', type: 'date' },
+  { name: 'endDate', label: 'শেষের তারিখ (ঐচ্ছিক)', type: 'date' },
 ]
 
 export function ExamEditModal({ exam, onDone, onClose }) {
   async function save(values) {
-    await api(`/api/exams/${exam.id}`, { method: 'PUT', body: { name: values.name.trim(), type: values.type } })
+    await api(`/api/exams/${exam.id}`, {
+      method: 'PUT',
+      body: {
+        name: values.name.trim(),
+        type: values.type,
+        startDate: values.startDate || null,
+        endDate: values.endDate || null,
+      },
+    })
     onDone()
   }
 
@@ -103,7 +127,12 @@ export function ExamEditModal({ exam, onDone, onClose }) {
     <Modal title="পরীক্ষা সম্পাদনা" onClose={onClose}>
       <EntityForm
         fields={EDIT_FIELDS}
-        initial={{ name: exam.name, type: exam.type }}
+        initial={{
+          name: exam.name,
+          type: exam.type,
+          startDate: exam.startDate || '',
+          endDate: exam.endDate || '',
+        }}
         submitLabel="সংরক্ষণ করুন"
         onSubmit={save}
         onCancel={onClose}
@@ -125,6 +154,9 @@ export function SubjectAddModal({ exam, existingSubjectIds, onDone, onClose }) {
     cqFull: '70',
     caFull: '0',
     practicalFull: '0',
+    subjectOrder: '0',
+    examDate: '',
+    examTime: '',
   })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -196,6 +228,9 @@ export function SubjectAddModal({ exam, existingSubjectIds, onDone, onClose }) {
           cqFull: values.hasComponents ? Number(values.cqFull || 0) : null,
           caFull: values.hasComponents ? Number(values.caFull || 0) : null,
           practicalFull: values.hasComponents ? Number(values.practicalFull || 0) : null,
+          subjectOrder: values.subjectOrder !== '' ? Number(values.subjectOrder) : 0,
+          examDate: values.examDate || null,
+          examTime: values.examTime.trim() || null,
         },
       })
       onDone()
@@ -241,6 +276,11 @@ export function SubjectAddModal({ exam, existingSubjectIds, onDone, onClose }) {
           <TextField label="ফুল মার্কস" type="number" min="0.01" step="0.01" value={values.fullMarks} onChange={change('fullMarks')} required />
           <TextField label="পাস মার্কস" type="number" min="0" step="0.01" value={values.passMarks} onChange={change('passMarks')} required />
         </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <TextField label="ক্রম (Subject Order)" type="number" min="0" value={values.subjectOrder} onChange={change('subjectOrder')} />
+          <TextField label="পরীক্ষার তারিখ (ঐচ্ছিক)" type="date" value={values.examDate} onChange={change('examDate')} />
+          <TextField label="সময় (ঐচ্ছিক)" placeholder="১০:০০–০১:০০" value={values.examTime} onChange={change('examTime')} />
+        </div>
         <label className="flex items-center gap-2 text-sm text-[var(--ink-secondary)] cursor-pointer">
           <input
             type="checkbox"
@@ -267,6 +307,9 @@ export function SubjectEditModal({ subject, onDone, onClose }) {
     cqFull: String(Number(subject.cqFull ?? 70)),
     caFull: String(Number(subject.caFull ?? 0)),
     practicalFull: String(Number(subject.practicalFull ?? 0)),
+    subjectOrder: String(subject.subjectOrder ?? 0),
+    examDate: subject.examDate || '',
+    examTime: subject.examTime || '',
   })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -315,6 +358,9 @@ export function SubjectEditModal({ subject, onDone, onClose }) {
           cqFull: values.hasComponents ? Number(values.cqFull || 0) : null,
           caFull: values.hasComponents ? Number(values.caFull || 0) : null,
           practicalFull: values.hasComponents ? Number(values.practicalFull || 0) : null,
+          subjectOrder: values.subjectOrder !== '' ? Number(values.subjectOrder) : 0,
+          examDate: values.examDate || null,
+          examTime: values.examTime.trim() || null,
         },
       })
       onDone()
@@ -348,6 +394,11 @@ export function SubjectEditModal({ subject, onDone, onClose }) {
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField label="ফুল মার্কস" type="number" min="0.01" step="0.01" value={values.fullMarks} onChange={change('fullMarks')} required />
           <TextField label="পাস মার্কস" type="number" min="0" step="0.01" value={values.passMarks} onChange={change('passMarks')} required />
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <TextField label="ক্রম (Subject Order)" type="number" min="0" value={values.subjectOrder} onChange={change('subjectOrder')} />
+          <TextField label="পরীক্ষার তারিখ (ঐচ্ছিক)" type="date" value={values.examDate} onChange={change('examDate')} />
+          <TextField label="সময় (ঐচ্ছিক)" placeholder="১০:০০–০১:০০" value={values.examTime} onChange={change('examTime')} />
         </div>
         <label className="flex items-center gap-2 text-sm text-[var(--ink-secondary)] cursor-pointer">
           <input

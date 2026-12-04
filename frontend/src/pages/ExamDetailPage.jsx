@@ -6,7 +6,7 @@ import { ExamEditModal, SubjectAddModal, SubjectEditModal } from '../components/
 import { ConfirmModal } from '../components/extra.jsx'
 import { Alert, Badge, Button, Card, EmptyState, LoadState, PageHeader, Table, Td } from '../components/ui.jsx'
 import { useQuery } from '../hooks/useQuery.js'
-import { examStatusInfo, examTypeLabel, plain } from '../utils/format.js'
+import { examStatusInfo, examTypeLabel, formatDate, plain } from '../utils/format.js'
 
 export default function ExamDetailPage() {
   const { id } = useParams()
@@ -17,10 +17,11 @@ export default function ExamDetailPage() {
   const targets = useQuery(`/api/marks/targets?examId=${id}`)
   const progress = useQuery(`/api/marks/progress?examId=${id}`)
   const [modal, setModal] = useState(null) // { type, ...তথ্য }
+  const [orderBusy, setOrderBusy] = useState(false)
 
   const exam = data?.exam
   const isDraft = exam?.status === 'DRAFT'
-  const canEdit = isAdmin && isDraft
+  const canEdit = isAdmin && isDraft && !exam?.locked
 
   // মার্কস এন্ট্রির তালিকা সেকশন ধরে ধরে সাজানো
   const groups = []
@@ -54,6 +55,25 @@ export default function ExamDetailPage() {
     reload()
   }
 
+  async function moveSubject(index, dir) {
+    if (!data?.subjects || orderBusy) return
+    const nextIdx = index + dir
+    if (nextIdx < 0 || nextIdx >= data.subjects.length) return
+    const reordered = data.subjects.slice()
+    const [moved] = reordered.splice(index, 1)
+    reordered.splice(nextIdx, 0, moved)
+    setOrderBusy(true)
+    try {
+      await api(`/api/exams/${id}/subjects/order`, {
+        method: 'PUT',
+        body: { examSubjectIds: reordered.map((s) => s.id) },
+      })
+      reload()
+    } finally {
+      setOrderBusy(false)
+    }
+  }
+
   return (
     <>
       <div className="mb-3">
@@ -67,7 +87,9 @@ export default function ExamDetailPage() {
           <>
             <PageHeader
               title={exam.name}
-              subtitle={`${exam.className} · ${exam.sessionName} · ${examTypeLabel(exam.type)}`}
+              subtitle={`${exam.className} · ${exam.sessionName} · ${examTypeLabel(exam.type)}${
+                exam.startDate ? ` · ${formatDate(exam.startDate)}${exam.endDate ? ` – ${formatDate(exam.endDate)}` : ''}` : ''
+              }`}
               action={
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge tone={examStatusInfo(exam.status).tone}>{examStatusInfo(exam.status).label}</Badge>
@@ -113,6 +135,14 @@ export default function ExamDetailPage() {
               }
             />
 
+            {exam.locked && (
+              <div className="mb-4">
+                <Alert>
+                  পরীক্ষাটি লক করা আছে। এই অবস্থায় বিষয়, তারিখ বা নম্বর পরিবর্তন করা যাবে না; পরিবর্তন করতে আগে আনলক করুন।
+                </Alert>
+              </div>
+            )}
+
             {!isDraft && (
               <div className="mb-4">
                 <Alert type="info">
@@ -138,11 +168,42 @@ export default function ExamDetailPage() {
                 {data.subjects.length === 0 ? (
                   <EmptyState>এখনো কোনো বিষয় যোগ হয়নি।</EmptyState>
                 ) : (
-                  <Table headers={['বিষয়', 'কোড', 'ফুল মার্কস', 'পাস মার্কস', 'ধরন', canEdit ? 'কাজ' : '']}>
-                    {data.subjects.map((subject) => (
+                  <Table headers={['ক্রম', 'বিষয়', 'কোড', 'তারিখ ও সময়', 'ফুল মার্কস', 'পাস মার্কস', 'ধরন', canEdit ? 'কাজ' : '']}>
+                    {data.subjects.map((subject, index) => (
                       <tr key={subject.id}>
+                        <Td className="num text-xs">
+                          <div className="flex items-center gap-1">
+                            <span>{subject.subjectOrder || index + 1}</span>
+                            {canEdit && (
+                              <span className="inline-flex flex-col leading-none">
+                                <button
+                                  type="button"
+                                  disabled={orderBusy || index === 0}
+                                  onClick={() => moveSubject(index, -1)}
+                                  className="text-[10px] text-muted hover:text-primary disabled:opacity-30 cursor-pointer"
+                                  aria-label="উপরে নিন"
+                                >
+                                  ▲
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={orderBusy || index === data.subjects.length - 1}
+                                  onClick={() => moveSubject(index, 1)}
+                                  className="text-[10px] text-muted hover:text-primary disabled:opacity-30 cursor-pointer"
+                                  aria-label="নিচে নিন"
+                                >
+                                  ▼
+                                </button>
+                              </span>
+                            )}
+                          </div>
+                        </Td>
                         <Td className="font-medium text-[var(--ink-primary)]">{subject.subjectName}</Td>
                         <Td className="font-mono text-xs">{subject.subjectCode}</Td>
+                        <Td className="num text-xs text-muted">
+                          {subject.examDate ? formatDate(subject.examDate) : '—'}
+                          {subject.examTime && <span className="block">{subject.examTime}</span>}
+                        </Td>
                         <Td>
                           {plain(subject.fullMarks)}
                           {subject.hasComponents && (
