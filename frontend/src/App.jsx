@@ -96,6 +96,30 @@ export default function App() {
         }
       />
       <Route
+        path="/exams/tabulation"
+        element={
+          <Only roles={ATTENDANCE_ROLES}>
+            <ResultSheetPage />
+          </Only>
+        }
+      />
+      <Route
+        path="/exams/admit-cards"
+        element={
+          <Only roles={ATTENDANCE_ROLES}>
+            <AdmitCardPage />
+          </Only>
+        }
+      />
+      <Route
+        path="/exams/seat-plans"
+        element={
+          <Only roles={ATTENDANCE_ROLES}>
+            <SeatPlanPage />
+          </Only>
+        }
+      />
+      <Route
         path="/exams/:examId/result-sheet"
         element={
           <Only roles={ATTENDANCE_ROLES}>
@@ -202,6 +226,22 @@ export default function App() {
           }
         />
         <Route path="exams" element={<ExamsPage />} />
+        <Route
+          path="exams/marks"
+          element={
+            <Only roles={ATTENDANCE_ROLES}>
+              <MarksEntryPage />
+            </Only>
+          }
+        />
+        <Route
+          path="exams/results"
+          element={
+            <Only roles={ATTENDANCE_ROLES}>
+              <ResultsPage />
+            </Only>
+          }
+        />
         <Route path="exams/:id" element={<ExamDetailPage />} />
         <Route
           path="exams/:examId/marks"

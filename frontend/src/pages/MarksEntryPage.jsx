@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { api } from '../api/client.js'
 import { Alert, Badge, Button, Card, EmptyState, LoadState, PageHeader, SelectField, TextField } from '../components/ui.jsx'
+import { useExamPicker } from '../hooks/useExamPicker.js'
 import { useQuery } from '../hooks/useQuery.js'
 import { examStatusInfo, plain } from '../utils/format.js'
 
@@ -541,13 +542,14 @@ function MarksEditor({ sheet, onSaved }) {
 }
 
 export default function MarksEntryPage() {
-  const { examId } = useParams()
+  const { examId: paramExamId } = useParams()
+  const { examId, exams, selectedExamId, setSelectedExamId, examsLoading, hasParam } = useExamPicker(paramExamId)
   const [params, setParams] = useSearchParams()
   const urlSection = params.get('sectionId') ?? ''
   const urlSubject = params.get('subjectId') ?? ''
 
-  const exam = useQuery(`/api/exams/${examId}`)
-  const targets = useQuery(`/api/marks/targets?examId=${examId}`)
+  const exam = useQuery(examId ? `/api/exams/${examId}` : null)
+  const targets = useQuery(examId ? `/api/marks/targets?examId=${examId}` : null)
   const [savedNotice, setSavedNotice] = useState('')
 
   const list = targets.data ?? []
@@ -565,7 +567,9 @@ export default function MarksEntryPage() {
   const subjectId = urlSubject || (subjects.length === 1 ? String(subjects[0].subjectId) : '')
 
   const sheet = useQuery(
-    sectionId && subjectId ? `/api/marks/sheet?examId=${examId}&sectionId=${sectionId}&subjectId=${subjectId}` : null,
+    examId && sectionId && subjectId
+      ? `/api/marks/sheet?examId=${examId}&sectionId=${sectionId}&subjectId=${subjectId}`
+      : null,
   )
 
   function pickSection(nextSection) {
@@ -593,8 +597,8 @@ export default function MarksEntryPage() {
   return (
     <>
       <div className="mb-3">
-        <Link to={`/exams/${examId}`} className="text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors">
-          ← পরীক্ষায় ফিরে যান
+        <Link to={hasParam ? `/exams/${examId}` : '/exams'} className="text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors">
+          ← {hasParam ? 'পরীক্ষায় ফিরে যান' : 'সব পরীক্ষা'}
         </Link>
       </div>
 
@@ -610,7 +614,18 @@ export default function MarksEntryPage() {
       />
 
       <Card className="mb-4 p-4">
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className={`grid gap-3 ${hasParam ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
+          {!hasParam && (
+            <SelectField
+              label="পরীক্ষা"
+              options={exams.map((ex) => ({ value: String(ex.id), label: `${ex.name} (${ex.className} · ${ex.sessionName})` }))}
+              value={selectedExamId}
+              onChange={(event) => {
+                setSelectedExamId(event.target.value)
+                setParams(new URLSearchParams(), { replace: true })
+              }}
+            />
+          )}
           <SelectField
             label="সেকশন"
             options={[{ value: '', label: 'বাছুন' }, ...sections.map((s) => ({ value: s.id, label: s.label }))]}
@@ -636,8 +651,12 @@ export default function MarksEntryPage() {
         </div>
       )}
 
-      <LoadState loading={targets.loading} error={targets.error}>
-        {list.length === 0 ? (
+      <LoadState loading={examsLoading || targets.loading} error={targets.error}>
+        {!examId && !examsLoading ? (
+          <Card>
+            <EmptyState>কোনো পরীক্ষা পাওয়া যায়নি।</EmptyState>
+          </Card>
+        ) : list.length === 0 ? (
           <Card>
             <EmptyState>এই পরীক্ষায় আপনার জন্য কোনো সেকশন-বিষয় নেই।</EmptyState>
           </Card>

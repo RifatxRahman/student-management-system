@@ -1,4 +1,4 @@
-import { NavLink, useLocation, useNavigate } from 'react-router'
+import { NavLink, useNavigate } from 'react-router'
 import { useAuth } from '../auth/useAuth.js'
 import { useTheme } from '../hooks/useTheme.js'
 import { roleLabel } from '../utils/format.js'
@@ -149,7 +149,7 @@ const GROUPS = [
         ),
       },
       {
-        to: '/exams?focus=admit-cards',
+        to: '/exams/admit-cards',
         label: 'প্রবেশপত্র (Admit Card)',
         icon: (
           <svg className="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -158,7 +158,7 @@ const GROUPS = [
         ),
       },
       {
-        to: '/exams?focus=seat-plans',
+        to: '/exams/seat-plans',
         label: 'সিট প্ল্যান ও বেঞ্চ স্লিপ',
         icon: (
           <svg className="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -167,7 +167,7 @@ const GROUPS = [
         ),
       },
       {
-        to: '/exams?focus=marks',
+        to: '/exams/marks',
         label: 'মার্কস এন্ট্রি',
         icon: (
           <svg className="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -176,7 +176,7 @@ const GROUPS = [
         ),
       },
       {
-        to: '/exams?focus=results',
+        to: '/exams/results',
         label: 'ফলাফল ও বিশ্লেষণ',
         icon: (
           <svg className="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -185,7 +185,7 @@ const GROUPS = [
         ),
       },
       {
-        to: '/exams?focus=result-sheet',
+        to: '/exams/tabulation',
         label: 'ট্যাবুলেশন ও মার্কশিট',
         icon: (
           <svg className="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -395,8 +395,6 @@ export default function Sidebar({ open, onClose, collapsed = false, onToggleColl
   const { user, logout } = useAuth()
   const { theme, toggleTheme } = useTheme()
   const navigate = useNavigate()
-  const location = useLocation()
-  const fullLocation = `${location.pathname}${location.search}`
 
   const visibleGroups = user.role === 'GUARDIAN'
     ? [
@@ -503,47 +501,35 @@ export default function Sidebar({ open, onClose, collapsed = false, onToggleColl
                 </p>
               )}
               <div className={group.title && !collapsed ? 'tree-children space-y-0.5' : 'space-y-0.5'}>
-                {group.items.map((item) => {
-                  const hasQuery = item.to.includes('?')
-                  const matchExact = (isActive) => {
-                    if (hasQuery) return fullLocation === item.to
-                    if (item.to === '/exams') return location.pathname === '/exams' && !location.search
-                    return isActive
-                  }
-                  return (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      end={item.end}
-                      onClick={onClose}
-                      title={collapsed ? item.label : undefined}
-                      className={({ isActive }) => {
-                        const active = matchExact(isActive)
-                        return `${group.title && !collapsed ? 'tree-item' : 'rounded-[7px] border border-transparent'} group flex min-h-9 items-center gap-2.5 px-2.5 py-1.5 transition-colors duration-150 focus-ring ${
-                          collapsed ? 'justify-center px-0' : ''
-                        } ${
-                          active
-                            ? group.title && !collapsed
-                              ? 'active'
-                              : 'bg-surface text-[var(--accent)] border-hairline font-semibold'
-                            : 'text-muted hover:bg-[var(--surface-hover)] hover:text-primary font-normal'
-                        }`
-                      }}
-                    >
-                      {({ isActive }) => {
-                        const active = matchExact(isActive)
-                        return (
-                          <>
-                            <span className={`shrink-0 transition-colors ${active ? 'text-[var(--accent)]' : 'text-muted group-hover:text-primary'}`}>
-                              {item.icon}
-                            </span>
-                            {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
-                          </>
-                        )
-                      }}
-                    </NavLink>
-                  )
-                })}
+                {group.items.map((item) => (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.end}
+                    onClick={onClose}
+                    title={collapsed ? item.label : undefined}
+                    className={({ isActive }) =>
+                      `${group.title && !collapsed ? 'tree-item' : 'rounded-[7px] border border-transparent'} group flex min-h-9 items-center gap-2.5 px-2.5 py-1.5 transition-colors duration-150 focus-ring ${
+                        collapsed ? 'justify-center px-0' : ''
+                      } ${
+                        isActive
+                          ? group.title && !collapsed
+                            ? 'active'
+                            : 'bg-surface text-[var(--accent)] border-hairline font-semibold'
+                          : 'text-muted hover:bg-[var(--surface-hover)] hover:text-primary font-normal'
+                      }`
+                    }
+                  >
+                    {({ isActive }) => (
+                      <>
+                        <span className={`shrink-0 transition-colors ${isActive ? 'text-[var(--accent)]' : 'text-muted group-hover:text-primary'}`}>
+                          {item.icon}
+                        </span>
+                        {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
+                      </>
+                    )}
+                  </NavLink>
+                ))}
               </div>
             </div>
           ))}

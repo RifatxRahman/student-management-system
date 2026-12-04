@@ -3,6 +3,7 @@ import { useParams, useSearchParams } from 'react-router'
 import PrintFrame from '../components/print/PrintFrame.jsx'
 import { parseTemplateConfig, useInstitutionAssets } from '../components/print/printUtils.js'
 import { Card, EmptyState, LoadState } from '../components/ui.jsx'
+import { useExamPicker } from '../hooks/useExamPicker.js'
 import { useQuery } from '../hooks/useQuery.js'
 import { bnNumber, examTypeLabel, plain, toBanglaDigits } from '../utils/format.js'
 
@@ -18,9 +19,12 @@ const DEFAULT_CFG = {
   rightSignatureLabel: 'অধ্যক্ষের স্বাক্ষর',
 }
 
-// ঠিকানা: /exams/{পরীক্ষার নম্বর}/result-sheet?sectionId=..
+// ঠিকানা: /exams/{পরীক্ষার নম্বর}/result-sheet?sectionId=.. অথবা /exams/tabulation
 export default function ResultSheetPage() {
-  const { examId } = useParams()
+  const { examId: paramExamId } = useParams()
+  const { examId, exams, selectedExamId, setSelectedExamId, examsLoading, hasParam } = useExamPicker(paramExamId, {
+    preferPublished: true,
+  })
   const [params] = useSearchParams()
   const sectionId = params.get('sectionId')
 
@@ -34,8 +38,8 @@ export default function ResultSheetPage() {
   if (sectionId) queryParams.set('sectionId', sectionId)
   if (selectedInstitutionId) queryParams.set('institutionId', selectedInstitutionId)
 
-  const exam = useQuery(`/api/exams/${examId}`)
-  const bundle = useQuery(`/api/documents/exams/${examId}/marksheet-bundle?${queryParams.toString()}`)
+  const exam = useQuery(examId ? `/api/exams/${examId}` : null)
+  const bundle = useQuery(examId ? `/api/documents/exams/${examId}/marksheet-bundle?${queryParams.toString()}` : null)
 
   const activeInstId = selectedInstitutionId || bundle.data?.institution?.id || ''
   const templates = useQuery(
@@ -80,6 +84,22 @@ export default function ResultSheetPage() {
 
   const toolbarExtra = (
     <div className="flex flex-wrap items-center gap-4 text-xs">
+      {!hasParam && (
+        <label className="flex items-center gap-2">
+          <span className="font-semibold text-primary">পরীক্ষা:</span>
+          <select
+            value={selectedExamId}
+            onChange={(e) => setSelectedExamId(e.target.value)}
+            className="rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-primary outline-none focus-ring"
+          >
+            {exams.map((ex) => (
+              <option key={ex.id} value={String(ex.id)} className="bg-surface text-primary">
+                {ex.name} ({ex.className} · {ex.sessionName})
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label className="flex items-center gap-2">
         <span className="font-semibold text-primary">স্কুল / ব্রাঞ্চ:</span>
         <select
@@ -140,11 +160,16 @@ export default function ResultSheetPage() {
       title="রেজাল্ট শিট (Class Wise Result)"
       orientation="landscape"
       hint="প্রিন্টে পাতা আড়াআড়ি (Landscape) হবে।"
-      backTo={`/exams/${examId}/results`}
+      backTo={hasParam ? `/exams/${examId}/results` : '/exams'}
       toolbarExtra={toolbarExtra}
     >
       <div className="mx-auto max-w-[297mm] px-4 print:max-w-none print:px-0">
-        <LoadState loading={loading} error={error}>
+        {!examId && !examsLoading ? (
+          <Card>
+            <EmptyState>কোনো পরীক্ষা পাওয়া যায়নি।</EmptyState>
+          </Card>
+        ) : (
+        <LoadState loading={examsLoading || loading} error={error}>
           {examData && inst && bundle.data && (
             <div className="bg-white p-6 text-gray-900 shadow print:p-0 print:shadow-none">
               <header className="flex items-center justify-center gap-3 border-b-2 border-gray-800 pb-2 text-center">
@@ -298,6 +323,7 @@ export default function ResultSheetPage() {
             </div>
           )}
         </LoadState>
+        )}
       </div>
     </PrintFrame>
   )

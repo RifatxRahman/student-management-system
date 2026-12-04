@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useAuth } from '../auth/useAuth.js'
 import { Alert, Badge, Card, EmptyState, LoadState, PageHeader, SelectField, Table, Td } from '../components/ui.jsx'
+import { useExamPicker } from '../hooks/useExamPicker.js'
 import { useQuery } from '../hooks/useQuery.js'
 import { bnNumber, plain } from '../utils/format.js'
 
@@ -9,17 +10,20 @@ const LINK_BUTTON =
   'rounded-lg bg-[var(--surface-subtle)] px-4 py-2 text-sm font-medium text-[var(--ink-primary)] border border-[var(--border-hairline)] hover:bg-[var(--surface-hover)] transition-colors'
 
 export default function ResultsPage() {
-  const { examId } = useParams()
+  const { examId: paramExamId } = useParams()
+  const { examId, exams, selectedExamId, setSelectedExamId, examsLoading, hasParam } = useExamPicker(paramExamId, {
+    preferPublished: true,
+  })
   const { user } = useAuth()
   const isAdmin = user.role === 'ADMIN'
-  const exam = useQuery(`/api/exams/${examId}`)
+  const exam = useQuery(examId ? `/api/exams/${examId}` : null)
   const [sectionChoice, setSectionChoice] = useState('')
   const [activeTab, setActiveTab] = useState('LIST') // 'LIST' | 'ANALYSIS'
   const [sortBy, setSortBy] = useState('MERIT') // 'MERIT' | 'ROLL'
 
   // Admin: ক্লাসের সব সেকশন। শিক্ষক: মার্কস এন্ট্রির তালিকা থেকে তাঁর সেকশনগুলো (একই সেকশন একবার)
   const adminSections = useQuery(isAdmin && exam.data ? `/api/classes/${exam.data.exam.classId}/sections` : null)
-  const teacherTargets = useQuery(isAdmin ? null : `/api/marks/targets?examId=${examId}`)
+  const teacherTargets = useQuery(!isAdmin && examId ? `/api/marks/targets?examId=${examId}` : null)
 
   // eslint-disable-next-line no-useless-assignment
   let sectionOptions = []
@@ -42,7 +46,7 @@ export default function ResultsPage() {
   // শিক্ষকের একটাই সেকশন থাকলে নিজে থেকে সেটাই বাছা হয়
   const onlyOne = !isAdmin && sectionOptions.length === 2 ? sectionOptions[1].value : ''
   const sectionId = sectionChoice || onlyOne
-  const canLoad = isAdmin || Boolean(sectionId)
+  const canLoad = Boolean(examId) && (isAdmin || Boolean(sectionId))
   const sectionQuery = sectionId ? `?sectionId=${sectionId}` : ''
 
   const results = useQuery(canLoad ? `/api/exams/${examId}/results${sectionQuery}` : null)
@@ -64,8 +68,8 @@ export default function ResultsPage() {
   return (
     <>
       <div className="mb-3">
-        <Link to={`/exams/${examId}`} className="text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors">
-          ← পরীক্ষায় ফিরে যান
+        <Link to={hasParam ? `/exams/${examId}` : '/exams'} className="text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors">
+          ← {hasParam ? 'পরীক্ষায় ফিরে যান' : 'সব পরীক্ষা'}
         </Link>
       </div>
 
@@ -88,7 +92,21 @@ export default function ResultsPage() {
 
       <Card className="mb-4 p-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="w-full max-w-sm">
+          <div className={`grid w-full gap-3 ${hasParam ? 'max-w-sm' : 'max-w-2xl sm:grid-cols-2'}`}>
+            {!hasParam && (
+              <SelectField
+                label="পরীক্ষা"
+                options={exams.map((ex) => ({
+                  value: String(ex.id),
+                  label: `${ex.name} (${ex.className} · ${ex.sessionName})`,
+                }))}
+                value={selectedExamId}
+                onChange={(event) => {
+                  setSelectedExamId(event.target.value)
+                  setSectionChoice('')
+                }}
+              />
+            )}
             <SelectField
               label="সেকশন"
               options={sectionOptions}
@@ -147,7 +165,13 @@ export default function ResultsPage() {
         </div>
       </Card>
 
-      {!canLoad && (
+      {!examId && !examsLoading && (
+        <Card>
+          <EmptyState>কোনো পরীক্ষা পাওয়া যায়নি। আগে &ldquo;পরীক্ষা ও ফল&rdquo; পাতা থেকে পরীক্ষা তৈরি ও প্রকাশ করুন।</EmptyState>
+        </Card>
+      )}
+
+      {Boolean(examId) && !canLoad && (
         <Card>
           <EmptyState>
             {teacherTargets.loading

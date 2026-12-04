@@ -4,10 +4,12 @@ import AdmitCard from '../components/print/AdmitCard.jsx'
 import PrintFrame from '../components/print/PrintFrame.jsx'
 import { useInstitutionAssets } from '../components/print/printUtils.js'
 import { Card, EmptyState, LoadState } from '../components/ui.jsx'
+import { useExamPicker } from '../hooks/useExamPicker.js'
 import { useQuery } from '../hooks/useQuery.js'
 
 export default function AdmitCardPage() {
-  const { examId } = useParams()
+  const { examId: paramExamId } = useParams()
+  const { examId, exams, selectedExamId, setSelectedExamId, examsLoading, hasParam } = useExamPicker(paramExamId)
   const [params] = useSearchParams()
   const sectionId = params.get('sectionId')
   const studentId = params.get('studentId')
@@ -22,7 +24,7 @@ export default function AdmitCardPage() {
   if (selectedInstitutionId) queryParams.set('institutionId', selectedInstitutionId)
   if (selectedTemplateId) queryParams.set('templateId', selectedTemplateId)
 
-  const bundle = useQuery(`/api/documents/exams/${examId}/admit-bundle?${queryParams.toString()}`)
+  const bundle = useQuery(examId ? `/api/documents/exams/${examId}/admit-bundle?${queryParams.toString()}` : null)
 
   const activeInstId = selectedInstitutionId || bundle.data?.institution?.id || ''
   const templates = useQuery(
@@ -41,6 +43,22 @@ export default function AdmitCardPage() {
 
   const toolbarExtra = (
     <div className="flex flex-wrap items-center gap-4 text-xs">
+      {!hasParam && (
+        <label className="flex items-center gap-2">
+          <span className="font-semibold text-primary">পরীক্ষা:</span>
+          <select
+            value={selectedExamId}
+            onChange={(e) => setSelectedExamId(e.target.value)}
+            className="rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-primary outline-none focus-ring"
+          >
+            {exams.map((ex) => (
+              <option key={ex.id} value={String(ex.id)} className="bg-surface text-primary">
+                {ex.name} ({ex.className} · {ex.sessionName})
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label className="flex items-center gap-2">
         <span className="font-semibold text-primary">স্কুল / ব্রাঞ্চ:</span>
         <select
@@ -98,11 +116,16 @@ export default function AdmitCardPage() {
           ? `মোট ${filteredStudents.length} জন শিক্ষার্থীর প্রবেশপত্র তৈরি হয়েছে। প্রতি পাতায় ২টি করে প্রবেশপত্র ছাপা হবে।`
           : undefined
       }
-      backTo={`/exams/${examId}`}
+      backTo={hasParam ? `/exams/${examId}` : '/exams'}
       toolbarExtra={toolbarExtra}
     >
       <div className="mx-auto max-w-[210mm] px-4 print:max-w-none print:px-0">
-        <LoadState loading={bundle.loading} error={bundle.error}>
+        {!examId && !examsLoading ? (
+          <Card>
+            <EmptyState>কোনো পরীক্ষা পাওয়া যায়নি। আগে &ldquo;পরীক্ষা ও ফল&rdquo; পাতা থেকে একটি পরীক্ষা তৈরি করুন।</EmptyState>
+          </Card>
+        ) : (
+        <LoadState loading={examsLoading || bundle.loading} error={bundle.error}>
           {bundle.data && (
             <>
               {filteredStudents.length === 0 ? (
@@ -127,6 +150,7 @@ export default function AdmitCardPage() {
             </>
           )}
         </LoadState>
+        )}
       </div>
     </PrintFrame>
   )

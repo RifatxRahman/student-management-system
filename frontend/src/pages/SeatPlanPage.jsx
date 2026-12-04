@@ -6,11 +6,13 @@ import PrintFrame from '../components/print/PrintFrame.jsx'
 import SeatPlanCard, { RoomBenchSheet } from '../components/print/SeatPlan.jsx'
 import { useInstitutionAssets } from '../components/print/printUtils.js'
 import { Alert, Button, Card, EmptyState, LoadState, Table, Td } from '../components/ui.jsx'
+import { useExamPicker } from '../hooks/useExamPicker.js'
 import { useQuery } from '../hooks/useQuery.js'
 import { bnNumber, plain } from '../utils/format.js'
 
 export default function SeatPlanPage() {
-  const { examId } = useParams()
+  const { examId: paramExamId } = useParams()
+  const { examId, exams, selectedExamId, setSelectedExamId, examsLoading, hasParam } = useExamPicker(paramExamId)
   const [params] = useSearchParams()
   const sectionId = params.get('sectionId')
   const { user } = useAuth()
@@ -31,8 +33,8 @@ export default function SeatPlanPage() {
   if (selectedInstitutionId) queryParams.set('institutionId', selectedInstitutionId)
   if (selectedTemplateId) queryParams.set('templateId', selectedTemplateId)
 
-  const bundle = useQuery(`/api/documents/exams/${examId}/admit-bundle?${queryParams.toString()}`)
-  const seatPlanPath = `/api/exams/${examId}/seat-plan${sectionId ? `?sectionId=${sectionId}` : ''}`
+  const bundle = useQuery(examId ? `/api/documents/exams/${examId}/admit-bundle?${queryParams.toString()}` : null)
+  const seatPlanPath = examId ? `/api/exams/${examId}/seat-plan${sectionId ? `?sectionId=${sectionId}` : ''}` : null
   const seatPlansQuery = useQuery(seatPlanPath)
 
   const activeInstId = selectedInstitutionId || bundle.data?.institution?.id || ''
@@ -221,6 +223,22 @@ export default function SeatPlanPage() {
   const toolbarExtra = (
     <div className="space-y-3 text-xs">
       <div className="flex flex-wrap items-center gap-3">
+        {!hasParam && (
+          <label className="flex items-center gap-2">
+            <span className="font-semibold text-primary">পরীক্ষা:</span>
+            <select
+              value={selectedExamId}
+              onChange={(e) => setSelectedExamId(e.target.value)}
+              className="rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-primary outline-none focus-ring"
+            >
+              {exams.map((ex) => (
+                <option key={ex.id} value={String(ex.id)} className="bg-surface text-primary">
+                  {ex.name} ({ex.className} · {ex.sessionName})
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <div className="inline-flex rounded-lg border border-hairline bg-subtle p-0.5">
           <button
             type="button"
@@ -549,11 +567,16 @@ export default function SeatPlanPage() {
             ? `মোট ${bnNumber(roomGroups.length)}টি কক্ষের আসন বিন্যাস।`
             : undefined
       }
-      backTo={`/exams/${examId}`}
+      backTo={hasParam ? `/exams/${examId}` : '/exams'}
       toolbarExtra={toolbarExtra}
     >
       <div className="mx-auto max-w-[210mm] px-4 print:max-w-none print:px-0">
-        <LoadState loading={bundle.loading} error={bundle.error}>
+        {!examId && !examsLoading ? (
+          <Card>
+            <EmptyState>কোনো পরীক্ষা পাওয়া যায়নি। আগে &ldquo;পরীক্ষা ও ফল&rdquo; পাতা থেকে একটি পরীক্ষা তৈরি করুন।</EmptyState>
+          </Card>
+        ) : (
+        <LoadState loading={examsLoading || bundle.loading} error={bundle.error}>
           {bundle.data && (
             <>
               {filteredStudents.length === 0 ? (
@@ -605,6 +628,7 @@ export default function SeatPlanPage() {
             </>
           )}
         </LoadState>
+        )}
       </div>
     </PrintFrame>
   )
