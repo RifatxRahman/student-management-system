@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { api } from '../api/client.js'
 import { Alert, Badge, Button, Card, EmptyState, LoadState, PageHeader, SelectField, TextField } from '../components/ui.jsx'
@@ -17,15 +17,16 @@ function fmtInitial(val) {
 }
 
 function MarksEditor({ sheet, onSaved }) {
-  const rows = sheet.rows
+  const [baselineRows, setBaselineRows] = useState(() => sheet.rows)
+  const rows = baselineRows
   const full = Number(sheet.fullMarks)
   const pass = Number(sheet.passMarks)
   const hasComp = Boolean(sheet.hasComponents)
   const draftKey = `sms-marks-draft:${sheet.examId}:${sheet.sectionId}:${sheet.subjectId}`
 
-  function buildInitialDraft() {
+  function buildInitialDraft(sourceRows = rows) {
     return Object.fromEntries(
-      rows.map((row) => [
+      sourceRows.map((row) => [
         row.enrollmentId,
         {
           marks: fmtInitial(row.marks),
@@ -40,7 +41,7 @@ function MarksEditor({ sheet, onSaved }) {
   }
 
   const [initialState] = useState(() => {
-    const base = buildInitialDraft()
+    const base = buildInitialDraft(sheet.rows)
     if (!sheet.editable) return { data: base, restored: false }
     try {
       const saved = localStorage.getItem(draftKey)
@@ -48,7 +49,7 @@ function MarksEditor({ sheet, onSaved }) {
         const parsed = JSON.parse(saved)
         if (parsed && typeof parsed === 'object') {
           const merged = { ...base }
-          for (const row of rows) {
+          for (const row of sheet.rows) {
             if (parsed[row.enrollmentId]) {
               merged[row.enrollmentId] = { ...merged[row.enrollmentId], ...parsed[row.enrollmentId] }
             }
@@ -66,7 +67,9 @@ function MarksEditor({ sheet, onSaved }) {
   const [restoredFromCache, setRestoredFromCache] = useState(initialState.restored)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
+  const [autoSaveState, setAutoSaveState] = useState('idle') // 'idle' | 'saving' | 'saved' | 'error'
   const [error, setError] = useState('')
+  const savingRef = useRef(false)
 
   const locked = !sheet.editable
 
@@ -92,83 +95,87 @@ function MarksEditor({ sheet, onSaved }) {
     setRestoredFromCache(false)
   }
 
-  const problems = {}
-  const changedRows = []
-  let entered = 0
+  const { problems, changedRows, entered } = useMemo(() => {
+    const nextProblems = {}
+    const nextChanged = []
+    let nextEntered = 0
 
-  for (const row of rows) {
-    const current = draft[row.enrollmentId]
+    for (const row of rows) {
+      const current = draft[row.enrollmentId]
 
-    if (current.absent) {
-      entered += 1
-      if (!(row.entered && row.absent)) changedRows.push(row)
-      continue
-    }
-
-    if (hasComp) {
-      const comps = [
-        ['mcqMarks', 'MCQ', Number(sheet.mcqFull ?? 0)],
-        ['cqMarks', 'CQ', Number(sheet.cqFull ?? 0)],
-        ['caMarks', 'CA', Number(sheet.caFull ?? 0)],
-        ['practicalMarks', 'PRC', Number(sheet.practicalFull ?? 0)],
-      ].filter(([, , cap]) => cap > 0)
-
-      const activeTexts = comps.map(([key]) => clean(current[key]))
-      const allEmpty = activeTexts.every((t) => t === '')
-      if (allEmpty) {
-        if (row.entered) {
-          problems[row.enrollmentId] = 'আগে দেওয়া নম্বর মুছে ফেলা যায় না। ঠিক নম্বর লিখুন বা অনুপস্থিত দিন'
-        }
+      if (current.absent) {
+        nextEntered += 1
+        if (!(row.entered && row.absent)) nextChanged.push(row)
         continue
       }
 
-      let rowErr = ''
-      let sum = 0
-      for (const [key, label, cap] of comps) {
-        const t = clean(current[key])
-        if (t === '') continue
-        if (!NUMBER_FORMAT.test(t)) {
-          rowErr = `${label} নম্বর সংখ্যা হতে হবে`
-          break
+      if (hasComp) {
+        const comps = [
+          ['mcqMarks', 'MCQ', Number(sheet.mcqFull ?? 0)],
+          ['cqMarks', 'CQ', Number(sheet.cqFull ?? 0)],
+          ['caMarks', 'CA', Number(sheet.caFull ?? 0)],
+          ['practicalMarks', 'PRC', Number(sheet.practicalFull ?? 0)],
+        ].filter(([, , cap]) => cap > 0)
+
+        const activeTexts = comps.map(([key]) => clean(current[key]))
+        const allEmpty = activeTexts.every((t) => t === '')
+        if (allEmpty) {
+          if (row.entered) {
+            nextProblems[row.enrollmentId] = 'আগে দেওয়া নম্বর মুছে ফেলা যায় না। ঠিক নম্বর লিখুন বা অনুপস্থিত দিন'
+          }
+          continue
         }
-        const num = Number(t)
-        if (num > cap) {
-          rowErr = `${label} সর্বোচ্চ ${plain(cap)}-এর বেশি হতে পারে না`
-          break
+
+        let rowErr = ''
+        let sum = 0
+        for (const [key, label, cap] of comps) {
+          const t = clean(current[key])
+          if (t === '') continue
+          if (!NUMBER_FORMAT.test(t)) {
+            rowErr = `${label} নম্বর সংখ্যা হতে হবে`
+            break
+          }
+          const num = Number(t)
+          if (num > cap) {
+            rowErr = `${label} সর্বোচ্চ ${plain(cap)}-এর বেশি হতে পারে না`
+            break
+          }
+          sum += num
         }
-        sum += num
-      }
-      if (rowErr) {
-        problems[row.enrollmentId] = rowErr
-      } else if (sum > full) {
-        problems[row.enrollmentId] = `মোট নম্বর ফুল মার্কস (${plain(full)})-এর বেশি হতে পারে না`
+        if (rowErr) {
+          nextProblems[row.enrollmentId] = rowErr
+        } else if (sum > full) {
+          nextProblems[row.enrollmentId] = `মোট নম্বর ফুল মার্কস (${plain(full)})-এর বেশি হতে পারে না`
+        } else {
+          nextEntered += 1
+          const changed =
+            !(row.entered && !row.absent) ||
+            Number(row.mcqMarks ?? 0) !== (Number(clean(current.mcqMarks)) || 0) ||
+            Number(row.cqMarks ?? 0) !== (Number(clean(current.cqMarks)) || 0) ||
+            Number(row.caMarks ?? 0) !== (Number(clean(current.caMarks)) || 0) ||
+            Number(row.practicalMarks ?? 0) !== (Number(clean(current.practicalMarks)) || 0)
+          if (changed) nextChanged.push(row)
+        }
       } else {
-        entered += 1
-        const changed =
-          !(row.entered && !row.absent) ||
-          Number(row.mcqMarks ?? 0) !== (Number(clean(current.mcqMarks)) || 0) ||
-          Number(row.cqMarks ?? 0) !== (Number(clean(current.cqMarks)) || 0) ||
-          Number(row.caMarks ?? 0) !== (Number(clean(current.caMarks)) || 0) ||
-          Number(row.practicalMarks ?? 0) !== (Number(clean(current.practicalMarks)) || 0)
-        if (changed) changedRows.push(row)
-      }
-    } else {
-      const text = clean(current.marks)
-      if (text === '') {
-        if (row.entered) problems[row.enrollmentId] = 'আগে দেওয়া নম্বর মুছে ফেলা যায় না। ঠিক নম্বর লিখুন বা অনুপস্থিত দিন'
-        continue
-      }
-      const value = Number(text)
-      if (!NUMBER_FORMAT.test(text)) {
-        problems[row.enrollmentId] = 'নম্বর সংখ্যা হতে হবে (দশমিকের পরে সর্বোচ্চ ২ ঘর)'
-      } else if (value > full) {
-        problems[row.enrollmentId] = `ফুল মার্কস (${plain(full)})-এর বেশি হতে পারে না`
-      } else {
-        entered += 1
-        if (!(row.entered && !row.absent && Number(row.marks) === value)) changedRows.push(row)
+        const text = clean(current.marks)
+        if (text === '') {
+          if (row.entered) nextProblems[row.enrollmentId] = 'আগে দেওয়া নম্বর মুছে ফেলা যায় না। ঠিক নম্বর লিখুন বা অনুপস্থিত দিন'
+          continue
+        }
+        const value = Number(text)
+        if (!NUMBER_FORMAT.test(text)) {
+          nextProblems[row.enrollmentId] = 'নম্বর সংখ্যা হতে হবে (দশমিকের পরে সর্বোচ্চ ২ ঘর)'
+        } else if (value > full) {
+          nextProblems[row.enrollmentId] = `ফুল মার্কস (${plain(full)})-এর বেশি হতে পারে না`
+        } else {
+          nextEntered += 1
+          if (!(row.entered && !row.absent && Number(row.marks) === value)) nextChanged.push(row)
+        }
       }
     }
-  }
+
+    return { problems: nextProblems, changedRows: nextChanged, entered: nextEntered }
+  }, [draft, full, hasComp, rows, sheet.caFull, sheet.cqFull, sheet.mcqFull, sheet.practicalFull])
 
   const problemCount = Object.keys(problems).length
   const needsReason = sheet.requiresReason && changedRows.length > 0
@@ -194,58 +201,124 @@ function MarksEditor({ sheet, onSaved }) {
     }))
   }
 
-  async function save() {
-    setBusy(true)
-    setError('')
-    try {
-      const result = await api('/api/marks/save', {
-        method: 'POST',
-        body: {
-          examId: sheet.examId,
-          sectionId: sheet.sectionId,
-          subjectId: sheet.subjectId,
-          entries: changedRows.map((row) => {
-            const cur = draft[row.enrollmentId]
-            if (cur.absent) {
-              return { enrollmentId: row.enrollmentId, marks: null, absent: true }
-            }
-            if (hasComp) {
-              const mcq = Number(clean(cur.mcqMarks)) || 0
-              const cq = Number(clean(cur.cqMarks)) || 0
-              const ca = Number(clean(cur.caMarks)) || 0
-              const prc = Number(clean(cur.practicalMarks)) || 0
-              return {
-                enrollmentId: row.enrollmentId,
-                marks: mcq + cq + ca + prc,
-                absent: false,
-                mcqMarks: mcq,
-                cqMarks: cq,
-                caMarks: ca,
-                practicalMarks: prc,
-              }
-            }
+  const buildEntriesPayload = useCallback(
+    (targetRows) =>
+      targetRows.map((row) => {
+        const cur = draft[row.enrollmentId]
+        if (cur.absent) {
+          return { enrollmentId: row.enrollmentId, marks: null, absent: true }
+        }
+        if (hasComp) {
+          const mcq = Number(clean(cur.mcqMarks)) || 0
+          const cq = Number(clean(cur.cqMarks)) || 0
+          const ca = Number(clean(cur.caMarks)) || 0
+          const prc = Number(clean(cur.practicalMarks)) || 0
+          return {
+            enrollmentId: row.enrollmentId,
+            marks: mcq + cq + ca + prc,
+            absent: false,
+            mcqMarks: mcq,
+            cqMarks: cq,
+            caMarks: ca,
+            practicalMarks: prc,
+          }
+        }
+        return {
+          enrollmentId: row.enrollmentId,
+          marks: Number(clean(cur.marks)),
+          absent: false,
+        }
+      }),
+    [draft, hasComp],
+  )
+
+  const commitSave = useCallback(
+    async ({ silent = false } = {}) => {
+      if (savingRef.current || locked || changedRows.length === 0 || problemCount > 0) return
+      if (needsReason && !reasonOk) return
+      savingRef.current = true
+      if (silent) {
+        setAutoSaveState('saving')
+      } else {
+        setBusy(true)
+      }
+      setError('')
+      const entries = buildEntriesPayload(changedRows)
+      try {
+        const result = await api('/api/marks/save', {
+          method: 'POST',
+          body: {
+            examId: sheet.examId,
+            sectionId: sheet.sectionId,
+            subjectId: sheet.subjectId,
+            entries,
+            reason: needsReason ? clean(reason) : null,
+          },
+        })
+        const savedById = new Map(entries.map((e) => [e.enrollmentId, e]))
+        setBaselineRows((prev) =>
+          prev.map((row) => {
+            const applied = savedById.get(row.enrollmentId)
+            if (!applied) return row
             return {
-              enrollmentId: row.enrollmentId,
-              marks: Number(clean(cur.marks)),
-              absent: false,
+              ...row,
+              entered: true,
+              absent: applied.absent,
+              marks: applied.absent ? null : applied.marks,
+              mcqMarks: applied.absent ? null : (applied.mcqMarks ?? null),
+              cqMarks: applied.absent ? null : (applied.cqMarks ?? null),
+              caMarks: applied.absent ? null : (applied.caMarks ?? null),
+              practicalMarks: applied.absent ? null : (applied.practicalMarks ?? null),
             }
           }),
-          reason: needsReason ? clean(reason) : null,
-        },
-      })
-      setReason('')
-      try {
-        localStorage.removeItem(draftKey)
-      } catch {
-        // ignore
+        )
+        try {
+          localStorage.removeItem(draftKey)
+        } catch {
+          // ignore
+        }
+        setRestoredFromCache(false)
+        setAutoSaveState('saved')
+        if (!silent) {
+          setReason('')
+          onSaved(result)
+        }
+      } catch (err) {
+        setError(err.message)
+        if (silent) setAutoSaveState('error')
+      } finally {
+        savingRef.current = false
+        if (!silent) setBusy(false)
       }
-      setRestoredFromCache(false)
-      onSaved(result)
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setBusy(false)
+    },
+    [
+      buildEntriesPayload,
+      changedRows,
+      draftKey,
+      locked,
+      needsReason,
+      onSaved,
+      problemCount,
+      reason,
+      reasonOk,
+      sheet.examId,
+      sheet.sectionId,
+      sheet.subjectId,
+    ],
+  )
+
+  useEffect(() => {
+    if (locked || sheet.requiresReason || problemCount > 0 || changedRows.length === 0 || busy) {
+      return
     }
+    const timer = setTimeout(() => {
+      commitSave({ silent: true })
+    }, 1200)
+    return () => clearTimeout(timer)
+  }, [busy, changedRows.length, commitSave, locked, problemCount, sheet.requiresReason])
+
+  async function save() {
+    await commitSave({ silent: false })
   }
 
   return (
@@ -284,9 +357,34 @@ function MarksEditor({ sheet, onSaved }) {
                   </span>
                 )}
               </span>
-              <Badge tone={entered === rows.length ? 'green' : 'amber'}>
-                {entered}/{rows.length} জনের এন্ট্রি হয়েছে
-              </Badge>
+              <div className="flex flex-wrap items-center gap-2">
+                {!locked && !sheet.requiresReason && (
+                  <Badge
+                    tone={
+                      autoSaveState === 'saving'
+                        ? 'amber'
+                        : autoSaveState === 'error'
+                          ? 'red'
+                          : changedRows.length > 0
+                            ? 'amber'
+                            : 'green'
+                    }
+                  >
+                    {autoSaveState === 'saving'
+                      ? 'Auto-Save হচ্ছে...'
+                      : autoSaveState === 'error'
+                        ? 'Auto-Save ব্যর্থ'
+                        : changedRows.length > 0
+                          ? 'অসংরক্ষিত'
+                          : autoSaveState === 'saved'
+                            ? 'Auto-Saved ✓'
+                            : 'সর্বশেষ সংরক্ষিত'}
+                  </Badge>
+                )}
+                <Badge tone={entered === rows.length ? 'green' : 'amber'}>
+                  {entered}/{rows.length} জনের এন্ট্রি হয়েছে
+                </Badge>
+              </div>
             </div>
 
             <ul className="divide-y divide-[var(--border-hairline)]">
@@ -394,7 +492,8 @@ function MarksEditor({ sheet, onSaved }) {
                             onChange={(event) => setAbsent(row.enrollmentId, event.target.checked)}
                             className="rounded border-hairline text-primary focus-ring"
                           />
-                          অনুপস্থিত
+                          <span>অনুপস্থিত</span>
+                          {current.absent && <Badge tone="red">AB</Badge>}
                         </label>
                       </div>
                     </div>
@@ -439,13 +538,6 @@ function MarksEditor({ sheet, onSaved }) {
       )}
     </div>
   )
-}
-
-function sheetKey(sheet) {
-  const signature = sheet.rows
-    .map((r) => `${r.enrollmentId}:${r.entered ? 1 : 0}:${r.absent ? 1 : 0}:${r.marks ?? ''}:${r.mcqMarks ?? ''}`)
-    .join('|')
-  return `${sheet.examId}-${sheet.sectionId}-${sheet.subjectId}-${signature}`
 }
 
 export default function MarksEntryPage() {
@@ -509,7 +601,12 @@ export default function MarksEntryPage() {
       <PageHeader
         title="মার্কস এন্ট্রি"
         subtitle={exam.data ? `${exam.data.exam.name} · ${exam.data.exam.className} · ${exam.data.exam.sessionName}` : undefined}
-        action={statusInfo && <Badge tone={statusInfo.tone}>{statusInfo.label}</Badge>}
+        action={
+          <div className="flex items-center gap-2">
+            {exam.data?.exam?.locked && <Badge tone="red">লক করা (Locked)</Badge>}
+            {statusInfo && <Badge tone={statusInfo.tone}>{statusInfo.label}</Badge>}
+          </div>
+        }
       />
 
       <Card className="mb-4 p-4">
@@ -555,7 +652,13 @@ export default function MarksEntryPage() {
 
       {sectionId && subjectId && (
         <LoadState loading={sheet.loading} error={sheet.error}>
-          {sheet.data && <MarksEditor key={sheetKey(sheet.data)} sheet={sheet.data} onSaved={saved} />}
+          {sheet.data && (
+            <MarksEditor
+              key={`${sheet.data.examId}-${sheet.data.sectionId}-${sheet.data.subjectId}-${sheet.data.editable ? 1 : 0}`}
+              sheet={sheet.data}
+              onSaved={saved}
+            />
+          )}
         </LoadState>
       )}
     </>

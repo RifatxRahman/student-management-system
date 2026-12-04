@@ -121,9 +121,18 @@ public class MarksService {
                     mark != null && mark.isAbsent(), mark != null));
         }
 
+        boolean sessionLocked = exam.getSession().isLocked();
+        boolean examLocked = exam.isLocked();
         boolean published = exam.getStatus() == ExamStatus.PUBLISHED;
-        boolean editable = !published || actor.admin();
-        String lock = (published && !actor.admin()) ? "ফল প্রকাশিত হয়ে গেছে। মার্কস বদলাতে Admin-কে বলুন।" : null;
+        boolean editable = !sessionLocked && !examLocked && (!published || actor.admin());
+        String lock = null;
+        if (sessionLocked) {
+            lock = "এই শিক্ষাবর্ষ লক করা আছে; মার্কস পরিবর্তন করা যাবে না।";
+        } else if (examLocked) {
+            lock = "পরীক্ষাটি সম্পূর্ণ লক করা আছে। মার্কস পরিবর্তন করতে আগে আনলক করুন।";
+        } else if (published && !actor.admin()) {
+            lock = "ফল প্রকাশিত হয়ে গেছে। মার্কস বদলাতে Admin-কে বলুন।";
+        }
         return new MarkSheet(
                 exam.getId(), exam.getName(), exam.getStatus(),
                 section.getId(), section.getName(), section.getSchoolClass().getName(),

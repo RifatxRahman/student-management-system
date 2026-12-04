@@ -1,6 +1,7 @@
 package com.sms.studentmanagement.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -12,6 +13,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.sms.studentmanagement.dto.MarkDtos.MarkEntryRequest;
+import com.sms.studentmanagement.dto.MarkDtos.MarkSheet;
 import com.sms.studentmanagement.dto.MarkDtos.SaveMarksRequest;
 import com.sms.studentmanagement.dto.MarkDtos.SaveMarksResult;
 import com.sms.studentmanagement.entity.AcademicSession;
@@ -372,5 +374,31 @@ class MarksServiceTest {
 
         ApiException ex = assertThrows(ApiException.class, () -> service.save(teacher, request(null, invalidEntry)));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
+    }
+
+    @Test
+    void lockedExamMakesSheetReadOnlyAndBlocksSave() {
+        exam.setLocked(true);
+
+        MarkSheet sheet = service.sheet(admin, 7L, 10L, 9L);
+        assertFalse(sheet.editable());
+        assertTrue(sheet.lockReason() != null && sheet.lockReason().contains("লক"));
+
+        ApiException ex = assertThrows(
+                ApiException.class,
+                () -> service.save(admin, request(null, new MarkEntryRequest(100L, new BigDecimal("50"), false))));
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatus());
+    }
+
+    @Test
+    void zeroMarkAndAbsentAreStoredDistinctly() {
+        SaveMarksResult zeroSaved = service.save(
+                teacher, request(null, new MarkEntryRequest(100L, BigDecimal.ZERO, false)));
+        assertEquals(1, zeroSaved.created());
+        ArgumentCaptor<List<Mark>> captor = ArgumentCaptor.forClass(List.class);
+        verify(markRepository).saveAll(captor.capture());
+        Mark savedZero = captor.getValue().get(0);
+        assertFalse(savedZero.isAbsent());
+        assertEquals(new BigDecimal("0.00"), savedZero.getMarksObtained());
     }
 }
