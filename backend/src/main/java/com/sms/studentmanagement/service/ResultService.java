@@ -10,6 +10,8 @@ import com.sms.studentmanagement.dto.ResultDtos.ResultPreview;
 import com.sms.studentmanagement.dto.ResultDtos.ResultRow;
 import com.sms.studentmanagement.dto.ResultDtos.ResultSubjectRow;
 import com.sms.studentmanagement.dto.ResultDtos.SubjectAnalysisRow;
+import com.sms.studentmanagement.entity.AcademicSession;
+import com.sms.studentmanagement.entity.ClassSubject;
 import com.sms.studentmanagement.entity.Enrollment;
 import com.sms.studentmanagement.entity.EnrollmentStatus;
 import com.sms.studentmanagement.entity.Exam;
@@ -21,6 +23,7 @@ import com.sms.studentmanagement.entity.ResultSubject;
 import com.sms.studentmanagement.entity.Teacher;
 import com.sms.studentmanagement.exception.ApiException;
 import com.sms.studentmanagement.exception.NotFoundException;
+import com.sms.studentmanagement.repository.ClassSubjectRepository;
 import com.sms.studentmanagement.repository.EnrollmentRepository;
 import com.sms.studentmanagement.repository.ExamRepository;
 import com.sms.studentmanagement.repository.ExamResultRepository;
@@ -56,6 +59,7 @@ public class ResultService {
 
     private final ExamRepository examRepository;
     private final ExamSubjectRepository examSubjectRepository;
+    private final ClassSubjectRepository classSubjectRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final MarkRepository markRepository;
     private final ExamResultRepository resultRepository;
@@ -274,16 +278,31 @@ public class ResultService {
             markByKey.put(mark.getEnrollment().getId() + ":" + mark.getExamSubject().getId(), mark);
         }
         List<GradeBand> bands = gradeScaleService.currentBands();
+        Map<Long, String> groupBySubjectId = new HashMap<>();
+        for (ClassSubject cs : classSubjectRepository.findAllWithSubject(exam.getSchoolClass().getId())) {
+            groupBySubjectId.putIfAbsent(cs.getSubject().getId(), normalizeGroup(cs.getSubjectGroup()));
+        }
 
         List<Computed> computed = new ArrayList<>();
         List<MissingMark> missing = new ArrayList<>();
         for (int i = 0; i < roster.size(); i++) {
             Enrollment enrollment = roster.get(i);
+            String studentGroup = normalizeGroup(
+                    enrollment.getGroupName() != null
+                            ? enrollment.getGroupName()
+                            : enrollment.getSection().getGroupName());
             List<SubjectInput> inputs = new ArrayList<>();
             boolean complete = true;
             for (int j = 0; j < subjects.size(); j++) {
                 ExamSubject es = subjects.get(j);
                 Mark mark = markByKey.get(enrollment.getId() + ":" + es.getId());
+                String subjectGroup = groupBySubjectId.getOrDefault(es.getSubject().getId(), "COMMON");
+                boolean groupMismatch = !"COMMON".equals(subjectGroup)
+                        && !"COMMON".equals(studentGroup)
+                        && !subjectGroup.equals(studentGroup);
+                if (groupMismatch && mark == null) {
+                    continue;
+                }
                 if (mark == null && !es.isOptional()) {
                     complete = false;
                     missing.add(new MissingMark(enrollment.getId(), enrollment.getStudent().getFullName(),
@@ -439,6 +458,24 @@ public class ResultService {
 
     private Exam findExam(Long id) {
         return examRepository.findWithRefs(id).orElseThrow(() -> new NotFoundException("পরীক্ষা পাওয়া যায়নি"));
+    }
+
+    private static String normalizeGroup(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "COMMON";
+        }
+        String u = raw.trim().toUpperCase(java.util.Locale.ROOT);
+        if ("SCIENCE".equals(u) || "বিজ্ঞান".equals(raw.trim())) {
+            return "SCIENCE";
+        }
+        if ("ARTS".equals(u) || "HUMANITIES".equals(u) || "মানবিক".equals(raw.trim())) {
+            return "HUMANITIES";
+        }
+        if ("COMMERCE".equals(u) || "BUSINESS".equals(u) || "BUSINESS_STUDIES".equals(u)
+                || "ব্যবসায় শিক্ষা".equals(raw.trim())) {
+            return "BUSINESS_STUDIES";
+        }
+        return "COMMON";
     }
 
     private static ApiException bad(String message) {

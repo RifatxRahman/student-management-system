@@ -28,6 +28,7 @@ import com.sms.studentmanagement.entity.Student;
 import com.sms.studentmanagement.entity.Subject;
 import com.sms.studentmanagement.entity.Teacher;
 import com.sms.studentmanagement.exception.ApiException;
+import com.sms.studentmanagement.repository.ClassSubjectRepository;
 import com.sms.studentmanagement.repository.EnrollmentRepository;
 import com.sms.studentmanagement.repository.ExamRepository;
 import com.sms.studentmanagement.repository.ExamResultRepository;
@@ -62,6 +63,9 @@ class ResultServiceTest {
 
     @Mock
     ExamSubjectRepository examSubjectRepository;
+
+    @Mock
+    ClassSubjectRepository classSubjectRepository;
 
     @Mock
     EnrollmentRepository enrollmentRepository;
@@ -102,7 +106,8 @@ class ResultServiceTest {
     @BeforeEach
     void setUp() {
         service = new ResultService(
-                examRepository, examSubjectRepository, enrollmentRepository, markRepository, resultRepository,
+                examRepository, examSubjectRepository, classSubjectRepository, enrollmentRepository,
+                markRepository, resultRepository,
                 resultSubjectRepository, assignmentRepository, gradeScaleService, new ResultProperties(), access,
                 auditService);
 
