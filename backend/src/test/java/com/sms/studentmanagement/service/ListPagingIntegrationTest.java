@@ -68,7 +68,7 @@ class ListPagingIntegrationTest {
 
     @Test
     void deletedStudentPageQueryRunsOnMySql() {
-        Page<Student> page = studentRepository.findDeleted(PageRequest.of(0, 10));
+        Page<Student> page = studentRepository.findDeletedPageForAdmin(PageRequest.of(0, 10));
 
         assertEquals(0, page.getTotalElements());
         assertTrue(page.getContent().isEmpty());

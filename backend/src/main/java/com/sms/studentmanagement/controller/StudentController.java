@@ -17,6 +17,7 @@ import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -49,12 +50,16 @@ public class StudentController {
         return studentService.search(q, status, gender, sessionId, classId, sectionId, page, size);
     }
 
-    /** PERF-02: মোছা শিক্ষার্থীর তালিকা পাতা ভাগে। ডিফল্ট ৫০টি, সর্বোচ্চ ২০০টি। */
+    /**
+     * DB-03: মোছা শিক্ষার্থীর তালিকা শুধু ADMIN দেখতে পারে।
+     * PERF-02: পাতা ভাগে — ডিফল্ট ৫০টি, সর্বোচ্চ ২০০টি।
+     */
     @GetMapping("/deleted")
+    @PreAuthorize("hasRole('ADMIN')")
     public PageResponse<StudentSummary> deleted(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
-        return studentService.listDeleted(page, size);
+        return studentService.listDeletedForAdmin(page, size);
     }
 
     @GetMapping("/{id}")
@@ -84,7 +89,9 @@ public class StudentController {
         studentService.softDelete(id);
     }
 
+    /** DB-03: মোছা শিক্ষার্থী ফিরিয়ে আনা শুধু ADMIN-এর কাজ। */
     @PostMapping("/{id}/restore")
+    @PreAuthorize("hasRole('ADMIN')")
     public StudentDetail restore(@PathVariable Long id) {
         return studentService.restore(id);
     }

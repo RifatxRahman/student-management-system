@@ -256,7 +256,7 @@ public class StudentService {
 
     @Transactional
     public StudentDetail restore(Long id) {
-        Student student = studentRepository.findDeletedById(id)
+        Student student = studentRepository.findDeletedByIdForAdmin(id)
                 .orElseThrow(() -> new NotFoundException("মোছা শিক্ষার্থী পাওয়া যায়নি"));
         student.setDeletedAt(null);
         studentRepository.flush();
@@ -265,9 +265,10 @@ public class StudentService {
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<StudentSummary> listDeleted(int page, int size) {
+    /** DB-03: শুধু admin-এর জন্য — মোছা শিক্ষার্থীর তালিকা (soft-deleted সারি সহ)। */
+    public PageResponse<StudentSummary> listDeletedForAdmin(int page, int size) {
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 200));
-        Page<Student> result = studentRepository.findDeleted(pageable);
+        Page<Student> result = studentRepository.findDeletedPageForAdmin(pageable);
         return PageResponse.of(result, result.stream().map(s -> toSummary(s, null, null)).toList());
     }
 
