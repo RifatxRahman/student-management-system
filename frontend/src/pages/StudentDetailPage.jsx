@@ -245,7 +245,7 @@ function StudentFeesTab({ studentId }) {
 
 function StudentCertificatesTab({ student }) {
   const certs = useQuery(`/api/certificates?studentId=${student.id}`)
-  const list = certs.data ?? []
+  const list = certs.data?.items ?? []
 
   return (
     <div className="space-y-4">

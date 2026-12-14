@@ -61,6 +61,7 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.VerticalAlignment;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.http.HttpStatus;
@@ -115,23 +116,13 @@ public class FeeCollectionService {
     // ==================== 1. Student Waiver Operations ====================
 
     @Transactional(readOnly = true)
-    public List<StudentWaiverResponse> listWaivers(Long studentId, Long sessionId) {
-        List<StudentWaiver> list;
-        if (studentId != null && sessionId != null) {
-            list = waiverRepository.findActiveByStudentAndSession(studentId, sessionId);
-        } else if (studentId != null) {
-            list = waiverRepository.findByStudentId(studentId);
-        } else if (sessionId != null) {
-            list = waiverRepository.findBySessionId(sessionId);
-        } else {
-            list = waiverRepository.findAll();
-        }
-
-        List<StudentWaiverResponse> responses = new ArrayList<>();
-        for (int i = 0; i < list.size(); i++) {
-            responses.add(StudentWaiverResponse.from(list.get(i)));
-        }
-        return responses;
+    /** PERF-02: ওয়েভার তালিকা পাতা ভাগে। ডিফল্ট ৫০টি, সর্বোচ্চ ২০০টি। */
+    public PageResponse<StudentWaiverResponse> searchWaiverPage(
+            Long studentId, Long sessionId, int page, int size) {
+        boolean activeOnly = studentId != null && sessionId != null;
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE));
+        Page<StudentWaiver> result = waiverRepository.searchPage(studentId, sessionId, activeOnly, pageable);
+        return PageResponse.of(result, result.stream().map(StudentWaiverResponse::from).toList());
     }
 
     @Transactional

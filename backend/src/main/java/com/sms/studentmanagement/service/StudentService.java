@@ -265,8 +265,10 @@ public class StudentService {
     }
 
     @Transactional(readOnly = true)
-    public List<StudentSummary> listDeleted() {
-        return studentRepository.findDeleted().stream().map(s -> toSummary(s, null, null)).toList();
+    public PageResponse<StudentSummary> listDeleted(int page, int size) {
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 200));
+        Page<Student> result = studentRepository.findDeleted(pageable);
+        return PageResponse.of(result, result.stream().map(s -> toSummary(s, null, null)).toList());
     }
 
     // ---------- অভিভাবক যুক্ত ও বিযুক্ত ----------

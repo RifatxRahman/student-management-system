@@ -5,6 +5,7 @@ import com.sms.studentmanagement.dto.CertificateDtos.CertificatePrintBundle;
 import com.sms.studentmanagement.dto.CertificateDtos.CertificateSummary;
 import com.sms.studentmanagement.dto.CertificateDtos.IssueCertificateRequest;
 import com.sms.studentmanagement.dto.CertificateDtos.RevokeCertificateRequest;
+import com.sms.studentmanagement.dto.PageResponse;
 import com.sms.studentmanagement.entity.CertificateType;
 import com.sms.studentmanagement.service.CertificateService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -29,12 +30,15 @@ public class CertificateController {
 
     private final CertificateService service;
 
+    /** PERF-02: সনদের রেজিস্ট্রি পাতা ভাগে। ডিফল্ট ৫০টি, সর্বোচ্চ ২০০টি। */
     @GetMapping
-    public List<CertificateSummary> list(
+    public PageResponse<CertificateSummary> list(
             @RequestParam(required = false) Long studentId,
             @RequestParam(required = false) CertificateType type,
-            @RequestParam(required = false) String q) {
-        return service.list(studentId, type, q);
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        return service.list(studentId, type, q, page, size);
     }
 
     @GetMapping("/preview")

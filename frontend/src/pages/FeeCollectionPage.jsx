@@ -24,6 +24,7 @@ import { plain } from '../utils/format.js'
 
 /** PERF-02: ইনভয়েস তালিকা এক পাতায় কতটি। */
 const INVOICE_PAGE_SIZE = 50
+const WAIVER_PAGE_SIZE = 50
 
 const PAYMENT_METHODS = [
   { value: 'CASH', label: 'নগদ (Cash)' },
@@ -523,6 +524,7 @@ export default function FeeCollectionPage() {
   const [filterStatus, setFilterStatus] = useState('')
   const [filterMonth, setFilterMonth] = useState('')
   const [invoicePage, setInvoicePage] = useState(0)
+  const [waiverPage, setWaiverPage] = useState(0)
 
   const effectiveSessionId = filterSessionId || (activeSession?.id ? String(activeSession.id) : '')
 
@@ -540,7 +542,10 @@ export default function FeeCollectionPage() {
   const { data: invoices, loading: invLoading, error: invError, reload: reloadInvoices } = useQuery(invoiceQueryUrl)
   const invoiceItems = invoices?.items ?? []
   const invoiceTotal = invoices?.totalElements ?? 0
-  const { data: waivers, loading: wLoading, reload: reloadWaivers } = useQuery('/api/fee-waivers')
+  const { data: waivers, loading: wLoading, reload: reloadWaivers } = useQuery(
+    `/api/fee-waivers?page=${waiverPage}&size=${WAIVER_PAGE_SIZE}`,
+  )
+  const waiverItems = waivers?.items ?? []
 
   // Modals state
   const [payModal, setPayModal] = useState({ open: false, invoice: null })
@@ -682,7 +687,7 @@ export default function FeeCollectionPage() {
               : 'border-transparent text-muted hover:border-hairline hover:text-primary'
           }`}
         >
-          শিক্ষার্থী ওয়েভার / বৃত্তি ({waivers?.length || 0})
+          শিক্ষার্থী ওয়েভার / বৃত্তি ({waivers?.totalElements || 0})
         </button>
       </div>
 
@@ -982,11 +987,11 @@ export default function FeeCollectionPage() {
       {activeTab === 'waivers' && (
         <Card>
           <LoadState loading={wLoading}>
-            {waivers?.length === 0 ? (
+            {waiverItems.length === 0 ? (
               <EmptyState>কোনো শিক্ষার্থীর জন্য বিশেষ ছাড় বা বৃত্তি যুক্ত করা হয়নি।</EmptyState>
             ) : (
               <Table headers={['শিক্ষার্থী', 'শিক্ষাবর্ষ', 'ফি খাত', 'ছাড়ের ধরন ও মান', 'অনুমোদনের কারণ', 'স্ট্যাটাস', 'অ্যাকশন']}>
-                {waivers?.map((w) => (
+                {waiverItems.map((w) => (
                   <tr key={w.id}>
                     <Td>
                       <p className="font-semibold text-[var(--ink-primary)]">{w.studentName}</p>
@@ -1020,6 +1025,15 @@ export default function FeeCollectionPage() {
               </Table>
             )}
           </LoadState>
+          {waivers && (
+            <Pagination
+              page={waivers.page}
+              totalPages={waivers.totalPages}
+              totalElements={waivers.totalElements}
+              unit="টি ওয়েভার"
+              onChange={setWaiverPage}
+            />
+          )}
         </Card>
       )}
 

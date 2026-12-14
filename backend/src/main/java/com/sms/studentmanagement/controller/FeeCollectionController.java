@@ -38,11 +38,14 @@ public class FeeCollectionController {
 
     // ==================== 1. Student Waivers ====================
 
+    /** PERF-02: ওয়েভার তালিকা পাতা ভাগে। ডিফল্ট ৫০টি, সর্বোচ্চ ২০০টি। */
     @GetMapping("/fee-waivers")
-    public List<StudentWaiverResponse> listWaivers(
+    public PageResponse<StudentWaiverResponse> listWaivers(
             @RequestParam(required = false) Long studentId,
-            @RequestParam(required = false) Long sessionId) {
-        return service.listWaivers(studentId, sessionId);
+            @RequestParam(required = false) Long sessionId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        return service.searchWaiverPage(studentId, sessionId, page, size);
     }
 
     @PostMapping("/fee-waivers")

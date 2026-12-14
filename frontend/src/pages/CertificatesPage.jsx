@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api } from '../api/client.js'
 import {
@@ -14,6 +14,7 @@ import {
   Td,
   TextField,
 } from '../components/ui.jsx'
+import { Pagination } from '../components/extra.jsx'
 import { useQuery } from '../hooks/useQuery.js'
 import { plain } from '../utils/format.js'
 
@@ -22,6 +23,8 @@ const CERT_TYPES = [
   { value: 'TRANSFER_CERTIFICATE', label: 'ছাড়পত্র (Transfer Certificate / TC)' },
   { value: 'BONAFIDE_CERTIFICATE', label: 'প্রত্যয়নপত্র (Studentship / Bonafide)' },
 ]
+
+const CERT_PAGE_SIZE = 50
 
 export default function CertificatesPage() {
   const navigate = useNavigate()
@@ -42,6 +45,7 @@ export default function CertificatesPage() {
 
   const [searchQ, setSearchQ] = useState('')
   const [filterType, setFilterType] = useState('')
+  const [certPage, setCertPage] = useState(0)
 
   const activeInstId = institutionId || String(institutions.data?.[0]?.id || '')
   const templates = useQuery(
@@ -59,7 +63,15 @@ export default function CertificatesPage() {
   const listQ = new URLSearchParams()
   if (filterType) listQ.set('type', filterType)
   if (searchQ.trim()) listQ.set('q', searchQ.trim())
+  listQ.set('page', String(certPage))
+  listQ.set('size', String(CERT_PAGE_SIZE))
   const issuedList = useQuery(`/api/certificates?${listQ.toString()}`)
+  const issuedItems = issuedList.data?.items ?? []
+
+  // ফিল্টার বদলালে আবার প্রথম পাতা থেকে শুরু
+  useEffect(() => {
+    setCertPage(0)
+  }, [filterType, searchQ])
 
   const previewKey = preview.data
     ? `${preview.data.studentId}:${preview.data.certificateType}:${preview.data.institution?.id}:${preview.data.template?.id}:${preview.data.examResultId ?? ''}`
@@ -315,11 +327,11 @@ export default function CertificatesPage() {
         </div>
 
         <LoadState loading={issuedList.loading} error={issuedList.error}>
-          {(issuedList.data ?? []).length === 0 ? (
+          {issuedItems.length === 0 ? (
             <EmptyState>এখনো কোনো সার্টিফিকেট ইস্যু করা হয়নি।</EmptyState>
           ) : (
             <Table headers={['সিরিয়াল ও কোড', 'শিক্ষার্থী', 'ধরন', 'তারিখ', 'বকেয়া / অবস্থা', 'কাজ']}>
-              {issuedList.data.map((c) => (
+              {issuedItems.map((c) => (
                 <tr key={c.id}>
                   <Td>
                     <p className="font-mono text-xs font-bold text-primary">{c.serialNumber}</p>
@@ -371,6 +383,15 @@ export default function CertificatesPage() {
             </Table>
           )}
         </LoadState>
+        {issuedList.data && (
+          <Pagination
+            page={issuedList.data.page}
+            totalPages={issuedList.data.totalPages}
+            totalElements={issuedList.data.totalElements}
+            unit="টি সনদ"
+            onChange={setCertPage}
+          />
+        )}
       </Card>
     </>
   )

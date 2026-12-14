@@ -45,9 +45,11 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
             Pageable pageable);
 
     // নেটিভ কুয়েরি @SQLRestriction মানে না, তাই মোছা শিক্ষার্থী এখান থেকেই পাওয়া যায়
-    @Query(value = "select * from students where deleted_at is not null order by deleted_at desc",
+    // PERF-02: মোছা শিক্ষার্থীর তালিকা পাতা ভাগে আসে। নেটিভ কুয়েরিতে তাই countQuery লাগে।
+    @Query(value = "select * from students where deleted_at is not null order by deleted_at desc, id desc",
+            countQuery = "select count(*) from students where deleted_at is not null",
             nativeQuery = true)
-    List<Student> findDeleted();
+    Page<Student> findDeleted(Pageable pageable);
 
     @Query(value = "select * from students where id = :id and deleted_at is not null",
             nativeQuery = true)

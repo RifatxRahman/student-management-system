@@ -4,6 +4,8 @@ import com.sms.studentmanagement.entity.CertificateType;
 import com.sms.studentmanagement.entity.IssuedCertificate;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -14,7 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 public interface IssuedCertificateRepository extends JpaRepository<IssuedCertificate, Long> {
 
     // DB-02: সিরিয়াল ও কোড শুরু থেকে লেখা হয়, তাই prefix match — idx_cert_serial index কাজে লাগে।
-    @Query("""
+    // PERF-02: রেজিস্ট্রি পাতা ভাগে আসে; join fetch থাকায় আলাদা countQuery দিতে হয়।
+    @Query(value = """
             select c from IssuedCertificate c
             join fetch c.institution
             join fetch c.student
@@ -25,11 +28,21 @@ public interface IssuedCertificateRepository extends JpaRepository<IssuedCertifi
                    or c.serialNumber like concat(:q, '%')
                    or c.studentCode like concat(:q, '%'))
             order by c.id desc
+            """,
+            countQuery = """
+            select count(c) from IssuedCertificate c
+            where (:studentId is null or c.student.id = :studentId)
+              and (:certType is null or c.certificateType = :certType)
+              and (:q is null
+                   or lower(c.studentName) like lower(concat('%', :q, '%'))
+                   or c.serialNumber like concat(:q, '%')
+                   or c.studentCode like concat(:q, '%'))
             """)
-    List<IssuedCertificate> search(
+    Page<IssuedCertificate> searchPage(
             @Param("studentId") Long studentId,
             @Param("certType") CertificateType certType,
-            @Param("q") String q);
+            @Param("q") String q,
+            Pageable pageable);
 
     @Query("select c from IssuedCertificate c join fetch c.institution join fetch c.student where c.id = :id")
     Optional<IssuedCertificate> findByIdWithRefs(@Param("id") Long id);

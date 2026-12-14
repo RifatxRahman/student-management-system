@@ -49,9 +49,12 @@ public class StudentController {
         return studentService.search(q, status, gender, sessionId, classId, sectionId, page, size);
     }
 
+    /** PERF-02: মোছা শিক্ষার্থীর তালিকা পাতা ভাগে। ডিফল্ট ৫০টি, সর্বোচ্চ ২০০টি। */
     @GetMapping("/deleted")
-    public List<StudentSummary> deleted() {
-        return studentService.listDeleted();
+    public PageResponse<StudentSummary> deleted(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        return studentService.listDeleted(page, size);
     }
 
     @GetMapping("/{id}")

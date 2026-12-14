@@ -1,13 +1,17 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client.js'
-import { ConfirmModal } from '../components/extra.jsx'
+import { ConfirmModal, Pagination } from '../components/extra.jsx'
 import { Button, Card, EmptyState, LoadState, PageHeader, Table, Td } from '../components/ui.jsx'
 import { useQuery } from '../hooks/useQuery.js'
 import { genderLabel } from '../utils/format.js'
 
 export default function DeletedStudentsPage() {
-  const { data, error, loading, reload } = useQuery('/api/students/deleted')
+  const [page, setPage] = useState(0)
+  const { data, error, loading, reload } = useQuery(
+    `/api/students/deleted?page=${page}&size=50`,
+  )
+  const items = data?.items ?? []
   const [target, setTarget] = useState(null)
 
   async function restore() {
@@ -28,11 +32,11 @@ export default function DeletedStudentsPage() {
 
       <Card>
         <LoadState loading={loading} error={error}>
-          {data?.length === 0 ? (
+          {items.length === 0 ? (
             <EmptyState>কোনো মোছা শিক্ষার্থী নেই।</EmptyState>
           ) : (
             <Table headers={['আইডি', 'নাম', 'লিঙ্গ', 'কাজ']}>
-              {data?.map((s) => (
+              {items.map((s) => (
                 <tr key={s.id}>
                   <Td className="font-mono text-xs">{s.studentCode}</Td>
                   <Td className="font-medium text-[var(--ink-primary)]">{s.fullName}</Td>
@@ -47,6 +51,15 @@ export default function DeletedStudentsPage() {
             </Table>
           )}
         </LoadState>
+        {data && (
+          <Pagination
+            page={data.page}
+            totalPages={data.totalPages}
+            totalElements={data.totalElements}
+            unit="জন"
+            onChange={setPage}
+          />
+        )}
       </Card>
 
       {target && (
