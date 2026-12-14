@@ -25,7 +25,9 @@ import com.sms.studentmanagement.repository.StudentGuardianRepository;
 import com.sms.studentmanagement.repository.StudentRepository;
 import com.sms.studentmanagement.util.DhakaTime;
 import com.sms.studentmanagement.util.PhoneNumbers;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -52,6 +54,7 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.VerticalAlignment;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.apache.poi.openxml4j.util.ZipSecureFile;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -72,6 +75,18 @@ public class StudentExcelService {
     private final SectionRepository sectionRepository;
     private final StudentCodeGenerator codeGenerator;
     private final AuditService auditService;
+
+    /** SEC-12: এক্সেল আপলোডের সীমা — zip-bomb, বিশাল ফাইল ও বিশাল row সংখ্যা আটকাতে। */
+    private static final long MAX_UPLOAD_BYTES = 10L * 1024 * 1024;
+    private static final int MAX_IMPORT_ROWS = 2000;
+    private static final long MAX_UNPACKED_BYTES = 64L * 1024 * 1024;
+
+    static {
+        // কম pressed (অর্থাৎ সন্দেহজনক) zip entry আর বিশাল unpacked data reject করো।
+        ZipSecureFile.setMinInflateRatio(0.01d);
+        ZipSecureFile.setMaxEntrySize(MAX_UNPACKED_BYTES);
+        ZipSecureFile.setMaxTextSize(MAX_UNPACKED_BYTES);
+    }
 
     private static final String[] TEMPLATE_HEADERS = {
             "শিক্ষার্থীর পুরো নাম *",
@@ -174,9 +189,7 @@ public class StudentExcelService {
      */
     @Transactional
     public StudentImportResult bulkImport(MultipartFile file, Long sessionId, Long classId, Long defaultSectionId) {
-        if (file == null || file.isEmpty()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "কোনো এক্সেল ফাইল প্রদান করা হয়নি");
-        }
+        byte[] fileBytes = readExcelBytes(file);
 
         AcademicSession session = sessionRepository.findById(sessionId)
                 .orElseThrow(() -> new NotFoundException("শিক্ষাবর্ষ/সেশন পাওয়া যায়নি"));
@@ -201,9 +214,14 @@ public class StudentExcelService {
         Map<Long, Integer> currentMaxRolls = new HashMap<>();
         Map<Long, Set<Integer>> usedRolls = new HashMap<>();
 
-        try (InputStream is = file.getInputStream(); Workbook workbook = WorkbookFactory.create(is)) {
+        try (InputStream is = new ByteArrayInputStream(fileBytes); Workbook workbook = WorkbookFactory.create(is)) {
             Sheet sheet = workbook.getSheetAt(0);
             int lastRowNum = sheet.getLastRowNum();
+
+            if (lastRowNum > MAX_IMPORT_ROWS) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, String.format(
+                        "একবারে সর্বোচ্চ %d জন শিক্ষার্থী ইমপোর্ট করা যাবে; ফাইলটি কয়েক ভাগে ভাগ করুন", MAX_IMPORT_ROWS));
+            }
 
             if (lastRowNum < 1) {
                 return new StudentImportResult(0, 0, 0, List.of(), List.of(), "এক্সেলে কোনো শিক্ষার্থীর তথ্য পাওয়া যায়নি");
@@ -409,10 +427,59 @@ public class StudentExcelService {
                             total, success, failed)
             );
 
+        } catch (ApiException e) {
+            throw e;
         } catch (Exception e) {
             log.error("বাল্ক ইমপোর্টে মারাত্মক ত্রুটি", e);
-            throw new ApiException(HttpStatus.BAD_REQUEST, "এক্সেল ফাইল রিড করতে সমস্যা হয়েছে: " + e.getMessage());
+            // SEC-12 / SEC-04: ভেতরের exception message client-কে দেখানো হয় না।
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "এক্সেল ফাইলটি পড়া যায়নি। ফাইলটি সঠিক .xlsx কিনা যাচাই করে আবার চেষ্টা করুন");
         }
+    }
+
+    /**
+     * SEC-12: DB-তে কিছু করার আগেই ফাইল যাচাই — সাইজ ও magic bytes (আসল এক্সেল কিনা)।
+     */
+    private byte[] readExcelBytes(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "কোনো এক্সেল ফাইল প্রদান করা হয়নি");
+        }
+        if (file.getSize() > MAX_UPLOAD_BYTES) {
+            throw tooBig();
+        }
+        byte[] bytes;
+        try {
+            bytes = file.getBytes();
+        } catch (IOException e) {
+            log.warn("আপলোড করা এক্সেল পড়া যায়নি: {}", file.getOriginalFilename(), e);
+            throw new ApiException(HttpStatus.BAD_REQUEST, "আপলোড করা ফাইল পড়া যায়নি");
+        }
+        if (bytes.length > MAX_UPLOAD_BYTES) {
+            throw tooBig();
+        }
+        if (!looksLikeExcel(bytes)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST,
+                    "ফাইলটি এক্সেল (.xlsx) নয়। Student import template (.xlsx) ব্যবহার করুন");
+        }
+        return bytes;
+    }
+
+    private ApiException tooBig() {
+        return new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, String.format(
+                "ফাইল অনেক বড়; সর্বোচ্চ %d MB এক্সেল আপলোড করা যাবে", MAX_UPLOAD_BYTES / (1024 * 1024)));
+    }
+
+    /** xlsx = ZIP archive (PK), পুরনো xls = OLE2 container (D0 CF 11 E0)। */
+    private boolean looksLikeExcel(byte[] bytes) {
+        if (bytes == null || bytes.length < 8) {
+            return false;
+        }
+        boolean zip = bytes[0] == 0x50 && bytes[1] == 0x4B
+                && (bytes[2] == 0x03 || bytes[2] == 0x05 || bytes[2] == 0x07)
+                && (bytes[3] == 0x04 || bytes[3] == 0x06 || bytes[3] == 0x08);
+        boolean ole2 = (bytes[0] & 0xFF) == 0xD0 && (bytes[1] & 0xFF) == 0xCF
+                && (bytes[2] & 0xFF) == 0x11 && (bytes[3] & 0xFF) == 0xE0;
+        return zip || ole2;
     }
 
     private void validateSectionForClass(Section section, SchoolClass schoolClass) {

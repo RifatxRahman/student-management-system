@@ -40,3 +40,8 @@ backups/
 node_modules/
 dist/
 .idea/
+
+# temp script, IDE ফোল্ডার ও tool cache (commit হবে না)
+_sec06_edit*.py
+*.openidea/
+frontend/.impeccable/hook.cache.json
