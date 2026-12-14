@@ -10,7 +10,19 @@ class PasswordPolicyTest {
 
     @Test
     void acceptsStrongPassword() {
-        assertDoesNotThrow(() -> PasswordPolicy.validate("Strong123", "admin"));
+        assertDoesNotThrow(() -> PasswordPolicy.validate("StrongPass123", "admin"));
+    }
+
+    @Test
+    void rejectsNineCharacterPassword() {
+        // QUA-03: সর্বনিম্ন দৈর্ঘ্য এখন ১০, তাই পুরনো ৯ অক্ষরের পাসওয়ার্ড আর চলবে না
+        assertThrows(ApiException.class, () -> PasswordPolicy.validate("Strong123", "admin"));
+    }
+
+    @Test
+    void rejectsCommonPasswordFromBlocklist() {
+        assertThrows(ApiException.class, () -> PasswordPolicy.validate("password123", "admin"));
+        assertThrows(ApiException.class, () -> PasswordPolicy.validate("Qwerty12345", "admin"));
     }
 
     @Test
@@ -25,7 +37,7 @@ class PasswordPolicyTest {
 
     @Test
     void rejectsPasswordWithoutLetter() {
-        assertThrows(ApiException.class, () -> PasswordPolicy.validate("12345678", "admin"));
+        assertThrows(ApiException.class, () -> PasswordPolicy.validate("1234567890", "admin"));
     }
 
     @Test
