@@ -113,29 +113,19 @@ export default function VerifyCertificatePage() {
                         </span>
                       </div>
                       <div>
-                        <span className="text-xs text-muted block">শিক্ষার্থীর নাম ও আইডি</span>
-                        <span className="font-semibold">
-                          {d.studentName} ({d.studentCode})
-                        </span>
+                        <span className="text-xs text-muted block">শিক্ষার্থীর নাম</span>
+                        <span className="font-semibold">{d.studentName}</span>
                       </div>
                       <div>
-                        <span className="text-xs text-muted block">শ্রেণি ও রোল</span>
-                        <span>
-                          {d.className || '—'} {d.rollNumber != null ? `· রোল ${d.rollNumber}` : ''}
-                        </span>
+                        <span className="text-xs text-muted block">শ্রেণি</span>
+                        <span>{d.className || '—'}</span>
                       </div>
                       {d.examName && (
                         <div>
-                          <span className="text-xs text-muted block">পরীক্ষা ও ফলাফল</span>
-                          <span className="font-semibold">
-                            {d.examName} — GPA {d.gpa} ({d.grade})
-                          </span>
+                          <span className="text-xs text-muted block">পরীক্ষা</span>
+                          <span className="font-semibold">{d.examName}</span>
                         </div>
                       )}
-                      <div>
-                        <span className="text-xs text-muted block">বকেয়া অবস্থা</span>
-                        <span>{d.duesCleared ? 'সকল বকেয়া পরিশোধিত' : 'বকেয়া রেকর্ড রয়েছে'}</span>
-                      </div>
                     </div>
                   </>
                 )}

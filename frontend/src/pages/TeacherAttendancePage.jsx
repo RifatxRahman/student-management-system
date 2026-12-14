@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api } from '../api/client.js'
 import { useAuth } from '../auth/useAuth.js'
@@ -25,7 +25,10 @@ export default function TeacherAttendancePage() {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
-  useEffect(() => {
+  // সার্ভারের নতুন ডেটা এলে সারি আপডেট (effect-এর বদলে render-এর সময়ে সিঙ্ক)
+  const [syncedData, setSyncedData] = useState(null)
+  if (sheet.data !== syncedData) {
+    setSyncedData(sheet.data)
     if (sheet.data?.rows) {
       setRows(
         sheet.data.rows.map((r) => ({
@@ -42,7 +45,7 @@ export default function TeacherAttendancePage() {
         }))
       )
     }
-  }, [sheet.data])
+  }
 
   function updateRow(teacherId, patch) {
     setRows((prev) =>

@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { Alert, Badge, Button, Modal, SelectField, Spinner, Table, Td } from './ui.jsx'
+import { Alert, Button, Modal, SelectField, Spinner, Table, Td } from './ui.jsx'
+import { apiBlob, apiUpload } from '../api/client.js'
 import { useQuery } from '../hooks/useQuery.js'
+import { saveBlob } from '../utils/download.js'
 
 export default function StudentBulkImportModal({ onClose, onSuccess }) {
   const sessions = useQuery('/api/sessions')
@@ -42,21 +44,8 @@ export default function StudentBulkImportModal({ onClose, onSuccess }) {
   async function handleDownloadTemplate() {
     try {
       setDownloadingTemplate(true)
-      const token = window.__accessToken || localStorage.getItem('token')
-      const res = await fetch('/api/students/import-template', {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      })
-      if (!res.ok) throw new Error('টেমপ্লেট ডাউনলোড করতে ব্যর্থ হয়েছে')
-      
-      const blob = await res.blob()
-      const url = window.URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = 'student_admission_template.xlsx'
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      window.URL.revokeObjectURL(url)
+      const blob = await apiBlob('/api/students/import-template')
+      saveBlob(blob, 'student_admission_template.xlsx')
     } catch (err) {
       setGeneralError(err.message || 'টেমপ্লেট ডাউনলোডে সমস্যা হয়েছে')
     } finally {
@@ -93,17 +82,7 @@ export default function StudentBulkImportModal({ onClose, onSuccess }) {
         formData.append('defaultSectionId', defaultSectionId)
       }
 
-      const token = window.__accessToken || localStorage.getItem('token')
-      const res = await fetch('/api/students/bulk-import', {
-        method: 'POST',
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        body: formData,
-      })
-
-      const data = await res.json()
-      if (!res.ok) {
-        throw new Error(data.message || 'এক্সেল ইমপোর্ট ব্যর্থ হয়েছে')
-      }
+      const data = await apiUpload('/api/students/bulk-import', formData)
 
       setResult(data)
       if (data.successCount > 0 && onSuccess) {

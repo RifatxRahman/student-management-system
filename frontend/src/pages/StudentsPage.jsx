@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { api } from '../api/client.js'
+import { api, apiBlob } from '../api/client.js'
 import ClassSectionFields from '../components/ClassSectionFields.jsx'
 import StudentBulkImportModal from '../components/StudentBulkImportModal.jsx'
 import PrintStudentPhoto from '../components/print/PrintStudentPhoto.jsx'
@@ -8,6 +8,7 @@ import { ConfirmModal, Pagination } from '../components/extra.jsx'
 import { Alert, Badge, Button, Card, EmptyState, LoadState, PageHeader, SelectField, Table, TextField, Td } from '../components/ui.jsx'
 import { useDebounce } from '../hooks/useDebounce.js'
 import { useQuery } from '../hooks/useQuery.js'
+import { saveBlob } from '../utils/download.js'
 import { GENDER_OPTIONS, STUDENT_STATUS_OPTIONS, studentStatusInfo } from '../utils/format.js'
 
 const STATUS_FILTER = [{ value: '', label: 'সব অবস্থা' }, ...STUDENT_STATUS_OPTIONS]
@@ -103,21 +104,8 @@ export default function StudentsPage() {
         exportParams.set('sectionId', filters.sectionId)
       }
 
-      const token = window.__accessToken || localStorage.getItem('token')
-      const res = await fetch(`/api/students/export?${exportParams}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      })
-      if (!res.ok) throw new Error('এক্সেল ফাইল তৈরিতে ব্যর্থ হয়েছে')
-
-      const blob = await res.blob()
-      const url = window.URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `students_class_${filters.classId}.xlsx`
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      window.URL.revokeObjectURL(url)
+      const blob = await apiBlob(`/api/students/export?${exportParams}`)
+      saveBlob(blob, `students_class_${filters.classId}.xlsx`)
     } catch (err) {
       alert(err.message || 'এক্সপোর্ট করতে সমস্যা হয়েছে')
     } finally {

@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { api } from '../api/client.js'
-import { Alert, Badge, Button, Card, EmptyState, LoadState, PageHeader, SelectField, Spinner, Table, Td } from '../components/ui.jsx'
+import { Alert, Badge, Button, Card, EmptyState, PageHeader, SelectField, Spinner, Table, Td } from '../components/ui.jsx'
 import { useQuery } from '../hooks/useQuery.js'
-import { plain } from '../utils/format.js'
 
 const ACTION_OPTIONS = [
   { value: 'PROMOTE', label: 'উত্তীর্ণ (Promote)' },
@@ -92,12 +91,7 @@ export default function PromotionPage() {
       if (targetClassId) params.set('targetClassId', targetClassId)
       if (finalExamId) params.set('finalExamId', finalExamId)
 
-      const token = window.__accessToken || localStorage.getItem('token')
-      const res = await fetch(`/api/promotion/preview?${params}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.message || 'প্রিভিউ তৈরিতে সমস্যা হয়েছে')
+      const data = await api(`/api/promotion/preview?${params}`)
 
       setPreviewData(data)
       // লোকাল এডিটেবল ক্যান্ডিডেট রো তৈরি

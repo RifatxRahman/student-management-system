@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { api } from '../api/client.js'
+import { api, apiBlob } from '../api/client.js'
 import { useAuth } from '../auth/useAuth.js'
+import { saveBlob } from '../utils/download.js'
 import { BkashPaymentModal } from '../components/BkashPaymentModal.jsx'
 import { FormActions } from '../components/extra.jsx'
 import {
@@ -547,20 +548,8 @@ export default function FeeCollectionPage() {
       if (filterStatus) params.set('status', filterStatus)
       if (filterMonth) params.set('billingMonth', filterMonth)
 
-      const token = window.__accessToken || localStorage.getItem('token')
-      const res = await fetch(`/api/invoices/export?${params.toString()}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      })
-      if (!res.ok) throw new Error('ইনভয়েস এক্সেল ফাইল তৈরিতে ব্যর্থ হয়েছে')
-      const blob = await res.blob()
-      const url = window.URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `invoices_report_${new Date().toISOString().slice(0, 10)}.xlsx`
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      window.URL.revokeObjectURL(url)
+      const blob = await apiBlob(`/api/invoices/export?${params.toString()}`)
+      saveBlob(blob, `invoices_report_${new Date().toISOString().slice(0, 10)}.xlsx`)
     } catch (err) {
       alert(err.message || 'এক্সপোর্ট করতে সমস্যা হয়েছে')
     } finally {

@@ -65,10 +65,9 @@ export default function CertificatesPage() {
     ? `${preview.data.studentId}:${preview.data.certificateType}:${preview.data.institution?.id}:${preview.data.template?.id}:${preview.data.examResultId ?? ''}`
     : ''
 
-  const serialValue =
-    draft.key === previewKey && draft.serial !== null
-      ? draft.serial
-      : preview.data?.suggestedSerialNumber || ''
+  // suggested নম্বর শুধু দেখানোর জন্য; user না বদলালে backend ইস্যুর সময়েই নম্বর দেবে
+  const serialEdited = draft.key === previewKey && draft.serial !== null
+  const serialValue = serialEdited ? draft.serial : preview.data?.suggestedSerialNumber || ''
   const bodyValue =
     draft.key === previewKey && draft.body !== null
       ? draft.body
@@ -88,7 +87,7 @@ export default function CertificatesPage() {
           certificateType: certType,
           enrollmentId: preview.data.enrollmentId,
           examResultId: certType === 'TESTIMONIAL' ? preview.data.examResultId : null,
-          serialNumber: serialValue,
+          serialNumber: serialEdited ? serialValue : null,
           issueDate,
           renderedBody: bodyValue,
           ignoreDuesWarning,

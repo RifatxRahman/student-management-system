@@ -436,11 +436,13 @@ export default function UsersPage() {
 
   async function createUser(values) {
     const result = await api('/api/admin/users', { method: 'POST', body: values })
+    // SEC-10: response-এ পাসওয়ার্ড নেই; one-time token দিয়ে একবার দেখানো হয়
+    const revealed = await api(`/api/admin/users/temp-password/${result.revealToken}`, { method: 'POST' })
     setShowCreate(false)
     setPasswordInfo({
       title: 'অ্যাকাউন্ট তৈরি হয়েছে',
       username: result.user.username,
-      password: result.temporaryPassword,
+      password: revealed.temporaryPassword,
     })
     reload()
   }
@@ -449,10 +451,12 @@ export default function UsersPage() {
     if (!window.confirm(`${target.username}-এর পাসওয়ার্ড রিসেট করবেন? তার সব লগইন বন্ধ হয়ে যাবে।`)) return
     run(async () => {
       const result = await api(`/api/admin/users/${target.id}/reset-password`, { method: 'POST' })
+      // SEC-10: response-এ পাসওয়ার্ড নেই; one-time token দিয়ে একবার দেখানো হয়
+      const revealed = await api(`/api/admin/users/temp-password/${result.revealToken}`, { method: 'POST' })
       setPasswordInfo({
         title: 'নতুন অস্থায়ী পাসওয়ার্ড',
         username: target.username,
-        password: result.temporaryPassword,
+        password: revealed.temporaryPassword,
       })
     })
   }

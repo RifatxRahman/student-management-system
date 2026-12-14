@@ -99,6 +99,7 @@ export default function StudentNewPage() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [createdDetail, setCreatedDetail] = useState(null)
+  const [pendingStep, setPendingStep] = useState(null)
 
   const sections = useQuery(form.classId ? `/api/sections?classId=${form.classId}` : null)
 
@@ -208,11 +209,69 @@ export default function StudentNewPage() {
     setExistingGuardian(null)
     setError('')
     setCreatedDetail(null)
+    setPendingStep(null)
+  }
+
+  function enrollmentRequestBody() {
+    return {
+      sessionId: Number(effSessionId),
+      classId: Number(form.classId),
+      sectionId: Number(form.sectionId),
+      rollNumber: form.rollNumber ? Number(form.rollNumber) : null,
+      startDate: form.admissionDate || null,
+    }
+  }
+
+  async function retryPendingStep() {
+    if (!pendingStep) return
+    setSubmitting(true)
+    setError('')
+    try {
+      if (pendingStep.step === 'enrollment') {
+        await api(`/api/students/${pendingStep.studentId}/enroll`, {
+          method: 'POST',
+          body: pendingStep.enrollmentBody,
+        })
+        if (pendingStep.photoFile) {
+          const fd = new FormData()
+          fd.append('file', pendingStep.photoFile)
+          try {
+            await apiUpload(`/api/students/${pendingStep.studentId}/photo`, fd)
+          } catch (err) {
+            setPendingStep({ ...pendingStep, step: 'photo' })
+            throw err
+          }
+        }
+      } else if (pendingStep.step === 'photo' && pendingStep.photoFile) {
+        const fd = new FormData()
+        fd.append('file', pendingStep.photoFile)
+        await apiUpload(`/api/students/${pendingStep.studentId}/photo`, fd)
+      }
+      setPendingStep(null)
+      setError('')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } catch (err) {
+      setError(err.message || 'বাকি কাজটি সম্পন্ন করা যায়নি। আবার চেষ্টা করুন।')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   async function handleSubmit(e) {
     e.preventDefault()
     setError('')
+    if (createdDetail) {
+      setError('শিক্ষার্থী ইতিমধ্যে তৈরি হয়েছে। নতুন ভর্তি করতে ফর্ম খালি করুন।')
+      return
+    }
+    if (!effSessionId || !form.classId || !form.sectionId) {
+      setError('ভর্তি সম্পন্ন করতে শিক্ষাবর্ষ, শ্রেণি এবং শাখা বাছুন।')
+      return
+    }
+    if (form.rollNumber && (!Number.isSafeInteger(Number(form.rollNumber)) || Number(form.rollNumber) < 1)) {
+      setError('রোল নম্বর ধনাত্মক পূর্ণসংখ্যা হতে হবে।')
+      return
+    }
 
     if (!form.fullName.trim() || !form.dateOfBirth) {
       setError('অনুগ্রহ করে শিক্ষার্থীর নাম এবং জন্ম তারিখ দিন।')
@@ -316,27 +375,37 @@ export default function StudentNewPage() {
 
       const detail = await api('/api/students', { method: 'POST', body: payload })
       const studentId = detail.student.id
+      setCreatedDetail(detail)
+      const admissionPending = {
+        studentId,
+        detail,
+        enrollmentBody: enrollmentRequestBody(),
+        photoFile,
+      }
+
+      try {
+        await api(`/api/students/${studentId}/enroll`, {
+          method: 'POST',
+          body: admissionPending.enrollmentBody,
+        })
+      } catch (err) {
+        setPendingStep({ ...admissionPending, step: 'enrollment' })
+        setError(`শিক্ষার্থী তৈরি হয়েছে, কিন্তু শ্রেণিতে ভর্তি সম্পন্ন হয়নি। একই ফর্ম আবার জমা দেবেন না। ${err.message || ''}`.trim())
+        return
+      }
 
       if (photoFile) {
         const fd = new FormData()
-        fd.append('file', photoFile)
-        await apiUpload(`/api/students/${studentId}/photo`, fd)
+        fd.append('file', admissionPending.photoFile)
+        try {
+          await apiUpload(`/api/students/${studentId}/photo`, fd)
+        } catch (err) {
+          setPendingStep({ ...admissionPending, step: 'photo' })
+          setError(`শ্রেণিতে ভর্তি সম্পন্ন হয়েছে, কিন্তু ছবি আপলোড হয়নি। একই ফর্ম আবার জমা দেবেন না। ${err.message || ''}`.trim())
+          return
+        }
       }
 
-      if (effSessionId && form.classId && form.sectionId) {
-        await api(`/api/students/${studentId}/enroll`, {
-          method: 'POST',
-          body: {
-            sessionId: Number(effSessionId),
-            classId: Number(form.classId),
-            sectionId: Number(form.sectionId),
-            rollNumber: form.rollNumber ? Number(form.rollNumber) : null,
-            startDate: form.admissionDate || null,
-          },
-        })
-      }
-
-      setCreatedDetail(detail)
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } catch (err) {
       setError(err.message || 'ভর্তি সংরক্ষণ করা যায়নি')
@@ -381,7 +450,16 @@ export default function StudentNewPage() {
         </div>
       </div>
 
-      {error && <Alert tone="red">{error}</Alert>}
+      {error && (
+        <div className="space-y-2">
+          <Alert tone="red">{error}</Alert>
+          {pendingStep && (
+            <Button type="button" size="sm" onClick={retryPendingStep} disabled={submitting}>
+              {submitting ? 'সম্পন্ন হচ্ছে…' : 'বাকি কাজটি আবার চেষ্টা করুন'}
+            </Button>
+          )}
+        </div>
+      )}
 
       {createdDetail && (
         <div className="no-print rounded-xl border border-status-ok bg-surface p-4 flex flex-wrap items-center justify-between gap-3">

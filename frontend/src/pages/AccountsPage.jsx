@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { api } from '../api/client.js'
+import { api, apiBlob } from '../api/client.js'
 import { useAuth } from '../auth/useAuth.js'
+import { saveBlob } from '../utils/download.js'
 import { FormActions } from '../components/extra.jsx'
 import {
   Alert,
@@ -279,20 +280,8 @@ export default function AccountsPage() {
       if (filterStartDate) params.set('startDate', filterStartDate)
       if (filterEndDate) params.set('endDate', filterEndDate)
 
-      const token = window.__accessToken || localStorage.getItem('token')
-      const res = await fetch(`/api/expenses/export?${params.toString()}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      })
-      if (!res.ok) throw new Error('খরচের এক্সেল ফাইল তৈরিতে ব্যর্থ হয়েছে')
-      const blob = await res.blob()
-      const url = window.URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `expenses_report_${new Date().toISOString().slice(0, 10)}.xlsx`
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      window.URL.revokeObjectURL(url)
+      const blob = await apiBlob(`/api/expenses/export?${params.toString()}`)
+      saveBlob(blob, `expenses_report_${new Date().toISOString().slice(0, 10)}.xlsx`)
     } catch (err) {
       alert(err.message || 'এক্সপোর্ট করতে সমস্যা হয়েছে')
     } finally {

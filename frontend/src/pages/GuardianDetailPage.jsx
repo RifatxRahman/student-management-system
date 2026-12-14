@@ -52,8 +52,10 @@ export default function GuardianDetailPage() {
         method: 'POST',
         body: {},
       })
+      // SEC-10: response-এ পাসওয়ার্ড নেই; one-time token দিয়ে একবার দেখানো হয়
+      const revealed = await api(`/api/guardians/portal-credentials/${res.revealToken}`, { method: 'POST' })
       setCopied(false)
-      setCreds(res)
+      setCreds({ ...res, temporaryPassword: revealed.temporaryPassword })
       reload()
     } catch (err) {
       setPortalErr(err.message || 'পোর্টাল অ্যাকাউন্ট তৈরি করা যায়নি')
@@ -69,8 +71,10 @@ export default function GuardianDetailPage() {
       const res = await api(`/api/guardians/${id}/portal-account/reset-password`, {
         method: 'POST',
       })
+      // SEC-10: response-এ পাসওয়ার্ড নেই; one-time token দিয়ে একবার দেখানো হয়
+      const revealed = await api(`/api/guardians/portal-credentials/${res.revealToken}`, { method: 'POST' })
       setCopied(false)
-      setCreds(res)
+      setCreds({ ...res, temporaryPassword: revealed.temporaryPassword })
     } catch (err) {
       setPortalErr(err.message || 'পাসওয়ার্ড রিসেট করা যায়নি')
     } finally {

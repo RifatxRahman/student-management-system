@@ -42,10 +42,16 @@ export default function AttendanceReportPage() {
 
   const yearMonth = `${year}-${String(month).padStart(2, '0')}`
 
-  // মাসের মাঝামাঝি (১৫ তারিখ) যে সেকশনগুলো চালু ছিল সেগুলো
-  const sections = useQuery(`/api/attendance/my-sections?date=${yearMonth}-15`)
+  const monthStart = `${yearMonth}-01`
+  const monthEnd = new Date(year, month, 0).toISOString().slice(0, 10)
+  const sections = useQuery(`/api/attendance/my-sections-range?from=${monthStart}&to=${monthEnd}`)
   const options = sections.data ?? []
-  const effectiveSectionId = sectionId || (options.length === 1 ? String(options[0].sectionId) : '')
+  const selectedIsAvailable = options.some((option) => String(option.sectionId) === String(sectionId))
+  const effectiveSectionId = selectedIsAvailable
+    ? String(sectionId)
+    : options.length === 1
+      ? String(options[0].sectionId)
+      : ''
 
   const report = useQuery(
     effectiveSectionId ? `/api/attendance/reports/monthly?sectionId=${effectiveSectionId}&month=${yearMonth}` : null,
@@ -111,7 +117,7 @@ export default function AttendanceReportPage() {
               </div>
 
               <div className="grid gap-3 sm:grid-cols-3">
-                <Summary label="আজ পর্যন্ত কর্মদিবস" value={report.data.workingDays} />
+                <Summary label={yearMonth === todayISO().slice(0, 7) ? 'আজ পর্যন্ত কর্মদিবস' : 'কর্মদিবস'} value={report.data.workingDays} />
                 <Summary label="যত দিন হাজিরা নেওয়া হয়েছে" value={report.data.markedDays} />
                 <Summary label="শিক্ষার্থী" value={report.data.students.length} />
               </div>
