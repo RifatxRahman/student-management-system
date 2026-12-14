@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, apiBlob } from '../api/client.js'
 import { useAuth } from '../auth/useAuth.js'
+import { useInstitutionName } from '../hooks/useInstitution.js'
 import { saveBlob } from '../utils/download.js'
 import { BkashPaymentModal } from '../components/BkashPaymentModal.jsx'
 import { FormActions, Pagination } from '../components/extra.jsx'
@@ -61,6 +62,7 @@ function PaymentModal({ invoice, onDone, onClose }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [receipt, setReceipt] = useState(null)
+  const institutionName = useInstitutionName()
 
   async function submit(e) {
     e.preventDefault()
@@ -87,7 +89,9 @@ function PaymentModal({ invoice, onDone, onClose }) {
       <Modal title="টাকা জমার রসিদ (Money Receipt)" onClose={onDone}>
         <div className="space-y-4 print:p-0">
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-5 text-center">
-            <h2 className="text-xl font-bold text-[var(--ink-primary)]">School Management System</h2>
+            <h2 className="text-xl font-bold text-[var(--ink-primary)]">
+              {institutionName || 'School Management System'}
+            </h2>
             <p className="text-xs text-[var(--ink-tertiary)]">অফিসিয়াল ফি আদায় রসিদ</p>
             <div className="mt-3 inline-block rounded-full bg-subtle border border-hairline px-3 py-1 text-xs font-semibold text-primary font-mono">
               রসিদ নং: {receipt.receiptNumber}

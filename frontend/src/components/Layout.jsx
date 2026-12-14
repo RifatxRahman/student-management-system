@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { Outlet } from 'react-router'
+import { useInstitutionName } from '../hooks/useInstitution.js'
 import Sidebar from './Sidebar.jsx'
 
 export default function Layout() {
   const [open, setOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
+  const institutionName = useInstitutionName()
 
   return (
     <div className="min-h-screen bg-canvas text-primary">
@@ -26,7 +28,9 @@ export default function Layout() {
             >
               ☰
             </button>
-            <span className="font-bold text-primary font-display text-sm">School Management</span>
+            <span className="font-bold text-primary font-display text-sm">
+              {institutionName || 'School Management'}
+            </span>
           </div>
         </header>
 

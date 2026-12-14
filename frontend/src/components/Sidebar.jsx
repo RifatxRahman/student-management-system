@@ -1,5 +1,6 @@
 import { NavLink, useNavigate } from 'react-router'
 import { useAuth } from '../auth/useAuth.js'
+import { useInstitutionName } from '../hooks/useInstitution.js'
 import { useTheme } from '../hooks/useTheme.js'
 import { roleLabel } from '../utils/format.js'
 import { Badge, Button } from './ui.jsx'
@@ -393,6 +394,7 @@ const GROUPS = [
 
 export default function Sidebar({ open, onClose, collapsed = false, onToggleCollapse }) {
   const { user, logout } = useAuth()
+  const institutionName = useInstitutionName()
   const { theme, toggleTheme } = useTheme()
   const navigate = useNavigate()
 
@@ -449,7 +451,7 @@ export default function Sidebar({ open, onClose, collapsed = false, onToggleColl
             {!collapsed && (
               <div className="min-w-0">
                 <p className="truncate text-[13.5px] font-bold text-primary leading-tight font-display">
-                  School Management
+                  {institutionName || 'School Management'}
                 </p>
                 <p className="truncate text-[11px] text-muted leading-tight mt-0.5">স্কুল পরিচালনা ব্যবস্থা</p>
               </div>
@@ -469,8 +471,8 @@ export default function Sidebar({ open, onClose, collapsed = false, onToggleColl
           )}
         </div>
 
-        {/* Quick Search Trigger */}
-        {!collapsed && user.role !== 'GUARDIAN' && (
+        {/* Quick Search Trigger — /students শুধু ADMIN দেখতে পারে (UX-02) */}
+        {!collapsed && user.role === 'ADMIN' && (
           <div className="p-3 pb-1 shrink-0">
             <button
               type="button"
