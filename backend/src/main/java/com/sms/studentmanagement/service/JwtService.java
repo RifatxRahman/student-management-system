@@ -32,6 +32,7 @@ public class JwtService {
                 .expiresAt(now.plus(props.security().accessTokenMinutes(), ChronoUnit.MINUTES))
                 .subject(String.valueOf(user.getId()))
                 .claim("role", user.getRole().name())
+                .claim("ver", user.getTokenVersion())
                 .claim("authorities", authorities)
                 .build();
 

@@ -6,10 +6,12 @@ services:
     image: mysql:8.4
     container_name: sms-mysql
     restart: unless-stopped
+    # DB-01: audit_logs-এর append-only trigger তৈরি করতে দরকার; binlog চালু থাকলে ordinary user-এর অনুমতি নেই
     command: >
       --character-set-server=utf8mb4
       --collation-server=utf8mb4_unicode_ci
       --sql_mode=STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION
+      --log-bin-trust-function-creators=1
     environment:
       MYSQL_DATABASE: ${DB_NAME:-sms_db}
       MYSQL_USER: ${DB_USER:-sms_user}
@@ -48,16 +50,31 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${DB_NAME:-sms_db}?useUnicode=true&characterEncoding=utf8&allowPublicKeyRetrieval=true&useSSL=false
       SPRING_DATASOURCE_USERNAME: ${DB_USER:-sms_user}
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-SecureDbPass2026!}
-      JWT_SECRET: ${JWT_SECRET:-4f8b9a1e7c3d2f0a5b6c8d9e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a}
+      # SEC-01: কোনো default secret নেই। .env-এ না থাকলে compose এখানেই থেমে যাবে।
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required - set it in .env (start.bat generates one)}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-AdminSecure2026!}
+      # SEC-02: কোনো default password নেই। খালি হলে backend প্রথম start-এ random password বানিয়ে log-এ দেখায়।
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      # SEC-06: শুধু এই Docker subnet থেকে এলে X-Forwarded-For বিশ্বাস হবে
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.28.0.0/16}
+      # SEC-03: TLS চালু থাকলে refresh cookie শুধু HTTPS-এ যাবে (prod profile-এ default true)।
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
       SMS_API_TOKEN: ${SMS_API_TOKEN:-}
+      # OPS-03: দৈনিক ব্যাকআপ কখন চলবে ও কত দিন রাখা হবে (.env থেকে)
+      BACKUP_CRON: "${BACKUP_CRON:-0 30 1 * * *}"
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      # OPS-03: দৈনিক backup ফাইল rebuild-এর পরেও থাকবে (host-এর ./backups ফোল্ডারে)
+      # Linux host-এ ফোল্ডারটা container-এর user-এর লেখার অনুমতি পায় না — আগে
+      # `mkdir -p backups && chmod 777 backups` চালাতে হবে (Windows-এ দরকার নেই)।
+      - ./backups:/app/backups
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8080/api/ping > /dev/null || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 10
-      start_period: 60s
+      # SEC-03: প্রথম build-এ backend চালু হতে ~৩ মিনিট লাগে, তাই সময়সীমা বাড়ানো।
+      start_period: 300s
     networks:
       - sms-network
 
@@ -74,7 +91,11 @@ services:
       backend:
         condition: service_healthy
     ports:
+      # SEC-03: 443-এ TLS, 80 থেকে 443-এ redirect
+      - "${HTTPS_PORT:-443}:443"
       - "${WEB_PORT:-80}:80"
+    volumes:
+      - ./certs:/etc/nginx/certs:ro
     networks:
       - sms-network
 
@@ -102,3 +123,7 @@ volumes:
 networks:
   sms-network:
     driver: bridge
+    ipam:
+      config:
+        # SEC-06: fixed subnet, যাতে TRUSTED_PROXIES স্থির থাকে।
+        - subnet: 172.28.0.0/16

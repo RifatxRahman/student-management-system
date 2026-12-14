@@ -6,7 +6,7 @@ import { ExamEditModal, SubjectAddModal, SubjectEditModal } from '../components/
 import { ConfirmModal } from '../components/extra.jsx'
 import { Alert, Badge, Button, Card, EmptyState, LoadState, PageHeader, Table, Td } from '../components/ui.jsx'
 import { useQuery } from '../hooks/useQuery.js'
-import { examStatusInfo, examTypeLabel, plain } from '../utils/format.js'
+import { examStatusInfo, examTypeLabel, formatDate, plain } from '../utils/format.js'
 
 export default function ExamDetailPage() {
   const { id } = useParams()
@@ -17,10 +17,11 @@ export default function ExamDetailPage() {
   const targets = useQuery(`/api/marks/targets?examId=${id}`)
   const progress = useQuery(`/api/marks/progress?examId=${id}`)
   const [modal, setModal] = useState(null) // { type, ...তথ্য }
+  const [orderBusy, setOrderBusy] = useState(false)
 
   const exam = data?.exam
   const isDraft = exam?.status === 'DRAFT'
-  const canEdit = isAdmin && isDraft
+  const canEdit = isAdmin && isDraft && !exam?.locked
 
   // মার্কস এন্ট্রির তালিকা সেকশন ধরে ধরে সাজানো
   const groups = []
@@ -49,10 +50,34 @@ export default function ExamDetailPage() {
     done()
   }
 
+  async function toggleLock() {
+    await api(`/api/exams/${id}/${exam.locked ? 'unlock' : 'lock'}`, { method: 'POST' })
+    reload()
+  }
+
+  async function moveSubject(index, dir) {
+    if (!data?.subjects || orderBusy) return
+    const nextIdx = index + dir
+    if (nextIdx < 0 || nextIdx >= data.subjects.length) return
+    const reordered = data.subjects.slice()
+    const [moved] = reordered.splice(index, 1)
+    reordered.splice(nextIdx, 0, moved)
+    setOrderBusy(true)
+    try {
+      await api(`/api/exams/${id}/subjects/order`, {
+        method: 'PUT',
+        body: { examSubjectIds: reordered.map((s) => s.id) },
+      })
+      reload()
+    } finally {
+      setOrderBusy(false)
+    }
+  }
+
   return (
     <>
       <div className="mb-3">
-        <Link to="/exams" className="text-sm text-gray-500 hover:text-gray-700">
+        <Link to="/exams" className="text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors">
           ← সব পরীক্ষা
         </Link>
       </div>
@@ -62,10 +87,22 @@ export default function ExamDetailPage() {
           <>
             <PageHeader
               title={exam.name}
-              subtitle={`${exam.className} · ${exam.sessionName} · ${examTypeLabel(exam.type)}`}
+              subtitle={`${exam.className} · ${exam.sessionName} · ${examTypeLabel(exam.type)}${
+                exam.startDate ? ` · ${formatDate(exam.startDate)}${exam.endDate ? ` – ${formatDate(exam.endDate)}` : ''}` : ''
+              }`}
               action={
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge tone={examStatusInfo(exam.status).tone}>{examStatusInfo(exam.status).label}</Badge>
+                  {exam.locked && <Badge tone="red">লক করা (Locked)</Badge>}
+                  {isAdmin && (
+                    <Button
+                      variant={exam.locked ? 'primary' : 'secondary'}
+                      onClick={toggleLock}
+                      title="লক করলে কোনো শিক্ষক বা অ্যাডমিন মার্কস পরিবর্তন করতে পারবেন না"
+                    >
+                      {exam.locked ? 'আনলক করুন' : 'পরীক্ষা লক করুন'}
+                    </Button>
+                  )}
                   {canEdit && (
                     <Button variant="secondary" onClick={() => setModal({ type: 'edit' })}>
                       সম্পাদনা
@@ -81,7 +118,14 @@ export default function ExamDetailPage() {
                     onClick={() => navigate(`/exams/${id}/admit-cards`)}
                     title="পরীক্ষার্থীদের প্রবেশপত্র প্রিন্ট করুন"
                   >
-                    🎫 প্রবেশপত্র প্রিন্ট
+                    প্রবেশপত্র প্রিন্ট
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    onClick={() => navigate(`/exams/${id}/seat-plans`)}
+                    title="পরীক্ষার আসন বিন্যাস (সিট প্ল্যান) প্রিন্ট করুন"
+                  >
+                    সিট প্ল্যান প্রিন্ট
                   </Button>
                   {canEdit && (
                     <Button onClick={() => navigate(`/exams/${id}/publish`)}>প্রিভিউ ও প্রকাশ</Button>
@@ -90,6 +134,14 @@ export default function ExamDetailPage() {
                 </div>
               }
             />
+
+            {exam.locked && (
+              <div className="mb-4">
+                <Alert>
+                  পরীক্ষাটি লক করা আছে। এই অবস্থায় বিষয়, তারিখ বা নম্বর পরিবর্তন করা যাবে না; পরিবর্তন করতে আগে আনলক করুন।
+                </Alert>
+              </div>
+            )}
 
             {!isDraft && (
               <div className="mb-4">
@@ -103,8 +155,8 @@ export default function ExamDetailPage() {
             {/* ---------- বিষয় ---------- */}
             <section className="mb-6">
               <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-gray-900">
-                  বিষয় <span className="text-sm font-normal text-gray-500">(আবশ্যিক বিষয়ের মোট ফুল মার্কস: {plain(data.totalFullMarks)})</span>
+                <h2 className="text-lg font-semibold text-[var(--ink-primary)]">
+                  বিষয় <span className="text-sm font-normal text-[var(--ink-secondary)]">(আবশ্যিক বিষয়ের মোট ফুল মার্কস: {plain(data.totalFullMarks)})</span>
                 </h2>
                 {canEdit && (
                   <Button size="sm" onClick={() => setModal({ type: 'addSubject' })}>
@@ -116,15 +168,55 @@ export default function ExamDetailPage() {
                 {data.subjects.length === 0 ? (
                   <EmptyState>এখনো কোনো বিষয় যোগ হয়নি।</EmptyState>
                 ) : (
-                  <Table headers={['বিষয়', 'কোড', 'ফুল মার্কস', 'পাস মার্কস', 'ধরন', canEdit ? 'কাজ' : '']}>
-                    {data.subjects.map((subject) => (
+                  <Table headers={['ক্রম', 'বিষয়', 'কোড', 'তারিখ ও সময়', 'ফুল মার্কস', 'পাস মার্কস', 'ধরন', canEdit ? 'কাজ' : '']}>
+                    {data.subjects.map((subject, index) => (
                       <tr key={subject.id}>
-                        <Td className="font-medium text-gray-900">{subject.subjectName}</Td>
+                        <Td className="num text-xs">
+                          <div className="flex items-center gap-1">
+                            <span>{subject.subjectOrder || index + 1}</span>
+                            {canEdit && (
+                              <span className="inline-flex flex-col leading-none">
+                                <button
+                                  type="button"
+                                  disabled={orderBusy || index === 0}
+                                  onClick={() => moveSubject(index, -1)}
+                                  className="text-[10px] text-muted hover:text-primary disabled:opacity-30 cursor-pointer"
+                                  aria-label="উপরে নিন"
+                                >
+                                  ▲
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={orderBusy || index === data.subjects.length - 1}
+                                  onClick={() => moveSubject(index, 1)}
+                                  className="text-[10px] text-muted hover:text-primary disabled:opacity-30 cursor-pointer"
+                                  aria-label="নিচে নিন"
+                                >
+                                  ▼
+                                </button>
+                              </span>
+                            )}
+                          </div>
+                        </Td>
+                        <Td className="font-medium text-[var(--ink-primary)]">{subject.subjectName}</Td>
                         <Td className="font-mono text-xs">{subject.subjectCode}</Td>
-                        <Td>{plain(subject.fullMarks)}</Td>
+                        <Td className="num text-xs text-muted">
+                          {subject.examDate ? formatDate(subject.examDate) : '—'}
+                          {subject.examTime && <span className="block">{subject.examTime}</span>}
+                        </Td>
+                        <Td>
+                          {plain(subject.fullMarks)}
+                          {subject.hasComponents && (
+                            <span className="block text-[11px] text-muted tabular-nums">
+                              MCQ {plain(subject.mcqFull ?? 0)} · CQ {plain(subject.cqFull ?? 0)}
+                              {Number(subject.caFull ?? 0) > 0 ? ` · CA ${plain(subject.caFull)}` : ''}
+                              {Number(subject.practicalFull ?? 0) > 0 ? ` · PRC ${plain(subject.practicalFull)}` : ''}
+                            </span>
+                          )}
+                        </Td>
                         <Td>{plain(subject.passMarks)}</Td>
                         <Td>
-                          <Badge tone={subject.optional ? 'indigo' : 'gray'}>{subject.optional ? 'ঐচ্ছিক' : 'আবশ্যিক'}</Badge>
+                          <Badge tone={subject.optional ? 'brand' : 'gray'}>{subject.optional ? 'ঐচ্ছিক' : 'আবশ্যিক'}</Badge>
                         </Td>
                         <Td>
                           {canEdit && (
@@ -148,15 +240,15 @@ export default function ExamDetailPage() {
             {/* ---------- মার্কস এন্ট্রি ও অগ্রগতি ---------- */}
             <section>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-lg font-semibold text-gray-900">মার্কস এন্ট্রি ও অগ্রগতি</h2>
+                <h2 className="text-lg font-semibold text-[var(--ink-primary)]">মার্কস এন্ট্রি ও অগ্রগতি</h2>
                 {progress.data && (
                   <div className="flex items-center gap-3 text-xs">
-                    <span className="text-gray-600">
-                      অগ্রগতি: <strong className="text-indigo-600 font-bold">{progress.data.overallCompletionPercentage}%</strong> ({progress.data.completedSheets}/{progress.data.totalSheets} বিষয় সম্পন্ন)
+                    <span className="text-muted">
+                      অগ্রগতি: <strong className="text-primary font-bold font-display tabular-nums">{progress.data.overallCompletionPercentage}%</strong> ({progress.data.completedSheets}/{progress.data.totalSheets} বিষয় সম্পন্ন)
                     </span>
-                    <div className="h-2 w-32 overflow-hidden rounded-full bg-gray-200">
+                    <div className="h-2 w-32 overflow-hidden rounded-full bg-subtle border border-hairline">
                       <div
-                        className="h-full bg-indigo-600 transition-all"
+                        className="h-full bg-primary transition-all"
                         style={{ width: `${progress.data.overallCompletionPercentage}%` }}
                       />
                     </div>
@@ -175,8 +267,8 @@ export default function ExamDetailPage() {
                   ) : (
                     <div className="space-y-6">
                       {groups.map((group) => (
-                        <div key={group.key} className="border-b border-gray-100 pb-4 last:border-b-0 last:pb-0">
-                          <p className="mb-3 text-sm font-bold text-gray-800">{group.name}</p>
+                        <div key={group.key} className="border-b border-[var(--border-hairline)] pb-4 last:border-b-0 last:pb-0">
+                          <p className="mb-3 text-sm font-bold text-[var(--ink-primary)]">{group.name}</p>
                           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                             {group.items.map((target) => {
                               const prog = progress.data?.progressList?.find(
@@ -189,24 +281,24 @@ export default function ExamDetailPage() {
                                 <Link
                                   key={`${target.sectionId}-${target.subjectId}`}
                                   to={`/exams/${id}/marks?sectionId=${target.sectionId}&subjectId=${target.subjectId}`}
-                                  className="flex flex-col justify-between rounded-xl border border-gray-200 bg-white p-3 hover:border-indigo-300 hover:shadow-sm transition"
+                                  className="flex flex-col justify-between rounded-xl border border-hairline bg-subtle p-3 hover:border-primary hover:shadow-xs transition"
                                 >
                                   <div className="flex items-start justify-between gap-2">
                                     <div>
-                                      <p className="font-semibold text-sm text-gray-900">{target.subjectName}</p>
-                                      <p className="text-xs text-gray-500 font-mono">
+                                      <p className="font-semibold text-sm text-[var(--ink-primary)]">{target.subjectName}</p>
+                                      <p className="text-xs text-[var(--ink-secondary)] font-mono">
                                         ফুল: {plain(target.fullMarks)} | পাস: {plain(target.passMarks)}
                                         {target.optional ? ' (ঐচ্ছিক)' : ''}
                                       </p>
                                     </div>
-                                    <Badge tone={isCompleted ? 'green' : isPartial ? 'yellow' : 'gray'}>
+                                    <Badge tone={isCompleted ? 'green' : isPartial ? 'amber' : 'gray'}>
                                       {isCompleted ? '১০০% সম্পন্ন' : isPartial ? `${prog?.completionPercentage}%` : 'বাকি'}
                                     </Badge>
                                   </div>
                                   {prog?.assignedTeacherName && (
-                                    <div className="mt-2 pt-2 border-t border-gray-50 flex items-center justify-between text-xs text-gray-500">
-                                      <span>শিক্ষক: <strong className="text-gray-700">{prog.assignedTeacherName}</strong></span>
-                                      <span className="text-indigo-600 font-medium">নম্বর দিন →</span>
+                                    <div className="mt-2 pt-2 border-t border-[var(--border-hairline)] flex items-center justify-between text-xs text-[var(--ink-secondary)]">
+                                      <span>শিক্ষক: <strong className="text-[var(--ink-primary)]">{prog.assignedTeacherName}</strong></span>
+                                      <span className="text-primary font-semibold">নম্বর দিন →</span>
                                     </div>
                                   )}
                                 </Link>

@@ -48,32 +48,45 @@ public class AttendanceReportService {
     public MonthlyReport monthly(Actor actor, Long sectionId, String monthText) {
         YearMonth month = parseMonth(monthText);
         LocalDate first = month.atDay(1);
-        LocalDate last = month.atEndOfMonth();
+        LocalDate monthEnd = month.atEndOfMonth();
+        LocalDate today = DhakaTime.today();
+        if (month.isAfter(YearMonth.from(today))) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "ভবিষ্যতের মাসের হাজিরা রিপোর্ট এখনো তৈরি করা যায় না");
+        }
+        LocalDate last = monthEnd.isAfter(today) ? today : monthEnd;
 
         Section section = sectionRepository.findById(sectionId)
                 .orElseThrow(() -> new NotFoundException("সেকশন পাওয়া যায়নি"));
-        access.requireSection(actor, section.getId(), first, last);
+        // Future months show no recorded days; cap authorization to the actual report data window.
+        LocalDate reportEnd = last.isBefore(first) ? first.minusDays(1) : last;
+        if (!reportEnd.isBefore(first)) {
+            access.requireSection(actor, section.getId(), first, reportEnd);
+        } else {
+            // Still require an assignment overlapping the selected future month without granting dates beyond it.
+            access.requireSection(actor, section.getId(), first, monthEnd);
+        }
 
         Map<Long, Map<AttendanceStatus, Long>> counts = new HashMap<>();
-        List<AttendanceCountRow> countRows = attendanceRepository.countByEnrollmentAndStatus(sectionId, first, last);
+        List<AttendanceCountRow> countRows = reportEnd.isBefore(first)
+                ? List.of()
+                : attendanceRepository.countByEnrollmentAndStatus(sectionId, first, reportEnd);
         for (int i = 0; i < countRows.size(); i++) {
             AttendanceCountRow row = countRows.get(i);
             counts.computeIfAbsent(row.enrollmentId(), k -> new EnumMap<>(AttendanceStatus.class))
                     .put(row.status(), row.count());
         }
 
-        List<Enrollment> enrolledList = enrollmentRepository.findInSection(sectionId, first, last);
+        List<Enrollment> enrolledList = reportEnd.isBefore(first)
+                ? List.of()
+                : enrollmentRepository.findInSection(sectionId, first, reportEnd);
         List<StudentSummary> students = new ArrayList<>();
         for (int i = 0; i < enrolledList.size(); i++) {
             Enrollment e = enrolledList.get(i);
             students.add(summary(e, counts.getOrDefault(e.getId(), Map.of())));
         }
 
-        // আজকের পরের দিনগুলো কর্মদিবসে গোনা হয় না
-        LocalDate today = DhakaTime.today();
-        LocalDate countUntil = last.isAfter(today) ? today : last;
-        long workingDays = countUntil.isBefore(first) ? 0 : calendar.workingDays(first, countUntil);
-        long markedDays = attendanceRepository.countMarkedDays(sectionId, first, last);
+        long workingDays = reportEnd.isBefore(first) ? 0 : calendar.workingDays(first, reportEnd);
+        long markedDays = reportEnd.isBefore(first) ? 0 : attendanceRepository.countMarkedDays(sectionId, first, reportEnd);
 
         return new MonthlyReport(
                 section.getId(), section.getName(), section.getSchoolClass().getName(),

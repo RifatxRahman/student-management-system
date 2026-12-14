@@ -13,6 +13,8 @@ import com.sms.studentmanagement.entity.AuditLog;
 import com.sms.studentmanagement.entity.User;
 import com.sms.studentmanagement.repository.AuditLogRepository;
 import com.sms.studentmanagement.repository.UserRepository;
+import com.sms.studentmanagement.security.ClientIpResolver;
+import com.sms.studentmanagement.config.ProxyProperties;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,11 +36,16 @@ class AuditServiceTest {
     @Mock
     UserRepository userRepository;
 
+    @Mock
+    AuditLogWriter auditLogWriter;
+
+    ClientIpResolver clientIpResolver = new ClientIpResolver(new ProxyProperties(List.of("127.0.0.1")));
+
     AuditService service;
 
     @BeforeEach
     void setUp() {
-        service = new AuditService(auditLogRepository, userRepository);
+        service = new AuditService(auditLogRepository, auditLogWriter, userRepository, clientIpResolver);
     }
 
     @Test
@@ -47,7 +54,7 @@ class AuditServiceTest {
         service.log("AUTH_PASSWORD_CHANGED", "USER", 5L, details, "SUCCESS", 45L);
 
         ArgumentCaptor<AuditLog> captor = ArgumentCaptor.forClass(AuditLog.class);
-        verify(auditLogRepository).save(captor.capture());
+        verify(auditLogWriter).write(captor.capture());
 
         AuditLog saved = captor.getValue();
         assertEquals("AUTH_PASSWORD_CHANGED", saved.getAction());

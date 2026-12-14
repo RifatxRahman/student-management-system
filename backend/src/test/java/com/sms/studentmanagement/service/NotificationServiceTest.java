@@ -15,6 +15,7 @@ import static org.mockito.Mockito.when;
 import com.sms.studentmanagement.config.InstitutionProperties;
 import com.sms.studentmanagement.config.SmsProperties;
 import com.sms.studentmanagement.dto.NotificationDtos.DispatchResult;
+import com.sms.studentmanagement.entity.FeePayment;
 import com.sms.studentmanagement.entity.Guardian;
 import com.sms.studentmanagement.entity.NotificationLog;
 import com.sms.studentmanagement.entity.NotificationStatus;
@@ -24,6 +25,7 @@ import com.sms.studentmanagement.entity.StudentGuardian;
 import com.sms.studentmanagement.exception.ApiException;
 import com.sms.studentmanagement.repository.NotificationLogRepository;
 import com.sms.studentmanagement.repository.StudentGuardianRepository;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -35,6 +37,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 
 @ExtendWith(MockitoExtension.class)
@@ -53,6 +56,9 @@ class NotificationServiceTest {
     @Mock
     AuditService auditService;
 
+    @Mock
+    ApplicationEventPublisher events;
+
     SmsProperties smsProperties = new SmsProperties();
     InstitutionProperties institutionProperties = new InstitutionProperties();
 
@@ -64,7 +70,7 @@ class NotificationServiceTest {
     void setUp() {
         institutionProperties.setName("আদর্শ উচ্চ বিদ্যালয়");
         service = new NotificationService(
-                repository, studentGuardianRepository, smsSender, auditService,
+                repository, studentGuardianRepository, smsSender, events, auditService,
                 smsProperties, institutionProperties);
     }
 
@@ -144,6 +150,73 @@ class NotificationServiceTest {
         verify(repository).deleteByStudentIdAndNotificationTypeAndEventDateAndStatusIn(
                 100L, NotificationType.ABSENCE, date,
                 List.of(NotificationStatus.PENDING, NotificationStatus.FAILED));
+    }
+
+    @Test
+    void paymentReceiptIsQueuedWithoutCallingGateway() {
+        Student s = student();
+        StudentGuardian link = new StudentGuardian();
+        link.setStudent(s);
+        link.setGuardian(guardian());
+        when(studentGuardianRepository.findAllWithGuardian(100L)).thenReturn(List.of(link));
+        when(repository.save(any(NotificationLog.class))).thenAnswer(inv -> {
+            NotificationLog n = inv.getArgument(0);
+            n.setId(9L);
+            return n;
+        });
+
+        FeePayment payment = new FeePayment();
+        payment.setAmount(new BigDecimal("1200.00"));
+        payment.setReceiptNumber("RCP-202612-0009");
+
+        service.sendPaymentReceiptSms(s, payment, new BigDecimal("300.00"));
+
+        // PERF-01: transaction-এর ভেতরে gateway কল হবে না
+        verify(smsSender, never()).send(anyString(), anyString());
+        ArgumentCaptor<NotificationLog> captor = ArgumentCaptor.forClass(NotificationLog.class);
+        verify(repository).save(captor.capture());
+        NotificationLog row = captor.getValue();
+        assertEquals(NotificationStatus.PENDING, row.getStatus());
+        assertEquals(0, row.getAttempts());
+        assertTrue(row.getMessage().contains("RCP-202612-0009"));
+        verify(events).publishEvent(new PaymentReceiptQueued(9L));
+    }
+
+    @Test
+    void commitListenerSendsPendingRowOnce() {
+        NotificationLog n = log(NotificationStatus.PENDING);
+        when(repository.findById(1L)).thenReturn(Optional.of(n));
+
+        service.onPaymentReceiptQueued(new PaymentReceiptQueued(1L));
+
+        assertEquals(NotificationStatus.SENT, n.getStatus());
+        assertEquals(1, n.getAttempts());
+        assertNotNull(n.getSentAt());
+        verify(smsSender).send("01712345678", "test message");
+        verify(repository).save(n);
+    }
+
+    @Test
+    void commitListenerMarksFailedWhenGatewayFails() {
+        NotificationLog n = log(NotificationStatus.PENDING);
+        when(repository.findById(1L)).thenReturn(Optional.of(n));
+        doThrow(new RuntimeException("Gateway down")).when(smsSender).send(anyString(), anyString());
+
+        service.onPaymentReceiptQueued(new PaymentReceiptQueued(1L));
+
+        assertEquals(NotificationStatus.FAILED, n.getStatus());
+        assertEquals("Gateway down", n.getLastError());
+    }
+
+    @Test
+    void commitListenerSkipsRowThatIsNotPending() {
+        NotificationLog n = log(NotificationStatus.SENT);
+        when(repository.findById(1L)).thenReturn(Optional.of(n));
+
+        service.onPaymentReceiptQueued(new PaymentReceiptQueued(1L));
+
+        verify(smsSender, never()).send(anyString(), anyString());
+        verify(repository, never()).save(any());
     }
 
     @Test

@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { api } from '../api/client.js'
+import { Link, useNavigate } from 'react-router'
+import { api, apiBlob } from '../api/client.js'
 import { useAuth } from '../auth/useAuth.js'
+import { saveBlob } from '../utils/download.js'
 import { BkashPaymentModal } from '../components/BkashPaymentModal.jsx'
 import { FormActions } from '../components/extra.jsx'
 import {
@@ -80,49 +82,49 @@ function PaymentModal({ invoice, onDone, onClose }) {
     return (
       <Modal title="টাকা জমার রসিদ (Money Receipt)" onClose={onDone}>
         <div className="space-y-4 print:p-0">
-          <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-5 text-center">
-            <h2 className="text-xl font-bold text-gray-900">School Management System</h2>
-            <p className="text-xs text-gray-500">অফিসিয়াল ফি আদায় রসিদ</p>
-            <div className="mt-3 inline-block rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-5 text-center">
+            <h2 className="text-xl font-bold text-[var(--ink-primary)]">School Management System</h2>
+            <p className="text-xs text-[var(--ink-tertiary)]">অফিসিয়াল ফি আদায় রসিদ</p>
+            <div className="mt-3 inline-block rounded-full bg-subtle border border-hairline px-3 py-1 text-xs font-semibold text-primary font-mono">
               রসিদ নং: {receipt.receiptNumber}
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3 text-sm">
             <div>
-              <p className="text-xs text-gray-500">শিক্ষার্থী</p>
-              <p className="font-semibold text-gray-900">{receipt.studentName}</p>
-              <p className="text-xs text-gray-600 font-mono">{receipt.studentCode}</p>
+              <p className="text-xs text-[var(--ink-secondary)]">শিক্ষার্থী</p>
+              <p className="font-semibold text-[var(--ink-primary)]">{receipt.studentName}</p>
+              <p className="text-xs text-[var(--ink-secondary)] font-mono">{receipt.studentCode}</p>
             </div>
             <div className="text-right">
-              <p className="text-xs text-gray-500">শ্রেণি ও সেকশন</p>
-              <p className="font-semibold text-gray-900">{receipt.className} - {receipt.sectionName}</p>
-              <p className="text-xs text-gray-600">বিলিং মাস: {receipt.billingMonth}</p>
+              <p className="text-xs text-[var(--ink-secondary)]">শ্রেণি ও সেকশন</p>
+              <p className="font-semibold text-[var(--ink-primary)]">{receipt.className} - {receipt.sectionName}</p>
+              <p className="text-xs text-[var(--ink-secondary)]">বিলিং মাস: {receipt.billingMonth}</p>
             </div>
           </div>
 
-          <div className="rounded-lg border border-gray-200 p-4 space-y-2 text-sm bg-white">
-            <div className="flex justify-between border-b pb-2">
-              <span className="text-gray-600">ইনভয়েস শিরোনাম:</span>
-              <span className="font-medium text-gray-900">{receipt.invoiceTitle}</span>
+          <div className="rounded-lg border border-[var(--border-hairline)] p-4 space-y-2 text-sm bg-[var(--surface-subtle)]">
+            <div className="flex justify-between border-b border-[var(--border-hairline)] pb-2">
+              <span className="text-[var(--ink-secondary)]">ইনভয়েস শিরোনাম:</span>
+              <span className="font-medium text-[var(--ink-primary)]">{receipt.invoiceTitle}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-gray-600">পেমেন্ট মাধ্যম:</span>
-              <span className="font-medium text-gray-900">{receipt.paymentMethodBangla}</span>
+              <span className="text-[var(--ink-secondary)]">পেমেন্ট মাধ্যম:</span>
+              <span className="font-medium text-[var(--ink-primary)]">{receipt.paymentMethodBangla}</span>
             </div>
             {receipt.transactionId && (
               <div className="flex justify-between">
-                <span className="text-gray-600">ট্রানজ্যাকশন আইডি / স্লিপ:</span>
-                <span className="font-mono text-gray-900">{receipt.transactionId}</span>
+                <span className="text-[var(--ink-secondary)]">ট্রানজ্যাকশন আইডি / স্লিপ:</span>
+                <span className="font-mono text-[var(--ink-primary)]">{receipt.transactionId}</span>
               </div>
             )}
-            <div className="flex justify-between pt-2 border-t">
-              <span className="font-semibold text-gray-900">এইমাত্র পরিশোধিত টাকা:</span>
-              <span className="text-lg font-bold text-emerald-600">৳ {plain(receipt.amount)}</span>
+            <div className="flex justify-between pt-2 border-t border-[var(--border-hairline)]">
+              <span className="font-semibold text-[var(--ink-primary)]">এইমাত্র পরিশোধিত টাকা:</span>
+              <span className="text-lg font-bold text-[var(--semantic-success)]">৳ {plain(receipt.amount)}</span>
             </div>
-            <div className="flex justify-between text-xs text-gray-500">
+            <div className="flex justify-between text-xs text-[var(--ink-secondary)]">
               <span>অবশিষ্ট বকেয়া:</span>
-              <span className="font-semibold text-rose-600">৳ {plain(receipt.remainingDueAmount)}</span>
+              <span className="font-semibold text-[var(--semantic-danger)]">৳ {plain(receipt.remainingDueAmount)}</span>
             </div>
           </div>
 
@@ -132,9 +134,12 @@ function PaymentModal({ invoice, onDone, onClose }) {
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="secondary" onClick={() => window.print()}>
-              রসিদ প্রিন্ট করুন
-            </Button>
+            <Link
+              to={`/documents/invoices/${invoice.id}/receipt`}
+              className="inline-flex min-h-11 items-center rounded-xl border border-hairline bg-subtle px-4 py-2 text-sm font-medium text-primary hover:bg-strong"
+            >
+              অফিশিয়াল রসিদ প্রিন্ট
+            </Link>
             <Button onClick={onDone}>
               সম্পন্ন
             </Button>
@@ -149,12 +154,12 @@ function PaymentModal({ invoice, onDone, onClose }) {
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert>{error}</Alert>}
 
-        <div className="rounded-lg bg-gray-50 p-3 text-sm">
-          <p className="font-medium text-gray-900">{invoice.studentName} ({invoice.studentCode})</p>
-          <p className="text-xs text-gray-500">{invoice.className} - {invoice.sectionName} | {invoice.title}</p>
-          <div className="mt-2 flex justify-between text-xs">
+        <div className="rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-hairline)] p-3 text-sm">
+          <p className="font-semibold text-[var(--ink-primary)]">{invoice.studentName} ({invoice.studentCode})</p>
+          <p className="text-xs text-[var(--ink-secondary)]">{invoice.className} - {invoice.sectionName} | {invoice.title}</p>
+          <div className="mt-2 flex justify-between text-xs text-[var(--ink-secondary)]">
             <span>মোট নিট ফি: ৳ {plain(invoice.netAmount)}</span>
-            <span className="font-bold text-rose-600">বর্তমান বকেয়া: ৳ {plain(invoice.dueAmount)}</span>
+            <span className="font-bold text-[var(--semantic-danger)]">বর্তমান বকেয়া: ৳ {plain(invoice.dueAmount)}</span>
           </div>
         </div>
 
@@ -228,8 +233,8 @@ function LateFineModal({ invoice, onDone, onClose }) {
     <Modal title="বিলম্ব ফি (Late Fine) আরোপ" onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert>{error}</Alert>}
-        <p className="text-sm text-gray-600">
-          ইনভয়েস: <strong>{invoice.invoiceNumber}</strong> ({invoice.studentName})
+        <p className="text-sm text-[var(--ink-secondary)]">
+          ইনভয়েস: <strong className="text-[var(--ink-primary)]">{invoice.invoiceNumber}</strong> ({invoice.studentName})
         </p>
         <TextField
           label="জরিমানা / বিলম্ব ফি এর পরিমাণ (৳)"
@@ -261,18 +266,18 @@ function InvoiceDetailModal({ invoiceId, onClose }) {
       <LoadState loading={loading} error={error}>
         {inv && (
           <div className="space-y-4 text-sm">
-            <div className="rounded-lg bg-gray-50 p-4 border border-gray-200">
+            <div className="rounded-lg bg-[var(--surface-subtle)] p-4 border border-[var(--border-hairline)]">
               <div className="flex justify-between items-start">
                 <div>
-                  <h4 className="font-bold text-gray-900 text-base">{inv.title}</h4>
-                  <p className="text-xs text-gray-500 font-mono">ইনভয়েস নং: {inv.invoiceNumber}</p>
-                  <p className="mt-1 text-sm text-indigo-700 font-medium">
+                  <h4 className="font-bold text-[var(--ink-primary)] text-base">{inv.title}</h4>
+                  <p className="text-xs text-[var(--ink-secondary)] font-mono">ইনভয়েস নং: {inv.invoiceNumber}</p>
+                  <p className="mt-1 text-sm text-primary font-semibold">
                     {inv.studentName} ({inv.studentCode}) — {inv.className} ({inv.sectionName})
                   </p>
                 </div>
                 <div>{getStatusBadge(inv.status)}</div>
               </div>
-              <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-gray-600">
+              <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-[var(--ink-secondary)]">
                 <p>ইস্যু তারিখ: {inv.issueDate}</p>
                 <p>পরিশোধের শেষ তারিখ: {inv.dueDate}</p>
               </div>
@@ -280,10 +285,10 @@ function InvoiceDetailModal({ invoiceId, onClose }) {
 
             {/* Item Breakdown */}
             <div>
-              <h5 className="font-semibold text-gray-900 mb-2">খাতভিত্তিক ফি বিভাজন</h5>
-              <div className="rounded-lg border border-gray-200 overflow-hidden">
+              <h5 className="font-semibold text-[var(--ink-primary)] mb-2">খাতভিত্তিক ফি বিভাজন</h5>
+              <div className="rounded-lg border border-[var(--border-hairline)] overflow-hidden">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-gray-100 text-gray-700">
+                  <thead className="bg-[var(--surface-subtle)] text-[var(--ink-secondary)]">
                     <tr>
                       <th className="p-2.5">ফি খাত</th>
                       <th className="p-2.5 text-right">মূল ফি</th>
@@ -291,15 +296,15 @@ function InvoiceDetailModal({ invoiceId, onClose }) {
                       <th className="p-2.5 text-right">নিট ফি</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-200">
+                  <tbody className="divide-y divide-[var(--border-hairline)]">
                     {inv.items?.map((it) => (
                       <tr key={it.id}>
-                        <td className="p-2.5 font-medium">{it.feeHeadName}</td>
+                        <td className="p-2.5 font-medium text-[var(--ink-primary)]">{it.feeHeadName}</td>
                         <td className="p-2.5 text-right">৳ {plain(it.amount)}</td>
-                        <td className="p-2.5 text-right text-emerald-600">
+                        <td className="p-2.5 text-right text-[var(--semantic-success)]">
                           {Number(it.waiverAmount) > 0 ? `-৳ ${plain(it.waiverAmount)}` : '—'}
                         </td>
-                        <td className="p-2.5 text-right font-semibold">৳ {plain(it.netAmount)}</td>
+                        <td className="p-2.5 text-right font-semibold text-[var(--ink-primary)]">৳ {plain(it.netAmount)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -308,32 +313,32 @@ function InvoiceDetailModal({ invoiceId, onClose }) {
             </div>
 
             {/* Financial Summary */}
-            <div className="rounded-lg bg-slate-50 p-3 space-y-1.5 text-xs text-slate-700">
+            <div className="rounded-lg bg-[var(--surface-subtle)] p-3 space-y-1.5 text-xs text-[var(--ink-secondary)] border border-[var(--border-hairline)]">
               <div className="flex justify-between">
                 <span>সাবটোটাল:</span>
                 <span>৳ {plain(inv.subtotalAmount)}</span>
               </div>
               {Number(inv.waiverAmount) > 0 && (
-                <div className="flex justify-between text-emerald-600">
+                <div className="flex justify-between text-[var(--semantic-success)]">
                   <span>মোট ছাড় / ওয়েভার:</span>
                   <span>- ৳ {plain(inv.waiverAmount)}</span>
                 </div>
               )}
               {Number(inv.fineAmount) > 0 && (
-                <div className="flex justify-between text-rose-600">
+                <div className="flex justify-between text-[var(--semantic-danger)]">
                   <span>বিলম্ব জরিমানা:</span>
                   <span>+ ৳ {plain(inv.fineAmount)}</span>
                 </div>
               )}
-              <div className="flex justify-between font-bold text-sm text-slate-900 pt-1 border-t">
+              <div className="flex justify-between font-bold text-sm text-[var(--ink-primary)] pt-1 border-t border-[var(--border-hairline)]">
                 <span>মোট নিট প্রদেয়:</span>
                 <span>৳ {plain(inv.netAmount)}</span>
               </div>
-              <div className="flex justify-between text-emerald-700">
+              <div className="flex justify-between text-[var(--semantic-success)] font-medium">
                 <span>মোট পরিশোধিত:</span>
                 <span>৳ {plain(inv.paidAmount)}</span>
               </div>
-              <div className="flex justify-between font-bold text-rose-700">
+              <div className="flex justify-between font-bold text-[var(--semantic-danger)]">
                 <span>অবশিষ্ট বকেয়া:</span>
                 <span>৳ {plain(inv.dueAmount)}</span>
               </div>
@@ -342,17 +347,17 @@ function InvoiceDetailModal({ invoiceId, onClose }) {
             {/* Payment Receipts History */}
             {inv.payments && inv.payments.length > 0 && (
               <div>
-                <h5 className="font-semibold text-gray-900 mb-2">পরিশোধের ইতিহাস ({inv.payments.length})</h5>
+                <h5 className="font-semibold text-[var(--ink-primary)] mb-2">পরিশোধের ইতিহাস ({inv.payments.length})</h5>
                 <div className="space-y-2">
                   {inv.payments.map((p) => (
-                    <div key={p.paymentId} className="flex justify-between items-center rounded-lg border p-2.5 text-xs">
+                    <div key={p.paymentId} className="flex justify-between items-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-2.5 text-xs">
                       <div>
-                        <p className="font-semibold text-gray-900">
+                        <p className="font-semibold text-[var(--ink-primary)]">
                           ৳ {plain(p.amount)} ({p.paymentMethodBangla})
                         </p>
-                        <p className="text-gray-500 font-mono">রসিদ: {p.receiptNumber}</p>
+                        <p className="text-[var(--ink-secondary)] font-mono">রসিদ: {p.receiptNumber}</p>
                       </div>
-                      <div className="text-right text-gray-500">
+                      <div className="text-right text-[var(--ink-secondary)]">
                         <p>{new Date(p.paymentDate).toLocaleDateString('bn-BD')}</p>
                         <p>আদায়কারী: {p.collectedBy}</p>
                       </div>
@@ -361,6 +366,14 @@ function InvoiceDetailModal({ invoiceId, onClose }) {
                 </div>
               </div>
             )}
+            <div className="flex justify-end pt-2 border-t border-hairline">
+              <Link
+                to={`/documents/invoices/${inv.id}/receipt`}
+                className="inline-flex min-h-9 items-center rounded-xl bg-accent px-4 py-1.5 text-xs font-medium text-accent-contrast hover:opacity-90"
+              >
+                অফিশিয়াল রসিদ প্রিন্ট / PDF
+              </Link>
+            </div>
           </div>
         )}
       </LoadState>
@@ -488,6 +501,7 @@ function StudentWaiverModal({ sessions, students, feeHeads, onDone, onClose }) {
 // ----------------- Main Page Component -----------------
 export default function FeeCollectionPage() {
   const { user } = useAuth()
+  const navigate = useNavigate()
   const isAdmin = user.role === 'ADMIN'
 
   const [activeTab, setActiveTab] = useState('invoices') // 'invoices' | 'bulk' | 'waivers'
@@ -534,20 +548,8 @@ export default function FeeCollectionPage() {
       if (filterStatus) params.set('status', filterStatus)
       if (filterMonth) params.set('billingMonth', filterMonth)
 
-      const token = window.__accessToken || localStorage.getItem('token')
-      const res = await fetch(`/api/invoices/export?${params.toString()}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      })
-      if (!res.ok) throw new Error('ইনভয়েস এক্সেল ফাইল তৈরিতে ব্যর্থ হয়েছে')
-      const blob = await res.blob()
-      const url = window.URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `invoices_report_${new Date().toISOString().slice(0, 10)}.xlsx`
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      window.URL.revokeObjectURL(url)
+      const blob = await apiBlob(`/api/invoices/export?${params.toString()}`)
+      saveBlob(blob, `invoices_report_${new Date().toISOString().slice(0, 10)}.xlsx`)
     } catch (err) {
       alert(err.message || 'এক্সপোর্ট করতে সমস্যা হয়েছে')
     } finally {
@@ -619,28 +621,33 @@ export default function FeeCollectionPage() {
         title="ফি আদায় ও শিক্ষার্থী ইনভয়েস"
         subtitle="মাসিক ও সাময়িক ইনভয়েস তৈরি, ফি আদায়, রশিদ প্রিন্ট এবং ওয়েভার পলিসি"
         action={
-          isAdmin && (
-            <div className="flex gap-2">
-              <Button variant="secondary" onClick={() => setWaiverModal(true)}>
-                + বিশেষ ওয়েভার
-              </Button>
-              <Button onClick={() => setActiveTab('bulk')}>
-                + বাল্ক ইনভয়েস তৈরি
-              </Button>
-            </div>
-          )
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => navigate('/documents/due-list')}>
+              ১২ মাসের বকেয়া তালিকা (Due List)
+            </Button>
+            {isAdmin && (
+              <>
+                <Button variant="secondary" onClick={() => setWaiverModal(true)}>
+                  + বিশেষ ওয়েভার
+                </Button>
+                <Button onClick={() => setActiveTab('bulk')}>
+                  + বাল্ক ইনভয়েস তৈরি
+                </Button>
+              </>
+            )}
+          </div>
         }
       />
 
       {/* Tabs */}
-      <div className="mb-6 flex border-b border-gray-200">
+      <div className="mb-6 flex border-b border-hairline">
         <button
           type="button"
           onClick={() => setActiveTab('invoices')}
-          className={`border-b-2 px-5 py-2.5 text-sm font-medium transition ${
+          className={`border-b-2 px-5 py-2.5 text-sm font-semibold transition ${
             activeTab === 'invoices'
-              ? 'border-indigo-600 text-indigo-600'
-              : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted hover:border-hairline hover:text-primary'
           }`}
         >
           ইনভয়েস ও ফি আদায় ({invoices?.length || 0})
@@ -648,10 +655,10 @@ export default function FeeCollectionPage() {
         <button
           type="button"
           onClick={() => setActiveTab('bulk')}
-          className={`border-b-2 px-5 py-2.5 text-sm font-medium transition ${
+          className={`border-b-2 px-5 py-2.5 text-sm font-semibold transition ${
             activeTab === 'bulk'
-              ? 'border-indigo-600 text-indigo-600'
-              : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted hover:border-hairline hover:text-primary'
           }`}
         >
           বাল্ক ইনভয়েস জেনারেটর
@@ -659,10 +666,10 @@ export default function FeeCollectionPage() {
         <button
           type="button"
           onClick={() => setActiveTab('waivers')}
-          className={`border-b-2 px-5 py-2.5 text-sm font-medium transition ${
+          className={`border-b-2 px-5 py-2.5 text-sm font-semibold transition ${
             activeTab === 'waivers'
-              ? 'border-indigo-600 text-indigo-600'
-              : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted hover:border-hairline hover:text-primary'
           }`}
         >
           শিক্ষার্থী ওয়েভার / বৃত্তি ({waivers?.length || 0})
@@ -673,14 +680,14 @@ export default function FeeCollectionPage() {
       {activeTab === 'invoices' && (
         <div className="space-y-6">
           {/* Filter Bar */}
-          <Card className="p-4 bg-gray-50/50">
+          <Card className="p-4 bg-subtle">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5 items-end">
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">শিক্ষাবর্ষ</label>
+                <label className="block text-xs font-semibold text-muted mb-1">শিক্ষাবর্ষ</label>
                 <select
                   value={effectiveSessionId}
                   onChange={(e) => setFilterSessionId(e.target.value)}
-                  className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-hairline bg-surface px-3 py-2 text-sm text-primary focus-ring outline-none"
                 >
                   {sessions?.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -691,11 +698,11 @@ export default function FeeCollectionPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">শ্রেণি (ক্লাস)</label>
+                <label className="block text-xs font-semibold text-muted mb-1">শ্রেণি (ক্লাস)</label>
                 <select
                   value={filterClassId}
                   onChange={(e) => setFilterClassId(e.target.value)}
-                  className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-hairline bg-surface px-3 py-2 text-sm text-primary focus-ring outline-none"
                 >
                   <option value="">সব শ্রেণি</option>
                   {classes?.map((c) => (
@@ -707,11 +714,11 @@ export default function FeeCollectionPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">পরিশোধের অবস্থা</label>
+                <label className="block text-xs font-semibold text-muted mb-1">পরিশোধের অবস্থা</label>
                 <select
                   value={filterStatus}
                   onChange={(e) => setFilterStatus(e.target.value)}
-                  className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-hairline bg-surface px-3 py-2 text-sm text-primary focus-ring outline-none"
                 >
                   <option value="">সকল অবস্থা</option>
                   <option value="UNPAID">বকেয়া (Unpaid)</option>
@@ -721,12 +728,12 @@ export default function FeeCollectionPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1">বিলিং মাস</label>
+                <label className="block text-xs font-semibold text-muted mb-1">বিলিং মাস</label>
                 <input
                   type="month"
                   value={filterMonth}
                   onChange={(e) => setFilterMonth(e.target.value)}
-                  className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-hairline bg-surface px-3 py-2 text-sm text-primary focus-ring outline-none"
                 />
               </div>
 
@@ -745,7 +752,7 @@ export default function FeeCollectionPage() {
                 </Button>
                 <Button
                   variant="secondary"
-                  className="flex-1 border-emerald-600 text-emerald-700 hover:bg-emerald-50"
+                  className="flex-1"
                   onClick={handleExportInvoices}
                   disabled={exporting}
                 >
@@ -757,22 +764,32 @@ export default function FeeCollectionPage() {
 
           {/* Financial KPIs */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-4">
-              <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">মোট দাবি / বিলিং</p>
-              <p className="mt-1 text-2xl font-bold text-indigo-900">৳ {plain(totalBilled)}</p>
-              <p className="mt-1 text-xs text-indigo-600">{invoices?.length || 0} টি ইনভয়েস</p>
+            <div className="solid-panel rounded-2xl p-4">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-muted">মোট দাবি / বিলিং</p>
+              <p className="mt-1 text-2xl font-bold text-primary font-display tabular-nums">৳ {plain(totalBilled)}</p>
+              <p className="mt-1 text-xs text-muted">{invoices?.length || 0} টি ইনভয়েস</p>
             </div>
 
-            <div className="rounded-xl border border-emerald-100 bg-emerald-50/50 p-4">
-              <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">মোট সংগৃহীত ফি</p>
-              <p className="mt-1 text-2xl font-bold text-emerald-900">৳ {plain(totalCollected)}</p>
-              <p className="mt-1 text-xs text-emerald-600">ক্যাশ ও ডিজিটাল পেমেন্ট</p>
+            <div className="solid-panel rounded-2xl p-4">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-muted flex items-center gap-1.5">
+                <svg className="h-3.5 w-3.5 text-status-ok shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                </svg>
+                মোট সংগৃহীত ফি
+              </p>
+              <p className="mt-1 text-2xl font-bold text-primary font-display tabular-nums">৳ {plain(totalCollected)}</p>
+              <p className="mt-1 text-xs text-muted">ক্যাশ ও ডিজিটাল পেমেন্ট</p>
             </div>
 
-            <div className="rounded-xl border border-rose-100 bg-rose-50/50 p-4">
-              <p className="text-xs font-semibold uppercase tracking-wider text-rose-700">মোট বকেয়া ফি</p>
-              <p className="mt-1 text-2xl font-bold text-rose-900">৳ {plain(totalDue)}</p>
-              <p className="mt-1 text-xs text-rose-600">আদায়যোগ্য অবশিষ্ট</p>
+            <div className="solid-panel rounded-2xl p-4">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-muted flex items-center gap-1.5">
+                <svg className="h-3.5 w-3.5 text-status-bad shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+                মোট বকেয়া ফি
+              </p>
+              <p className="mt-1 text-2xl font-bold text-primary font-display tabular-nums">৳ {plain(totalDue)}</p>
+              <p className="mt-1 text-xs text-muted">আদায়যোগ্য অবশিষ্ট</p>
             </div>
           </div>
 
@@ -785,28 +802,28 @@ export default function FeeCollectionPage() {
                 <Table headers={['ইনভয়েস নং', 'শিক্ষার্থী ও শ্রেণি', 'শিরোনাম ও মাস', 'নিট ফি', 'পরিশোধিত', 'বকেয়া', 'স্ট্যাটাস', 'অ্যাকশন']}>
                   {invoices?.map((inv) => (
                     <tr key={inv.id}>
-                      <Td className="font-mono text-xs font-semibold text-gray-900">
+                      <Td className="font-mono text-xs font-semibold text-primary">
                         <button
                           type="button"
                           onClick={() => setDetailModal({ open: true, invoiceId: inv.id })}
-                          className="hover:text-indigo-600 underline"
+                          className="hover:text-primary underline font-bold"
                         >
                           {inv.invoiceNumber}
                         </button>
                       </Td>
                       <Td>
-                        <p className="font-semibold text-gray-900">{inv.studentName}</p>
-                        <p className="text-xs text-gray-500 font-mono">
+                        <p className="font-semibold text-primary">{inv.studentName}</p>
+                        <p className="text-xs text-muted font-mono">
                           {inv.studentCode} | {inv.className} ({inv.sectionName})
                         </p>
                       </Td>
                       <Td>
-                        <p className="text-gray-900">{inv.title}</p>
-                        <p className="text-xs text-gray-500">মাস: {inv.billingMonth}</p>
+                        <p className="text-primary">{inv.title}</p>
+                        <p className="text-xs text-muted">মাস: {inv.billingMonth}</p>
                       </Td>
-                      <Td className="font-semibold">৳ {plain(inv.netAmount)}</Td>
-                      <Td className="text-emerald-700 font-medium">৳ {plain(inv.paidAmount)}</Td>
-                      <Td className="text-rose-700 font-bold">৳ {plain(inv.dueAmount)}</Td>
+                      <Td className="font-semibold text-primary tabular-nums">৳ {plain(inv.netAmount)}</Td>
+                      <Td className="text-primary font-medium tabular-nums">৳ {plain(inv.paidAmount)}</Td>
+                      <Td className="text-primary font-bold tabular-nums">৳ {plain(inv.dueAmount)}</Td>
                       <Td>{getStatusBadge(inv.status)}</Td>
                       <Td>
                         <div className="flex gap-1.5">
@@ -856,8 +873,8 @@ export default function FeeCollectionPage() {
       {/* TAB 2: Bulk Invoice Generator */}
       {activeTab === 'bulk' && (
         <Card className="max-w-2xl p-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-2">বাল্ক ইনভয়েস জেনারেটর (Bulk Fee Invoicing)</h3>
-          <p className="text-sm text-gray-600 mb-6">
+          <h3 className="text-lg font-semibold text-[var(--ink-primary)] mb-2">বাল্ক ইনভয়েস জেনারেটর (Bulk Fee Invoicing)</h3>
+          <p className="text-sm text-[var(--ink-secondary)] mb-6">
             একটি ক্লাসের সকল সক্রিয় শিক্ষার্থীর জন্য এক ক্লিকে মাসিক টিউশন ফি ও অন্যান্য নিয়মিত ফি ইনভয়েস তৈরি করুন।
             সিস্টেম স্বয়ংক্রিয়ভাবে শিক্ষার্থীর জন্য নির্ধারিত বৃত্তি ও ওয়েভার হিসাব করে নিট বিল প্রস্তুত করবে।
           </p>
@@ -953,15 +970,15 @@ export default function FeeCollectionPage() {
                 {waivers?.map((w) => (
                   <tr key={w.id}>
                     <Td>
-                      <p className="font-semibold text-gray-900">{w.studentName}</p>
-                      <p className="text-xs text-gray-500 font-mono">{w.studentCode}</p>
+                      <p className="font-semibold text-[var(--ink-primary)]">{w.studentName}</p>
+                      <p className="text-xs text-[var(--ink-secondary)] font-mono">{w.studentCode}</p>
                     </Td>
-                    <Td>{w.sessionName}</Td>
-                    <Td className="font-medium text-gray-900">{w.feeHeadName}</Td>
-                    <Td className="font-bold text-emerald-700">
+                    <Td className="text-[var(--ink-primary)]">{w.sessionName}</Td>
+                    <Td className="font-medium text-[var(--ink-primary)]">{w.feeHeadName}</Td>
+                    <Td className="font-bold text-primary tabular-nums">
                       {w.discountType === 'PERCENTAGE' ? `${plain(w.discountValue)}%` : `৳ ${plain(w.discountValue)}`}
                     </Td>
-                    <Td className="text-gray-600">{w.reason || '—'}</Td>
+                    <Td className="text-[var(--ink-secondary)]">{w.reason || '—'}</Td>
                     <Td>
                       <Badge tone={w.active ? 'green' : 'gray'}>
                         {w.active ? 'সক্রিয়' : 'নিষ্ক্রিয়'}
@@ -972,7 +989,7 @@ export default function FeeCollectionPage() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="text-red-600 hover:text-red-700"
+                          className="text-[var(--semantic-danger)] hover:underline"
                           onClick={() => deleteWaiver(w.id)}
                         >
                           মুছুন

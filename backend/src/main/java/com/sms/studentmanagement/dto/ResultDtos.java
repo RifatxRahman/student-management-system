@@ -12,7 +12,16 @@ public final class ResultDtos {
     public record ResultSubjectRow(
             Long examSubjectId, String subjectName, String subjectCode, boolean optional,
             BigDecimal fullMarks, BigDecimal passMarks, BigDecimal marks, boolean absent,
-            String grade, BigDecimal gradePoint, boolean passed) {
+            String grade, BigDecimal gradePoint, boolean passed,
+            BigDecimal mcqMarks, BigDecimal cqMarks, BigDecimal caMarks, BigDecimal practicalMarks) {
+
+        public ResultSubjectRow(
+                Long examSubjectId, String subjectName, String subjectCode, boolean optional,
+                BigDecimal fullMarks, BigDecimal passMarks, BigDecimal marks, boolean absent,
+                String grade, BigDecimal gradePoint, boolean passed) {
+            this(examSubjectId, subjectName, subjectCode, optional, fullMarks, passMarks, marks, absent,
+                    grade, gradePoint, passed, null, null, null, null);
+        }
     }
 
     /** resultId = null হলে এটা প্রিভিউ (এখনো সেভ হয়নি)। ফেল হলে অবস্থান null। */
@@ -34,5 +43,34 @@ public final class ResultDtos {
     }
 
     public record PublishResult(int students, int passed, int failed) {
+    }
+
+    public record GradeDistributionRow(String grade, int count, BigDecimal percentage) {
+    }
+
+    public record SubjectAnalysisRow(
+            Long examSubjectId,
+            String subjectName,
+            boolean optional,
+            BigDecimal fullMarks,
+            int appearedCount,
+            int absentCount,
+            int passedCount,
+            int failedCount,
+            BigDecimal passRate,
+            BigDecimal highestMarks,
+            BigDecimal averageMarks) {
+    }
+
+    public record ExamResultAnalysis(
+            int totalStudents,
+            int passedCount,
+            int failedCount,
+            BigDecimal passRate,
+            BigDecimal highestTotal,
+            BigDecimal lowestTotal,
+            BigDecimal averageGpa,
+            List<GradeDistributionRow> gradeDistribution,
+            List<SubjectAnalysisRow> subjectAnalysis) {
     }
 }

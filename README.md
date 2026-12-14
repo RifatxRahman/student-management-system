@@ -70,14 +70,28 @@ chmod +x start.sh
 অথবা সরাসরি ডকার কম্পোজ দিয়ে:
 ```bash
 cp .env.example .env
+# .env ফাইলে JWT_SECRET দিন (৩২+ অক্ষর)। নতুন secret: openssl rand -hex 32
+# TLS certificate বানান (একবার): ./gen-cert.sh   (Windows: gen-cert.bat)
 docker compose up -d --build
 ```
 
 ### ৩. ব্রাউজারে প্রবেশ করুন
-- **ওয়েব অ্যাপ্লিকেশন**: [http://localhost](http://localhost)
-- **ডিফল্ট অ্যাডমিন ক্রেডেনশিয়াল**:
-  - ইউজারনেম: `admin`
-  - পাসওয়ার্ড: `AdminSecure2026!`
+- **ওয়েব অ্যাপ্লিকেশন**: [https://localhost](https://localhost)
+  - প্রথমবার self-signed certificate-এর warning আসবে: **Advanced → Proceed to localhost**।
+  - HTTP পোর্ট (৮০) নিজে থেকেই HTTPS-এ redirect করে।
+  - warning না চাইলে `certs/server.crt` ফাইলটি Windows-এর "Trusted Root Certification Authorities"-এ ইমপোর্ট করুন।
+  - স্কুলের LAN IP দিয়ে খুলতে চাইলে ওই IP সহ certificate নতুন করে বানান (আগের `certs` ফোল্ডার মুছে):
+    ```bash
+    docker run --rm -v "$(pwd)/certs:/certs" alpine/openssl req -x509 -nodes -newkey rsa:2048 -days 825 \
+      -keyout /certs/server.key -out /certs/server.crt -subj "/CN=localhost" \
+      -addext "subjectAltName=DNS:localhost,IP:127.0.0.1,IP:192.168.0.10"
+    docker compose restart frontend
+    ```
+- **প্রথম অ্যাডমিন লগইন**:
+  - ইউজারনেম: `admin` (`.env`-এ `ADMIN_USERNAME`)
+  - পাসওয়ার্ড: `.env`-এ `ADMIN_PASSWORD` দিন (শক্ত পাসওয়ার্ড)।
+  - খালি রাখলে প্রথম start-এ random password তৈরি হয়। দেখুন: `docker compose logs backend`
+  - প্রথম login-এই পাসওয়ার্ড বদলাতে হবে।
 
 ### ৪. লগ দেখা ও বন্ধ করা
 ```bash
@@ -95,14 +109,16 @@ docker compose down
 1. **Layered Authorization Engine**:
    - Role Defaults (`ADMIN`, `TEACHER`, `ACCOUNTANT`, `STAFF`) + User Custom Overrides (Grant/Revoke).
    - JWT টোকেনের ভেতরে `authorities` ক্লেইমের মাধ্যমে প্রতি রিকোয়েস্টে ডাটাবেজ হিট না করেই `@PreAuthorize` এনফোর্সমেন্ট।
+   - SEC-05: URL rule-এ role ও permission দুটোই দেখা হয় (`ROLE_ADMIN` অথবা `STUDENT_MANAGE` ইত্যাদি)। Role matrix বা user override বদলালে নতুন access token পাওয়ার পর কার্যকর হয় (সর্বোচ্চ ১৫ মিনিট)।
 2. **Brute-Force & Credential Stuffing Protection**:
    - `LoginRateLimiter`: স্লাইডিং উইন্ডো রেট লিমিটার (প্রতি আইপিতে মিনিটে সর্বোচ্চ ১০টি রিকোয়েস্ট)।
    - অতিরিক্ত ভুল পাসওয়ার্ডে স্বয়ংক্রিয় একাউন্ট লকআউট (১৫ মিনিট)।
 3. **Data Protection & Compliance**:
    - `AuditMasker`: অডিট লগে পাসওয়ার্ড, বেয়ারার টোকেন বা গোপন তথ্য স্বয়ংক্রিয় মাস্কিং (`***PROTECTED***`)।
-   - Nginx ও `HttpRequestContext`-এর মাধ্যমে ক্লায়েন্টের প্রকৃত আইপি (`X-Forwarded-For`) ট্র্যাকিং।
+   - `ClientIpResolver`: শুধু trusted reverse proxy (`app.proxy.trusted`, compose-এ Docker subnet) থেকে এলে `X-Forwarded-For` পড়ে; ক্লায়েন্ট নিজে পাঠানো হেডার উপেক্ষা করা হয়।
 4. **Security Headers**:
-   - `Content-Security-Policy (CSP)`, `HSTS`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` সক্রিয়।
+   - `X-Frame-Options`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` সক্রিয়।
+   - self-signed certificate-এর সঙ্গে `HSTS` দেওয়া হয় না (ভুল cert হলে ব্রাউজার আটকে যায়)। ট্রাস্টেড certificate নিলে `nginx.conf`-এ চালু করা যাবে।
 
 ---
 

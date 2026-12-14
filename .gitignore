@@ -26,8 +26,13 @@ replay_pid*
 
 # Secrets (কখনো GitHub-এ যাবে না)
 .env
-application-prod.yml
 application-local.yml
+
+# SEC-03: self-signed TLS certificate (private key) কখনো commit হবে না
+certs/
+
+# OPS-01: restore-এর আগের safety copy (স্কুলের ডেটা) কখনো commit হবে না
+backups/
 
 # অন্যান্য
 *.log

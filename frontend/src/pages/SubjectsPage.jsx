@@ -6,8 +6,9 @@ import { Alert, Badge, Button, Card, EmptyState, LoadState, Modal, PageHeader, T
 import { useFetch } from '../hooks/useFetch.js'
 
 const FIELDS = [
-  { name: 'name', label: 'বিষয়ের নাম', hint: 'যেমন: Mathematics', required: true },
-  { name: 'code', label: 'কোড', hint: 'ইংরেজিতে, যেমন: MATH (নিজে বড় হাতের হয়ে যাবে)', required: true },
+  { name: 'name', label: 'বিষয়ের নাম (বাংলা)', hint: 'যেমন: বাংলা ১ম পত্র', required: true },
+  { name: 'nameEn', label: 'ইংরেজি নাম (ঐচ্ছিক)', hint: 'যেমন: Bangla 1st Paper' },
+  { name: 'code', label: 'কোড', hint: 'ইংরেজিতে, যেমন: BAN1 (নিজে বড় হাতের হয়ে যাবে)', required: true },
 ]
 
 export default function SubjectsPage() {
@@ -60,7 +61,12 @@ export default function SubjectsPage() {
             <Table headers={['নাম', 'কোড', 'অবস্থা', isAdmin ? 'কাজ' : '']}>
               {data?.map((subject) => (
                 <tr key={subject.id}>
-                  <Td className="font-medium text-gray-900">{subject.name}</Td>
+                  <Td className="font-medium text-[var(--ink-primary)]">
+                    {subject.name}
+                    {subject.nameEn && (
+                      <span className="block text-xs text-muted">{subject.nameEn}</span>
+                    )}
+                  </Td>
                   <Td className="font-mono">{subject.code}</Td>
                   <Td>
                     <Badge tone={subject.active ? 'green' : 'gray'}>
@@ -85,6 +91,15 @@ export default function SubjectsPage() {
                           }
                         >
                           {subject.active ? 'নিষ্ক্রিয় করুন' : 'সক্রিয় করুন'}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            run(() => api(`/api/subjects/${subject.id}`, { method: 'DELETE' }))
+                          }
+                        >
+                          মুছুন
                         </Button>
                       </div>
                     )}

@@ -10,7 +10,15 @@ import { Alert, Modal, SelectField, TextField } from './ui.jsx'
 export function ExamCreateModal({ onDone, onClose }) {
   const sessions = useQuery('/api/sessions')
   const classes = useQuery('/api/classes')
-  const [values, setValues] = useState({ sessionId: '', classId: '', name: '', type: 'MIDTERM', copySubjects: true })
+  const [values, setValues] = useState({
+    sessionId: '',
+    classId: '',
+    name: '',
+    type: 'MIDTERM',
+    copySubjects: true,
+    startDate: '',
+    endDate: '',
+  })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -45,6 +53,8 @@ export function ExamCreateModal({ onDone, onClose }) {
           name: values.name.trim(),
           type: values.type,
           copySubjects: values.copySubjects,
+          startDate: values.startDate || null,
+          endDate: values.endDate || null,
         },
       })
       onDone(detail)
@@ -69,16 +79,20 @@ export function ExamCreateModal({ onDone, onClose }) {
           required
         />
         <SelectField label="ধরন" options={EXAM_TYPE_OPTIONS} value={values.type} onChange={change('type')} />
-        <label className="flex items-start gap-2 text-sm text-gray-700">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TextField label="শুরুর তারিখ (ঐচ্ছিক)" type="date" value={values.startDate} onChange={change('startDate')} />
+          <TextField label="শেষের তারিখ (ঐচ্ছিক)" type="date" value={values.endDate} onChange={change('endDate')} />
+        </div>
+        <label className="flex items-start gap-2 text-sm text-[var(--ink-secondary)] cursor-pointer">
           <input
             type="checkbox"
-            className="mt-1"
+            className="mt-1 rounded border-hairline text-primary focus-ring"
             checked={values.copySubjects}
             onChange={(event) => setValues((current) => ({ ...current, copySubjects: event.target.checked }))}
           />
           <span>
             ক্লাসের সব বিষয় যোগ করুন (প্রতিটা ফুল ১০০, পাস ৩৩)
-            <span className="block text-xs text-gray-500">পরে প্রতিটা বিষয়ের মার্কস আলাদাভাবে বদলানো যায়।</span>
+            <span className="block text-xs text-[var(--ink-tertiary)]">পরে প্রতিটা বিষয়ের মার্কস আলাদাভাবে বদলানো যায়।</span>
           </span>
         </label>
         <FormActions busy={busy} submitLabel="পরীক্ষা তৈরি করুন" onCancel={onClose} />
@@ -91,11 +105,21 @@ export function ExamCreateModal({ onDone, onClose }) {
 const EDIT_FIELDS = [
   { name: 'name', label: 'পরীক্ষার নাম', required: true },
   { name: 'type', label: 'ধরন', required: true, options: EXAM_TYPE_OPTIONS },
+  { name: 'startDate', label: 'শুরুর তারিখ (ঐচ্ছিক)', type: 'date' },
+  { name: 'endDate', label: 'শেষের তারিখ (ঐচ্ছিক)', type: 'date' },
 ]
 
 export function ExamEditModal({ exam, onDone, onClose }) {
   async function save(values) {
-    await api(`/api/exams/${exam.id}`, { method: 'PUT', body: { name: values.name.trim(), type: values.type } })
+    await api(`/api/exams/${exam.id}`, {
+      method: 'PUT',
+      body: {
+        name: values.name.trim(),
+        type: values.type,
+        startDate: values.startDate || null,
+        endDate: values.endDate || null,
+      },
+    })
     onDone()
   }
 
@@ -103,7 +127,12 @@ export function ExamEditModal({ exam, onDone, onClose }) {
     <Modal title="পরীক্ষা সম্পাদনা" onClose={onClose}>
       <EntityForm
         fields={EDIT_FIELDS}
-        initial={{ name: exam.name, type: exam.type }}
+        initial={{
+          name: exam.name,
+          type: exam.type,
+          startDate: exam.startDate || '',
+          endDate: exam.endDate || '',
+        }}
         submitLabel="সংরক্ষণ করুন"
         onSubmit={save}
         onCancel={onClose}
@@ -115,7 +144,20 @@ export function ExamEditModal({ exam, onDone, onClose }) {
 // ---------- বিষয় যোগ ----------
 export function SubjectAddModal({ exam, existingSubjectIds, onDone, onClose }) {
   const classSubjects = useQuery(`/api/classes/${exam.classId}/subjects`)
-  const [values, setValues] = useState({ subjectId: '', fullMarks: '100', passMarks: '33', optional: false })
+  const [values, setValues] = useState({
+    subjectId: '',
+    fullMarks: '100',
+    passMarks: '33',
+    optional: false,
+    hasComponents: false,
+    mcqFull: '30',
+    cqFull: '70',
+    caFull: '0',
+    practicalFull: '0',
+    subjectOrder: '0',
+    examDate: '',
+    examTime: '',
+  })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -127,7 +169,36 @@ export function SubjectAddModal({ exam, existingSubjectIds, onDone, onClose }) {
   ]
 
   function change(name) {
-    return (event) => setValues((current) => ({ ...current, [name]: event.target.value }))
+    return (event) => {
+      const nextVal = event.target.value
+      setValues((current) => {
+        const next = { ...current, [name]: nextVal }
+        if (current.hasComponents && ['mcqFull', 'cqFull', 'caFull', 'practicalFull'].includes(name)) {
+          const sum =
+            (Number(next.mcqFull) || 0) +
+            (Number(next.cqFull) || 0) +
+            (Number(next.caFull) || 0) +
+            (Number(next.practicalFull) || 0)
+          next.fullMarks = String(sum)
+        }
+        return next
+      })
+    }
+  }
+
+  function toggleComponents(checked) {
+    setValues((current) => {
+      const next = { ...current, hasComponents: checked }
+      if (checked) {
+        const sum =
+          (Number(current.mcqFull) || 0) +
+          (Number(current.cqFull) || 0) +
+          (Number(current.caFull) || 0) +
+          (Number(current.practicalFull) || 0)
+        if (sum > 0) next.fullMarks = String(sum)
+      }
+      return next
+    })
   }
 
   async function submit(event) {
@@ -147,7 +218,20 @@ export function SubjectAddModal({ exam, existingSubjectIds, onDone, onClose }) {
     try {
       await api(`/api/exams/${exam.id}/subjects`, {
         method: 'POST',
-        body: { subjectId: Number(values.subjectId), fullMarks: full, passMarks: pass, optional: values.optional },
+        body: {
+          subjectId: Number(values.subjectId),
+          fullMarks: full,
+          passMarks: pass,
+          optional: values.optional,
+          hasComponents: values.hasComponents,
+          mcqFull: values.hasComponents ? Number(values.mcqFull || 0) : null,
+          cqFull: values.hasComponents ? Number(values.cqFull || 0) : null,
+          caFull: values.hasComponents ? Number(values.caFull || 0) : null,
+          practicalFull: values.hasComponents ? Number(values.practicalFull || 0) : null,
+          subjectOrder: values.subjectOrder !== '' ? Number(values.subjectOrder) : 0,
+          examDate: values.examDate || null,
+          examTime: values.examTime.trim() || null,
+        },
       })
       onDone()
     } catch (err) {
@@ -167,12 +251,40 @@ export function SubjectAddModal({ exam, existingSubjectIds, onDone, onClose }) {
           onChange={change('subjectId')}
           required
         />
-        <p className="-mt-2 text-xs text-gray-500">শুধু এই ক্লাসের বিষয় আসে। না পেলে আগে ক্লাস পাতা থেকে বিষয় যোগ করুন।</p>
-        <TextField label="ফুল মার্কস" type="number" min="0.01" step="0.01" value={values.fullMarks} onChange={change('fullMarks')} required />
-        <TextField label="পাস মার্কস" type="number" min="0" step="0.01" value={values.passMarks} onChange={change('passMarks')} required />
-        <label className="flex items-center gap-2 text-sm text-gray-700">
+        <p className="-mt-2 text-xs text-muted">শুধু এই ক্লাসের বিষয় আসে। না পেলে আগে ক্লাস পাতা থেকে বিষয় যোগ করুন।</p>
+
+        <label className="flex items-center gap-2 text-sm text-primary cursor-pointer">
           <input
             type="checkbox"
+            className="rounded border-hairline accent-[var(--accent-solid)]"
+            checked={values.hasComponents}
+            onChange={(event) => toggleComponents(event.target.checked)}
+          />
+          <span>কম্পোনেন্ট ভিত্তিক নম্বর (MCQ / CQ / CA / Practical)</span>
+        </label>
+
+        {values.hasComponents && (
+          <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-hairline bg-subtle p-3 sm:grid-cols-4">
+            <TextField label="MCQ" type="number" min="0" step="0.01" value={values.mcqFull} onChange={change('mcqFull')} />
+            <TextField label="CQ" type="number" min="0" step="0.01" value={values.cqFull} onChange={change('cqFull')} />
+            <TextField label="CA" type="number" min="0" step="0.01" value={values.caFull} onChange={change('caFull')} />
+            <TextField label="Practical" type="number" min="0" step="0.01" value={values.practicalFull} onChange={change('practicalFull')} />
+          </div>
+        )}
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TextField label="ফুল মার্কস" type="number" min="0.01" step="0.01" value={values.fullMarks} onChange={change('fullMarks')} required />
+          <TextField label="পাস মার্কস" type="number" min="0" step="0.01" value={values.passMarks} onChange={change('passMarks')} required />
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <TextField label="ক্রম (Subject Order)" type="number" min="0" value={values.subjectOrder} onChange={change('subjectOrder')} />
+          <TextField label="পরীক্ষার তারিখ (ঐচ্ছিক)" type="date" value={values.examDate} onChange={change('examDate')} />
+          <TextField label="সময় (ঐচ্ছিক)" placeholder="১০:০০–০১:০০" value={values.examTime} onChange={change('examTime')} />
+        </div>
+        <label className="flex items-center gap-2 text-sm text-[var(--ink-secondary)] cursor-pointer">
+          <input
+            type="checkbox"
+            className="rounded border-hairline text-primary focus-ring"
             checked={values.optional}
             onChange={(event) => setValues((current) => ({ ...current, optional: event.target.checked }))}
           />
@@ -190,12 +302,34 @@ export function SubjectEditModal({ subject, onDone, onClose }) {
     fullMarks: String(Number(subject.fullMarks)),
     passMarks: String(Number(subject.passMarks)),
     optional: subject.optional,
+    hasComponents: Boolean(subject.hasComponents),
+    mcqFull: String(Number(subject.mcqFull ?? 30)),
+    cqFull: String(Number(subject.cqFull ?? 70)),
+    caFull: String(Number(subject.caFull ?? 0)),
+    practicalFull: String(Number(subject.practicalFull ?? 0)),
+    subjectOrder: String(subject.subjectOrder ?? 0),
+    examDate: subject.examDate || '',
+    examTime: subject.examTime || '',
   })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
   function change(name) {
-    return (event) => setValues((current) => ({ ...current, [name]: event.target.value }))
+    return (event) => {
+      const nextVal = event.target.value
+      setValues((current) => {
+        const next = { ...current, [name]: nextVal }
+        if (current.hasComponents && ['mcqFull', 'cqFull', 'caFull', 'practicalFull'].includes(name)) {
+          const sum =
+            (Number(next.mcqFull) || 0) +
+            (Number(next.cqFull) || 0) +
+            (Number(next.caFull) || 0) +
+            (Number(next.practicalFull) || 0)
+          next.fullMarks = String(sum)
+        }
+        return next
+      })
+    }
   }
 
   async function submit(event) {
@@ -215,7 +349,19 @@ export function SubjectEditModal({ subject, onDone, onClose }) {
     try {
       await api(`/api/exams/subjects/${subject.id}`, {
         method: 'PUT',
-        body: { fullMarks: full, passMarks: pass, optional: values.optional },
+        body: {
+          fullMarks: full,
+          passMarks: pass,
+          optional: values.optional,
+          hasComponents: values.hasComponents,
+          mcqFull: values.hasComponents ? Number(values.mcqFull || 0) : null,
+          cqFull: values.hasComponents ? Number(values.cqFull || 0) : null,
+          caFull: values.hasComponents ? Number(values.caFull || 0) : null,
+          practicalFull: values.hasComponents ? Number(values.practicalFull || 0) : null,
+          subjectOrder: values.subjectOrder !== '' ? Number(values.subjectOrder) : 0,
+          examDate: values.examDate || null,
+          examTime: values.examTime.trim() || null,
+        },
       })
       onDone()
     } catch (err) {
@@ -228,17 +374,42 @@ export function SubjectEditModal({ subject, onDone, onClose }) {
     <Modal title={`${subject.subjectName}: মার্কস বদল`} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert>{error}</Alert>}
-        <TextField label="ফুল মার্কস" type="number" min="0.01" step="0.01" value={values.fullMarks} onChange={change('fullMarks')} required />
-        <TextField label="পাস মার্কস" type="number" min="0" step="0.01" value={values.passMarks} onChange={change('passMarks')} required />
-        <label className="flex items-center gap-2 text-sm text-gray-700">
+        <label className="flex items-center gap-2 text-sm text-primary cursor-pointer">
           <input
             type="checkbox"
+            className="rounded border-hairline accent-[var(--accent-solid)]"
+            checked={values.hasComponents}
+            onChange={(event) => setValues((current) => ({ ...current, hasComponents: event.target.checked }))}
+          />
+          <span>কম্পোনেন্ট ভিত্তিক নম্বর (MCQ / CQ / CA / Practical)</span>
+        </label>
+        {values.hasComponents && (
+          <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-hairline bg-subtle p-3 sm:grid-cols-4">
+            <TextField label="MCQ" type="number" min="0" step="0.01" value={values.mcqFull} onChange={change('mcqFull')} />
+            <TextField label="CQ" type="number" min="0" step="0.01" value={values.cqFull} onChange={change('cqFull')} />
+            <TextField label="CA" type="number" min="0" step="0.01" value={values.caFull} onChange={change('caFull')} />
+            <TextField label="Practical" type="number" min="0" step="0.01" value={values.practicalFull} onChange={change('practicalFull')} />
+          </div>
+        )}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TextField label="ফুল মার্কস" type="number" min="0.01" step="0.01" value={values.fullMarks} onChange={change('fullMarks')} required />
+          <TextField label="পাস মার্কস" type="number" min="0" step="0.01" value={values.passMarks} onChange={change('passMarks')} required />
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <TextField label="ক্রম (Subject Order)" type="number" min="0" value={values.subjectOrder} onChange={change('subjectOrder')} />
+          <TextField label="পরীক্ষার তারিখ (ঐচ্ছিক)" type="date" value={values.examDate} onChange={change('examDate')} />
+          <TextField label="সময় (ঐচ্ছিক)" placeholder="১০:০০–০১:০০" value={values.examTime} onChange={change('examTime')} />
+        </div>
+        <label className="flex items-center gap-2 text-sm text-[var(--ink-secondary)] cursor-pointer">
+          <input
+            type="checkbox"
+            className="rounded border-hairline text-primary focus-ring"
             checked={values.optional}
             onChange={(event) => setValues((current) => ({ ...current, optional: event.target.checked }))}
           />
           ঐচ্ছিক বিষয়
         </label>
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-[var(--ink-tertiary)]">
           এই বিষয়ে ইতিমধ্যে মার্কস এন্ট্রি হয়ে থাকলে ফুল মার্কস তার সর্বোচ্চ নম্বরের কম করা যায় না।
         </p>
         <FormActions busy={busy} submitLabel="সংরক্ষণ করুন" onCancel={onClose} />

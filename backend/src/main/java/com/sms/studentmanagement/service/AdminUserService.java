@@ -1,6 +1,7 @@
 package com.sms.studentmanagement.service;
 
 import com.sms.studentmanagement.dto.AdminUserDtos.CreatedUserResponse;
+import com.sms.studentmanagement.dto.AdminUserDtos.TemporaryPasswordResponse;
 import com.sms.studentmanagement.dto.UserResponse;
 import com.sms.studentmanagement.entity.Role;
 import com.sms.studentmanagement.entity.User;
@@ -9,6 +10,7 @@ import com.sms.studentmanagement.exception.ApiException;
 import com.sms.studentmanagement.exception.NotFoundException;
 import com.sms.studentmanagement.repository.RefreshTokenRepository;
 import com.sms.studentmanagement.repository.UserRepository;
+import com.sms.studentmanagement.security.TemporaryPasswordStore;
 import java.time.Instant;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +27,8 @@ public class AdminUserService {
     private final UserRepository userRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
+    private final TemporaryPasswordStore temporaryPasswordStore;
+    private final AuditService auditService;
 
     @Transactional(readOnly = true)
     public List<UserResponse> list() {
@@ -50,11 +54,15 @@ public class AdminUserService {
         user.setMustChangePassword(true);
         userRepository.saveAndFlush(user);
 
-        return new CreatedUserResponse(UserResponse.from(user), temporaryPassword);
+        auditService.log("USER_CREATED", "USER", user.getId(), normalized + " | " + role.name());
+        // SEC-10: password response-এ নয়, একবার দেখার token
+        String revealToken = temporaryPasswordStore.issue(temporaryPassword);
+        return new CreatedUserResponse(
+                UserResponse.from(user), revealToken, TemporaryPasswordStore.ttlSeconds());
     }
 
     @Transactional
-    public String resetPassword(Long targetId) {
+    public TemporaryPasswordResponse resetPassword(Long targetId) {
         User user = find(targetId);
         String temporaryPassword = TemporaryPasswordGenerator.generate();
 
@@ -62,9 +70,16 @@ public class AdminUserService {
         user.setMustChangePassword(true);
         user.setFailedLoginAttempts(0);
         user.setLockedUntil(null);
+        // SEC-11: পুরনো access token-ও অচল করে দাও
+        user.setTokenVersion(user.getTokenVersion() + 1);
         // পরিবর্তনগুলো আগে সেভ হবে, তারপর সব পুরনো লগইন বাতিল
         refreshTokenRepository.revokeAllActive(user.getId(), Instant.now());
-        return temporaryPassword;
+
+        // SEC-10: audit-এ শুধু username, password কখনো নয়
+        auditService.log("USER_PASSWORD_RESET", "USER", user.getId(), user.getUsername());
+        String revealToken = temporaryPasswordStore.issue(temporaryPassword);
+        return new TemporaryPasswordResponse(
+                user.getUsername(), revealToken, TemporaryPasswordStore.ttlSeconds());
     }
 
     @Transactional
@@ -79,6 +94,7 @@ public class AdminUserService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "শেষ সক্রিয় Admin নিষ্ক্রিয় করা যাবে না");
         }
         user.setStatus(UserStatus.DEACTIVATED);
+        user.setTokenVersion(user.getTokenVersion() + 1);
         refreshTokenRepository.revokeAllActive(user.getId(), Instant.now());
         return UserResponse.from(user);
     }

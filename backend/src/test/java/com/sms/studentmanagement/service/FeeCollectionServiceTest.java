@@ -190,7 +190,8 @@ class FeeCollectionServiceTest {
         when(classRepository.findById(2L)).thenReturn(Optional.of(sc));
         when(enrollmentRepository.findInClassAndSession(1L, 2L, EnrollmentStatus.ACTIVE)).thenReturn(enrollments);
         when(feeStructureRepository.findBySessionIdAndSchoolClassId(1L, 2L)).thenReturn(structures);
-        when(invoiceRepository.countByInvoicePrefix("INV-202611")).thenReturn(0L);
+        // BIZ-02: নম্বর আসে invoice_sequences counter থেকে, গুনে নয়
+        when(invoiceRepository.lastInsertedSequence()).thenReturn(1L, 2L);
 
         when(waiverRepository.findActiveByStudentAndSession(101L, 1L)).thenReturn(new ArrayList<>());
         when(waiverRepository.findActiveByStudentAndSession(102L, 1L)).thenReturn(s2Waivers);
@@ -208,6 +209,18 @@ class FeeCollectionServiceTest {
         // Student 1: 2000.00, Student 2: 2000 - 1000 = 1000.00 -> Total: 3000.00
         assertEquals(new BigDecimal("3000.00"), res.totalBilledAmount());
         verify(auditService).log(any(), any(), any(), any());
+        // BIZ-02: প্রথম invoice নম্বর ১, দ্বিতীয়টি ২ — গোনার উপর নির্ভর করে নয়
+        verify(invoiceRepository, org.mockito.Mockito.times(2)).incrementInvoiceSequence("202611");
+    }
+
+    @Test
+    void nextInvoiceNumber_usesLockedSequenceAndNeverRepeats() {
+        when(invoiceRepository.lastInsertedSequence()).thenReturn(42L, 43L);
+
+        assertEquals("INV-202612-00042", service.nextInvoiceNumber("202612"));
+        assertEquals("INV-202612-00043", service.nextInvoiceNumber("202612"));
+
+        verify(invoiceRepository, org.mockito.Mockito.times(2)).incrementInvoiceSequence("202612");
     }
 
     @Test
@@ -237,7 +250,6 @@ class FeeCollectionServiceTest {
         inv.setStatus(InvoiceStatus.UNPAID);
 
         when(invoiceRepository.findByIdWithDetails(100L)).thenReturn(Optional.of(inv));
-        when(paymentRepository.countByReceiptPrefix(any())).thenReturn(0L);
         when(paymentRepository.save(any(FeePayment.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         // Part 1: আংশিক পেমেন্ট ১০০০ টাকা
@@ -347,7 +359,6 @@ class FeeCollectionServiceTest {
         inv.setStatus(InvoiceStatus.UNPAID);
 
         when(invoiceRepository.findByIdWithDetails(500L)).thenReturn(Optional.of(inv));
-        when(paymentRepository.countByReceiptPrefix(org.mockito.ArgumentMatchers.anyString())).thenReturn(0L);
         when(paymentRepository.save(any(FeePayment.class))).thenAnswer(invocation -> {
             FeePayment fp = invocation.getArgument(0);
             fp.setId(1L);

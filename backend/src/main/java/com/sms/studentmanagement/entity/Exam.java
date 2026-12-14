@@ -12,6 +12,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.time.LocalDate;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -52,4 +53,16 @@ public class Exam extends BaseEntity {
 
     @Column(name = "published_at")
     private Instant publishedAt;
+
+    @Column(nullable = false)
+    private boolean locked = false;
+
+    @Column(name = "locked_at")
+    private Instant lockedAt;
+
+    @Column(name = "start_date")
+    private LocalDate startDate;
+
+    @Column(name = "end_date")
+    private LocalDate endDate;
 }

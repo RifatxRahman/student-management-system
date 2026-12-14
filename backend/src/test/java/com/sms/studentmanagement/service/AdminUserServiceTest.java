@@ -36,7 +36,10 @@ class AdminUserServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AdminUserService(userRepository, refreshTokenRepository, new BCryptPasswordEncoder());
+        service = new AdminUserService(userRepository, refreshTokenRepository,
+                new BCryptPasswordEncoder(),
+                new com.sms.studentmanagement.security.TemporaryPasswordStore(),
+                org.mockito.Mockito.mock(AuditService.class));
     }
 
     private User user(long id, Role role) {

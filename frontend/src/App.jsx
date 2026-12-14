@@ -1,45 +1,66 @@
+import { Suspense, lazy } from 'react'
 import { Route, Routes } from 'react-router'
 import ProtectedRoute from './auth/ProtectedRoute.jsx'
 import Layout from './components/Layout.jsx'
-import AttendancePage from './pages/AttendancePage.jsx'
-import AttendanceReportPage from './pages/AttendanceReportPage.jsx'
-import AuditLogsPage from './pages/AuditLogsPage.jsx'
-import ChangePasswordPage from './pages/ChangePasswordPage.jsx'
-import ClassDetailPage from './pages/ClassDetailPage.jsx'
-import ClassesPage from './pages/ClassesPage.jsx'
+import { FullPageSpinner } from './components/ui.jsx'
+
 import DashboardPage from './pages/DashboardPage.jsx'
-import DeletedStudentsPage from './pages/DeletedStudentsPage.jsx'
-import ExamDetailPage from './pages/ExamDetailPage.jsx'
-import ExamsPage from './pages/ExamsPage.jsx'
-import GradeScalePage from './pages/GradeScalePage.jsx'
-import GuardiansPage from './pages/GuardiansPage.jsx'
-import HolidaysPage from './pages/HolidaysPage.jsx'
 import LoginPage from './pages/LoginPage.jsx'
-import MarksEntryPage from './pages/MarksEntryPage.jsx'
-import MarksheetPage from './pages/MarksheetPage.jsx'
-import NotFoundPage from './pages/NotFoundPage.jsx'
-import NotificationsPage from './pages/NotificationsPage.jsx'
-import PublishPage from './pages/PublishPage.jsx'
-import PromotionPage from './pages/PromotionPage.jsx'
-import ResultSheetPage from './pages/ResultSheetPage.jsx'
-import ResultsPage from './pages/ResultsPage.jsx'
-import RoutinePage from './pages/RoutinePage.jsx'
-import RoutineSetupPage from './pages/RoutineSetupPage.jsx'
-import AcademicCalendarPage from './pages/AcademicCalendarPage.jsx'
-import AdmitCardPage from './pages/AdmitCardPage.jsx'
-import SessionsPage from './pages/SessionsPage.jsx'
-import StudentDetailPage from './pages/StudentDetailPage.jsx'
-import StudentNewPage from './pages/StudentNewPage.jsx'
-import StudentsPage from './pages/StudentsPage.jsx'
-import SubjectsPage from './pages/SubjectsPage.jsx'
-import TeacherAttendancePage from './pages/TeacherAttendancePage.jsx'
-import TeacherDetailPage from './pages/TeacherDetailPage.jsx'
-import TeachersPage from './pages/TeachersPage.jsx'
-import LeaveApplicationsPage from './pages/LeaveApplicationsPage.jsx'
-import FeeStructurePage from './pages/FeeStructurePage.jsx'
-import FeeCollectionPage from './pages/FeeCollectionPage.jsx'
-import AccountsPage from './pages/AccountsPage.jsx'
-import UsersPage from './pages/UsersPage.jsx'
+
+const AttendancePage = lazy(() => import('./pages/AttendancePage.jsx'))
+const AttendanceReportPage = lazy(() => import('./pages/AttendanceReportPage.jsx'))
+const AuditLogsPage = lazy(() => import('./pages/AuditLogsPage.jsx'))
+const ChangePasswordPage = lazy(() => import('./pages/ChangePasswordPage.jsx'))
+const ClassDetailPage = lazy(() => import('./pages/ClassDetailPage.jsx'))
+const ClassesPage = lazy(() => import('./pages/ClassesPage.jsx'))
+const DeletedStudentsPage = lazy(() => import('./pages/DeletedStudentsPage.jsx'))
+const ExamDetailPage = lazy(() => import('./pages/ExamDetailPage.jsx'))
+const ExamsPage = lazy(() => import('./pages/ExamsPage.jsx'))
+const GradeScalePage = lazy(() => import('./pages/GradeScalePage.jsx'))
+const GuardianDetailPage = lazy(() => import('./pages/GuardianDetailPage.jsx'))
+const GuardiansPage = lazy(() => import('./pages/GuardiansPage.jsx'))
+const HolidaysPage = lazy(() => import('./pages/HolidaysPage.jsx'))
+const MarksEntryPage = lazy(() => import('./pages/MarksEntryPage.jsx'))
+const MarksheetPage = lazy(() => import('./pages/MarksheetPage.jsx'))
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage.jsx'))
+const NotificationsPage = lazy(() => import('./pages/NotificationsPage.jsx'))
+const PublishPage = lazy(() => import('./pages/PublishPage.jsx'))
+const PromotionPage = lazy(() => import('./pages/PromotionPage.jsx'))
+const ResultSheetPage = lazy(() => import('./pages/ResultSheetPage.jsx'))
+const ResultsPage = lazy(() => import('./pages/ResultsPage.jsx'))
+const RoutinePage = lazy(() => import('./pages/RoutinePage.jsx'))
+const RoutineSetupPage = lazy(() => import('./pages/RoutineSetupPage.jsx'))
+const AcademicCalendarPage = lazy(() => import('./pages/AcademicCalendarPage.jsx'))
+const AdmitCardPage = lazy(() => import('./pages/AdmitCardPage.jsx'))
+const BackupCenterPage = lazy(() => import('./pages/BackupCenterPage.jsx'))
+const CertificatePrintPage = lazy(() => import('./pages/CertificatePrintPage.jsx'))
+const CertificatesPage = lazy(() => import('./pages/CertificatesPage.jsx'))
+const CombinedMarksheetPage = lazy(() => import('./pages/CombinedMarksheetPage.jsx'))
+const DueListPage = lazy(() => import('./pages/DueListPage.jsx'))
+const FeeReceiptPage = lazy(() => import('./pages/FeeReceiptPage.jsx'))
+const HeadmasterMonitoringPage = lazy(() => import('./pages/HeadmasterMonitoringPage.jsx'))
+const InstitutionSettingsPage = lazy(() => import('./pages/InstitutionSettingsPage.jsx'))
+const PhotoHealthPage = lazy(() => import('./pages/PhotoHealthPage.jsx'))
+const ReportsPage = lazy(() => import('./pages/ReportsPage.jsx'))
+const ResultSummaryPage = lazy(() => import('./pages/ResultSummaryPage.jsx'))
+const ScrollingNoticesPage = lazy(() => import('./pages/ScrollingNoticesPage.jsx'))
+const SeatPlanPage = lazy(() => import('./pages/SeatPlanPage.jsx'))
+const StudentIdCardsPage = lazy(() => import('./pages/StudentIdCardsPage.jsx'))
+const VerifyCertificatePage = lazy(() => import('./pages/VerifyCertificatePage.jsx'))
+const SessionsPage = lazy(() => import('./pages/SessionsPage.jsx'))
+const StudentDetailPage = lazy(() => import('./pages/StudentDetailPage.jsx'))
+const StudentNewPage = lazy(() => import('./pages/StudentNewPage.jsx'))
+const StudentsPage = lazy(() => import('./pages/StudentsPage.jsx'))
+const SubjectsPage = lazy(() => import('./pages/SubjectsPage.jsx'))
+const TeacherAttendancePage = lazy(() => import('./pages/TeacherAttendancePage.jsx'))
+const TeacherAttendanceReportPage = lazy(() => import('./pages/TeacherAttendanceReportPage.jsx'))
+const TeacherDetailPage = lazy(() => import('./pages/TeacherDetailPage.jsx'))
+const TeachersPage = lazy(() => import('./pages/TeachersPage.jsx'))
+const LeaveApplicationsPage = lazy(() => import('./pages/LeaveApplicationsPage.jsx'))
+const FeeStructurePage = lazy(() => import('./pages/FeeStructurePage.jsx'))
+const FeeCollectionPage = lazy(() => import('./pages/FeeCollectionPage.jsx'))
+const AccountsPage = lazy(() => import('./pages/AccountsPage.jsx'))
+const UsersPage = lazy(() => import('./pages/UsersPage.jsx'))
 
 const ADMIN = ['ADMIN']
 const ATTENDANCE_ROLES = ['ADMIN', 'TEACHER']
@@ -50,8 +71,11 @@ function Only({ roles, children }) {
 
 export default function App() {
   return (
-    <Routes>
+    <Suspense fallback={<FullPageSpinner />}>
+      <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/verify" element={<VerifyCertificatePage />} />
+      <Route path="/verify/:code" element={<VerifyCertificatePage />} />
 
       <Route
         path="/change-password"
@@ -72,6 +96,30 @@ export default function App() {
         }
       />
       <Route
+        path="/exams/tabulation"
+        element={
+          <Only roles={ATTENDANCE_ROLES}>
+            <ResultSheetPage />
+          </Only>
+        }
+      />
+      <Route
+        path="/exams/admit-cards"
+        element={
+          <Only roles={ATTENDANCE_ROLES}>
+            <AdmitCardPage />
+          </Only>
+        }
+      />
+      <Route
+        path="/exams/seat-plans"
+        element={
+          <Only roles={ATTENDANCE_ROLES}>
+            <SeatPlanPage />
+          </Only>
+        }
+      />
+      <Route
         path="/exams/:examId/result-sheet"
         element={
           <Only roles={ATTENDANCE_ROLES}>
@@ -84,6 +132,70 @@ export default function App() {
         element={
           <Only roles={ATTENDANCE_ROLES}>
             <AdmitCardPage />
+          </Only>
+        }
+      />
+      <Route
+        path="/exams/:examId/seat-plans"
+        element={
+          <Only roles={ATTENDANCE_ROLES}>
+            <SeatPlanPage />
+          </Only>
+        }
+      />
+      <Route
+        path="/documents/combined-marksheet"
+        element={
+          <Only roles={ATTENDANCE_ROLES}>
+            <CombinedMarksheetPage />
+          </Only>
+        }
+      />
+      <Route
+        path="/documents/result-summary"
+        element={
+          <Only roles={ATTENDANCE_ROLES}>
+            <ResultSummaryPage />
+          </Only>
+        }
+      />
+      <Route
+        path="/documents/due-list"
+        element={
+          <Only roles={['ADMIN', 'ACCOUNTANT', 'STAFF']}>
+            <DueListPage />
+          </Only>
+        }
+      />
+      <Route
+        path="/documents/invoices/:invoiceId/receipt"
+        element={
+          <Only roles={['ADMIN', 'ACCOUNTANT', 'STAFF']}>
+            <FeeReceiptPage />
+          </Only>
+        }
+      />
+      <Route
+        path="/documents/teacher-attendance-report"
+        element={
+          <Only roles={ADMIN}>
+            <TeacherAttendanceReportPage />
+          </Only>
+        }
+      />
+      <Route
+        path="/documents/certificates/:id"
+        element={
+          <Only roles={['ADMIN', 'STAFF']}>
+            <CertificatePrintPage />
+          </Only>
+        }
+      />
+      <Route
+        path="/documents/id-cards"
+        element={
+          <Only roles={['ADMIN', 'TEACHER', 'STAFF']}>
+            <StudentIdCardsPage />
           </Only>
         }
       />
@@ -114,6 +226,22 @@ export default function App() {
           }
         />
         <Route path="exams" element={<ExamsPage />} />
+        <Route
+          path="exams/marks"
+          element={
+            <Only roles={ATTENDANCE_ROLES}>
+              <MarksEntryPage />
+            </Only>
+          }
+        />
+        <Route
+          path="exams/results"
+          element={
+            <Only roles={ATTENDANCE_ROLES}>
+              <ResultsPage />
+            </Only>
+          }
+        />
         <Route path="exams/:id" element={<ExamDetailPage />} />
         <Route
           path="exams/:examId/marks"
@@ -206,6 +334,14 @@ export default function App() {
           }
         />
         <Route
+          path="guardians/:id"
+          element={
+            <Only roles={ADMIN}>
+              <GuardianDetailPage />
+            </Only>
+          }
+        />
+        <Route
           path="teachers"
           element={
             <Only roles={ADMIN}>
@@ -285,9 +421,59 @@ export default function App() {
             </Only>
           }
         />
+        <Route
+          path="certificates"
+          element={
+            <Only roles={['ADMIN', 'STAFF']}>
+              <CertificatesPage />
+            </Only>
+          }
+        />
+        <Route path="reports" element={<ReportsPage />} />
+        <Route
+          path="photo-health"
+          element={
+            <Only roles={ADMIN}>
+              <PhotoHealthPage />
+            </Only>
+          }
+        />
+        <Route
+          path="backup-center"
+          element={
+            <Only roles={ADMIN}>
+              <BackupCenterPage />
+            </Only>
+          }
+        />
+        <Route
+          path="monitoring"
+          element={
+            <Only roles={ADMIN}>
+              <HeadmasterMonitoringPage />
+            </Only>
+          }
+        />
+        <Route
+          path="notices"
+          element={
+            <Only roles={ADMIN}>
+              <ScrollingNoticesPage />
+            </Only>
+          }
+        />
+        <Route
+          path="settings/institutions"
+          element={
+            <Only roles={ADMIN}>
+              <InstitutionSettingsPage />
+            </Only>
+          }
+        />
       </Route>
 
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
+  </Suspense>
   )
 }

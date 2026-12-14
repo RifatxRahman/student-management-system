@@ -3,6 +3,12 @@ package com.sms.studentmanagement.integration;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+
+import com.sms.studentmanagement.entity.Role;
+import com.sms.studentmanagement.TestMySql;
+import com.sms.studentmanagement.entity.User;
+import com.sms.studentmanagement.entity.UserStatus;
+import com.sms.studentmanagement.repository.UserRepository;
 import com.sms.studentmanagement.service.StudentCodeGenerator;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -34,7 +40,7 @@ import org.testcontainers.mysql.MySQLContainer;
 class MySqlIntegrationTest {
 
     @Container
-    static MySQLContainer mysql = new MySQLContainer("mysql:8.4");
+    static MySQLContainer mysql = TestMySql.fresh();
 
     @DynamicPropertySource
     static void datasource(DynamicPropertyRegistry registry) {
@@ -51,6 +57,9 @@ class MySqlIntegrationTest {
 
     @Autowired
     PlatformTransactionManager transactionManager;
+
+    @Autowired
+    UserRepository userRepository;
 
     @Test
     void allMigrationsRanOnRealMySql() {
@@ -142,6 +151,30 @@ class MySqlIntegrationTest {
                         + "'invoices', 'invoice_items', 'fee_payments', 'expense_categories', 'expenses')",
                 Integer.class);
         assertEquals(8, tables);
+    }
+
+    /**
+     * BIZ-01: V38 migration-এর পর GUARDIAN role দিয়ে user insert হতে হবে।
+     * আগের CHECK constraint-এ GUARDIAN ছিল না, তাই এই insert fail করত।
+     */
+    @Test
+    void guardianRoleIsAcceptedByUsersCheckConstraint() {
+        User guardian = new User();
+        guardian.setUsername("guardian-check-" + System.nanoTime());
+        guardian.setFullName("Guardian Check");
+        guardian.setPasswordHash("$2a$10$abcdefghijklmnopqrstuv");
+        guardian.setRole(Role.GUARDIAN);
+        guardian.setStatus(UserStatus.ACTIVE);
+        guardian.setMustChangePassword(true);
+
+        User saved = userRepository.saveAndFlush(guardian);
+
+        assertTrue(saved.getId() != null, "GUARDIAN user সংরক্ষণ হয়নি");
+        assertEquals(Role.GUARDIAN,
+                userRepository.findById(saved.getId()).orElseThrow().getRole());
+
+        userRepository.delete(saved);
+        userRepository.flush();
     }
 
     @Test

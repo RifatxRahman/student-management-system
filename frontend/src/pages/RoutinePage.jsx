@@ -71,33 +71,47 @@ export default function RoutinePage() {
         title="ক্লাস রুটিন"
         subtitle={session.data ? `সক্রিয় সেশন: ${session.data.name}` : 'সপ্তাহের ক্লাসের ছক'}
         action={
-          isAdmin && (
-            <Link
-              to="/routine/setup"
-              className="rounded-lg bg-white px-4 py-2 text-sm font-medium text-gray-700 ring-1 ring-gray-300 hover:bg-gray-50"
-            >
-              রুম ও পিরিয়ড
-            </Link>
-          )
+          <div className="flex flex-wrap gap-2 print:hidden">
+            {mode !== 'workload' && routine.data && (
+              <Button variant="secondary" size="sm" onClick={() => window.print()}>
+                রুটিন প্রিন্ট করুন
+              </Button>
+            )}
+            {isAdmin && (
+              <Link
+                to="/routine/setup"
+                className="rounded-lg bg-[var(--surface-subtle)] px-4 py-2 text-sm font-medium text-[var(--ink-primary)] border border-[var(--border-hairline)] hover:bg-[var(--surface-hover)] transition-colors"
+              >
+                রুম ও পিরিয়ড
+              </Link>
+            )}
+          </div>
         }
       />
 
       {noSession && (
-        <div className="mb-4">
+        <div className="mb-4 print:hidden">
           <Alert>কোনো সেশন সক্রিয় নেই। সেশন পাতা থেকে একটা সেশন সক্রিয় করুন।</Alert>
         </div>
       )}
 
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="mb-5 flex flex-wrap gap-6 border-b border-hairline print:hidden" role="tablist">
         {tabs.map((tab) => (
-          <Button key={tab.key} variant={mode === tab.key ? 'primary' : 'secondary'} size="sm" onClick={() => setMode(tab.key)}>
+          <button
+            key={tab.key}
+            type="button"
+            role="tab"
+            aria-selected={mode === tab.key}
+            onClick={() => setMode(tab.key)}
+            className={`u-tab ${mode === tab.key ? 'active' : ''}`}
+          >
             {tab.label}
-          </Button>
+          </button>
         ))}
       </div>
 
       {mode === 'section' && (
-        <Card className="mb-4 p-4">
+        <Card className="mb-4 p-4 print:hidden">
           <div className="grid gap-3 sm:grid-cols-2">
             <ClassSectionFields
               classId={place.classId}
@@ -110,7 +124,7 @@ export default function RoutinePage() {
       )}
 
       {mode === 'teacher' && (
-        <Card className="mb-4 max-w-sm p-4">
+        <Card className="mb-4 max-w-sm p-4 print:hidden">
           <SelectField
             label="শিক্ষক"
             options={teacherOptions}
@@ -121,7 +135,7 @@ export default function RoutinePage() {
       )}
 
       {canEdit && (
-        <div className="mb-4">
+        <div className="mb-4 print:hidden">
           <Alert type="info">
             ফাঁকা ঘরে <strong>+</strong> চেপে ক্লাস বসান, বসানো ঘরে চেপে বদলান বা সরান। শুধু ওই সেকশনে যে শিক্ষকের বিষয়-বরাদ্দ
             আছে তাঁকেই বসানো যায়, আর একই শিক্ষক বা রুম একই সময়ে দুজায়গায় বসানো যায় না।
@@ -136,25 +150,25 @@ export default function RoutinePage() {
               <EmptyState>কোনো শিক্ষক বা রুটিন পাওয়া যায়নি।</EmptyState>
             ) : (
               <div>
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 pb-3">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-hairline)] pb-3">
                   <div>
-                    <h3 className="text-base font-bold text-gray-800">শিক্ষক সাপ্তাহিক কাজের চাপ (Workload)</h3>
-                    <p className="text-xs text-gray-500">প্রতি শিক্ষকের সাপ্তাহিক পিরিয়ড ও কর্মবণ্টন সূচক</p>
+                    <h3 className="text-base font-bold text-[var(--ink-primary)]">শিক্ষক সাপ্তাহিক কাজের চাপ (Workload)</h3>
+                    <p className="text-xs text-[var(--ink-tertiary)]">প্রতি শিক্ষকের সাপ্তাহিক পিরিয়ড ও কর্মবণ্টন সূচক</p>
                   </div>
                   <div className="flex gap-4 text-xs">
-                    <span className="font-medium text-gray-700">মোট শিক্ষক: <strong className="text-gray-900">{workload.data?.totalTeachers}</strong></span>
-                    <span className="font-medium text-gray-700">মোট বরাদ্দকৃত পিরিয়ড: <strong className="text-indigo-600">{workload.data?.totalAssignedPeriods}</strong></span>
+                    <span className="font-medium text-[var(--ink-secondary)]">মোট শিক্ষক: <strong className="text-[var(--ink-primary)]">{workload.data?.totalTeachers}</strong></span>
+                    <span className="font-medium text-[var(--ink-secondary)]">মোট বরাদ্দকৃত পিরিয়ড: <strong className="text-primary font-bold font-display tabular-nums">{workload.data?.totalAssignedPeriods}</strong></span>
                   </div>
                 </div>
                 <Table headers={['শিক্ষক ও আইডি', 'পদবি', 'মোট ক্লাস (সপ্তাহে)', 'শনি', 'রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহঃ', 'অবস্থা']}>
                   {workload.data?.rows?.map((row) => (
                     <tr key={row.teacherId}>
                       <Td>
-                        <p className="font-semibold text-gray-900">{row.teacherName}</p>
-                        <p className="font-mono text-xs text-indigo-600">{row.employeeId || '—'}</p>
+                        <p className="font-semibold text-[var(--ink-primary)]">{row.teacherName}</p>
+                        <p className="font-mono text-xs text-[var(--ink-secondary)] font-medium">{row.employeeId || '—'}</p>
                       </Td>
-                      <Td className="text-xs text-gray-600">{row.designation || '—'}</Td>
-                      <Td className="font-bold text-sm text-gray-900">{row.totalWeeklyPeriods} টি</Td>
+                      <Td className="text-xs text-[var(--ink-secondary)]">{row.designation || '—'}</Td>
+                      <Td className="font-bold text-sm text-[var(--ink-primary)]">{row.totalWeeklyPeriods} টি</Td>
                       <Td className="text-xs">{row.periodsPerDay?.SATURDAY || 0}</Td>
                       <Td className="text-xs">{row.periodsPerDay?.SUNDAY || 0}</Td>
                       <Td className="text-xs">{row.periodsPerDay?.MONDAY || 0}</Td>
@@ -194,7 +208,7 @@ export default function RoutinePage() {
                     {isAdmin && (
                       <>
                         {' '}
-                        <Link to="/routine/setup" className="font-medium text-indigo-700 hover:underline">
+                        <Link to="/routine/setup" className="font-medium text-primary hover:underline">
                           রুম ও পিরিয়ড পাতা থেকে বানান
                         </Link>
                       </>

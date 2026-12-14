@@ -2,13 +2,17 @@ package com.sms.studentmanagement.controller;
 
 import com.sms.studentmanagement.dto.AdminUserDtos.CreateUserRequest;
 import com.sms.studentmanagement.dto.AdminUserDtos.CreatedUserResponse;
+import com.sms.studentmanagement.dto.AdminUserDtos.RevealedPasswordResponse;
 import com.sms.studentmanagement.dto.AdminUserDtos.TemporaryPasswordResponse;
 import com.sms.studentmanagement.dto.UserResponse;
+import com.sms.studentmanagement.security.TemporaryPasswordStore;
 import com.sms.studentmanagement.service.AdminUserService;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,6 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminUserController {
 
     private final AdminUserService adminUserService;
+    private final TemporaryPasswordStore temporaryPasswordStore;
 
     @GetMapping
     public List<UserResponse> list() {
@@ -32,14 +37,28 @@ public class AdminUserController {
     }
 
     @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public CreatedUserResponse create(@Valid @RequestBody CreateUserRequest request) {
-        return adminUserService.create(request.username(), request.fullName(), request.role());
+    public ResponseEntity<CreatedUserResponse> create(@Valid @RequestBody CreateUserRequest request) {
+        CreatedUserResponse response =
+                adminUserService.create(request.username(), request.fullName(), request.role());
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .cacheControl(CacheControl.noStore())
+                .body(response);
     }
 
     @PostMapping("/{id}/reset-password")
-    public TemporaryPasswordResponse resetPassword(@PathVariable Long id) {
-        return new TemporaryPasswordResponse(adminUserService.resetPassword(id));
+    public ResponseEntity<TemporaryPasswordResponse> resetPassword(@PathVariable Long id) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(adminUserService.resetPassword(id));
+    }
+
+    /** SEC-10: one-time token দিয়ে temporary password একবারই দেখা যায়। */
+    @PostMapping("/temp-password/{token}")
+    public ResponseEntity<RevealedPasswordResponse> revealTemporaryPassword(
+            @PathVariable String token) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(new RevealedPasswordResponse(temporaryPasswordStore.consume(token)));
     }
 
     @PostMapping("/{id}/deactivate")

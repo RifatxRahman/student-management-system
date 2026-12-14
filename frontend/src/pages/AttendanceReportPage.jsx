@@ -28,8 +28,8 @@ function rateTone(rate) {
 function Summary({ label, value }) {
   return (
     <Card className="p-4">
-      <p className="text-xs text-gray-500">{label}</p>
-      <p className="mt-1 text-xl font-semibold text-gray-900">{value}</p>
+      <p className="text-xs text-muted font-medium">{label}</p>
+      <p className="mt-1 text-2xl font-bold text-primary font-display tabular-nums">{value}</p>
     </Card>
   )
 }
@@ -42,10 +42,16 @@ export default function AttendanceReportPage() {
 
   const yearMonth = `${year}-${String(month).padStart(2, '0')}`
 
-  // মাসের মাঝামাঝি (১৫ তারিখ) যে সেকশনগুলো চালু ছিল সেগুলো
-  const sections = useQuery(`/api/attendance/my-sections?date=${yearMonth}-15`)
+  const monthStart = `${yearMonth}-01`
+  const monthEnd = new Date(year, month, 0).toISOString().slice(0, 10)
+  const sections = useQuery(`/api/attendance/my-sections-range?from=${monthStart}&to=${monthEnd}`)
   const options = sections.data ?? []
-  const effectiveSectionId = sectionId || (options.length === 1 ? String(options[0].sectionId) : '')
+  const selectedIsAvailable = options.some((option) => String(option.sectionId) === String(sectionId))
+  const effectiveSectionId = selectedIsAvailable
+    ? String(sectionId)
+    : options.length === 1
+      ? String(options[0].sectionId)
+      : ''
 
   const report = useQuery(
     effectiveSectionId ? `/api/attendance/reports/monthly?sectionId=${effectiveSectionId}&month=${yearMonth}` : null,
@@ -105,13 +111,13 @@ export default function AttendanceReportPage() {
           {report.data && (
             <div className="space-y-4">
               <div>
-                <h2 className="text-lg font-semibold text-gray-900">
+                <h2 className="text-lg font-bold text-primary font-display">
                   {report.data.className} / {report.data.sectionName} · {formatMonth(report.data.month)}
                 </h2>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-3">
-                <Summary label="আজ পর্যন্ত কর্মদিবস" value={report.data.workingDays} />
+                <Summary label={yearMonth === todayISO().slice(0, 7) ? 'আজ পর্যন্ত কর্মদিবস' : 'কর্মদিবস'} value={report.data.workingDays} />
                 <Summary label="যত দিন হাজিরা নেওয়া হয়েছে" value={report.data.markedDays} />
                 <Summary label="শিক্ষার্থী" value={report.data.students.length} />
               </div>
@@ -133,8 +139,8 @@ export default function AttendanceReportPage() {
                     {report.data.students.map((s) => (
                       <tr key={s.enrollmentId}>
                         <Td>{s.rollNumber}</Td>
-                        <Td className="font-medium text-gray-900">{s.studentName}</Td>
-                        <Td className="font-mono text-xs">{s.studentCode}</Td>
+                        <Td className="font-semibold text-primary">{s.studentName}</Td>
+                        <Td className="font-mono text-xs text-muted tabular-nums">{s.studentCode}</Td>
                         <Td>{s.present}</Td>
                         <Td>{s.late}</Td>
                         <Td>{s.absent}</Td>
@@ -150,7 +156,7 @@ export default function AttendanceReportPage() {
                 )}
               </Card>
 
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-[var(--ink-tertiary)]">
                 হার = (উপস্থিত + দেরি) ÷ (উপস্থিত + দেরি + অনুপস্থিত) × ১০০। "ছুটি" হিসাবের বাইরে। ৯০%-এর ওপরে সবুজ,
                 ৭৫%-এর ওপরে হলুদ, তার নিচে লাল।
               </p>

@@ -7,7 +7,8 @@ scrape_configs:
     metrics_path: '/actuator/prometheus'
     scrape_interval: 5s
     static_configs:
-      - targets: ['backend:8080']
+      # SEC-08: actuator আলাদা management port-এ (application-prod.yml), তাই 8081।
+      - targets: ['backend:8081']
         labels:
           application: 'school-management-system'
           environment: 'production'

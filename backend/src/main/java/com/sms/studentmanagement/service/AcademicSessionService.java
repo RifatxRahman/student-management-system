@@ -49,6 +49,9 @@ public class AcademicSessionService {
     public SessionResponse update(Long id, String name, LocalDate startDate, LocalDate endDate) {
         validateDates(startDate, endDate);
         AcademicSession session = find(id);
+        if (session.isLocked()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "লক করা সেশন পরিবর্তন করা যাবে না");
+        }
         session.setName(name.trim());
         session.setStartDate(startDate);
         session.setEndDate(endDate);
@@ -58,8 +61,9 @@ public class AcademicSessionService {
 
     @Transactional
     public SessionResponse activate(Long id) {
-        if (!repository.existsById(id)) {
-            throw new NotFoundException("সেশন পাওয়া যায়নি");
+        AcademicSession target = find(id);
+        if (target.isLocked()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "লক করা সেশন সক্রিয় করা যাবে না; আগে আনলক করুন");
         }
         // আগে বাকি সব নিষ্ক্রিয়, তারপর এটা সক্রিয় (একসাথে একটাই সক্রিয় থাকবে)
         repository.deactivateAll(Instant.now());
@@ -73,6 +77,23 @@ public class AcademicSessionService {
     public SessionResponse deactivate(Long id) {
         AcademicSession session = find(id);
         session.setActive(false);
+        repository.flush();
+        return SessionResponse.from(session);
+    }
+
+    @Transactional
+    public SessionResponse lock(Long id) {
+        AcademicSession session = find(id);
+        session.setLocked(true);
+        session.setActive(false);
+        repository.flush();
+        return SessionResponse.from(session);
+    }
+
+    @Transactional
+    public SessionResponse unlock(Long id) {
+        AcademicSession session = find(id);
+        session.setLocked(false);
         repository.flush();
         return SessionResponse.from(session);
     }

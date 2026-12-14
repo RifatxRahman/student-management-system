@@ -34,13 +34,24 @@ public final class RoutineDtos {
             @NotBlank @Size(max = 50) String name,
             @NotNull LocalTime startTime,
             @NotNull LocalTime endTime,
-            Boolean active) {
+            Boolean active,
+            Boolean breakSlot) {
+
+        public TimeSlotRequest(String name, LocalTime startTime, LocalTime endTime, Boolean active) {
+            this(name, startTime, endTime, active, false);
+        }
     }
 
-    public record TimeSlotResponse(Long id, String name, LocalTime startTime, LocalTime endTime, boolean active) {
+    public record TimeSlotResponse(
+            Long id, String name, LocalTime startTime, LocalTime endTime, boolean active, boolean breakSlot) {
+
+        public TimeSlotResponse(Long id, String name, LocalTime startTime, LocalTime endTime, boolean active) {
+            this(id, name, startTime, endTime, active, false);
+        }
 
         public static TimeSlotResponse from(TimeSlot s) {
-            return new TimeSlotResponse(s.getId(), s.getName(), s.getStartTime(), s.getEndTime(), s.isActive());
+            return new TimeSlotResponse(
+                    s.getId(), s.getName(), s.getStartTime(), s.getEndTime(), s.isActive(), s.isBreakSlot());
         }
     }
 

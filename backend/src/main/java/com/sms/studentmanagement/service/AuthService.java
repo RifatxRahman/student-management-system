@@ -7,7 +7,7 @@ import com.sms.studentmanagement.entity.UserStatus;
 import com.sms.studentmanagement.exception.ApiException;
 import com.sms.studentmanagement.repository.RefreshTokenRepository;
 import com.sms.studentmanagement.repository.UserRepository;
-import com.sms.studentmanagement.security.HttpRequestContext;
+import com.sms.studentmanagement.security.ClientIpResolver;
 import com.sms.studentmanagement.security.LoginRateLimiter;
 import jakarta.annotation.PostConstruct;
 import java.nio.charset.StandardCharsets;
@@ -37,6 +37,7 @@ public class AuthService {
     private final AppProperties props;
     private final AuditService auditService;
     private final LoginRateLimiter loginRateLimiter;
+    private final ClientIpResolver clientIpResolver;
 
     private String dummyHash;
 
@@ -51,7 +52,7 @@ public class AuthService {
 
     @Transactional(noRollbackFor = ApiException.class)
     public Tokens login(String username, String password) {
-        String clientIp = HttpRequestContext.getClientIpAddress();
+        String clientIp = clientIpResolver.currentIp();
         loginRateLimiter.checkRateLimit(clientIp);
 
         User user = userRepository.findByUsername(username).orElse(null);
@@ -100,6 +101,7 @@ public class AuthService {
             if (token.getRevokedAt().isBefore(now.minusSeconds(10))) {
                 // পুরনো বাতিল চাবি আবার এসেছে: চুরির সন্দেহ, সব চাবি বাতিল
                 refreshTokenRepository.revokeAllActive(token.getUser().getId(), now);
+                bumpTokenVersion(token.getUser());
                 auditService.log("SECURITY_TOKEN_THEFT_DETECTED", "USER", token.getUser().getId(),
                         "বাতিল রিফ্রেশ টোকেন পুনরায় ব্যবহারের চেষ্টা শনাক্ত হয়েছে! সব অ্যাক্টিভ টোকেন রিভোক করা হয়েছে।", "FAILED", 0L);
             }
@@ -118,7 +120,11 @@ public class AuthService {
     }
 
     @Transactional
-    public void logout(String rawToken) {
+    public void logout(Long userId, String rawToken) {
+        // SEC-11: logout করলে পুরনো access token-ও সাথে সাথে বাতিল
+        if (userId != null) {
+            userRepository.findById(userId).ifPresent(this::bumpTokenVersion);
+        }
         if (rawToken == null || rawToken.isBlank()) {
             return;
         }
@@ -144,6 +150,8 @@ public class AuthService {
         }
         user.setPasswordHash(passwordEncoder.encode(newPassword));
         user.setMustChangePassword(false);
+        // SEC-11: পাসওয়ার্ড বদলালে আগের সব access token অচল
+        bumpTokenVersion(user);
         refreshTokenRepository.revokeAllActive(userId, Instant.now());
         auditService.log("AUTH_PASSWORD_CHANGED", "USER", userId, "পাসওয়ার্ড সফলভাবে পরিবর্তন করা হয়েছে।");
     }
@@ -163,6 +171,10 @@ public class AuthService {
         } else {
             user.setFailedLoginAttempts(attempts);
         }
+    }
+
+    private void bumpTokenVersion(User user) {
+        user.setTokenVersion(user.getTokenVersion() + 1);
     }
 
     private Tokens issueTokens(User user) {

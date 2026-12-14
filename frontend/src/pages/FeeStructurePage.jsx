@@ -20,10 +20,10 @@ import { useQuery } from '../hooks/useQuery.js'
 import { plain } from '../utils/format.js'
 
 const FREQUENCY_OPTIONS = [
-  { value: 'MONTHLY', label: 'মাসিক (প্রতি মাসে নিয়মিত প্রদেয়)', tone: 'indigo' },
+  { value: 'MONTHLY', label: 'মাসিক (প্রতি মাসে নিয়মিত প্রদেয়)', tone: 'brand' },
   { value: 'TERMLY', label: 'টার্ম / সাময়িক (পরীক্ষা বা অর্ধবার্ষিকী)', tone: 'amber' },
   { value: 'YEARLY', label: 'বার্ষিক (সেশনের শুরুতে একবার)', tone: 'green' },
-  { value: 'ONE_TIME', label: 'এককালীন (ভর্তির সময়)', tone: 'purple' },
+  { value: 'ONE_TIME', label: 'এককালীন (ভর্তির সময়)', tone: 'gray' },
 ]
 
 function getFrequencyBadge(freq) {
@@ -93,9 +93,9 @@ function FeeHeadModal({ initial, onDone, onClose }) {
             type="checkbox"
             checked={values.active}
             onChange={(e) => setValues({ ...values, active: e.target.checked })}
-            className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-600"
+            className="h-4 w-4 rounded border-hairline text-primary focus-ring"
           />
-          <label htmlFor="headActive" className="text-sm font-medium text-gray-700">
+          <label htmlFor="headActive" className="text-sm font-medium text-[var(--ink-secondary)]">
             এই ফি খাত সক্রিয় রাখুন
           </label>
         </div>
@@ -242,9 +242,9 @@ function FeeStructureModal({ initial, sessions, classes, feeHeads, defaultSessio
             type="checkbox"
             checked={values.active}
             onChange={(e) => setValues({ ...values, active: e.target.checked })}
-            className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-600"
+            className="h-4 w-4 rounded border-hairline text-primary focus-ring"
           />
-          <label htmlFor="structureActive" className="text-sm font-medium text-gray-700">
+          <label htmlFor="structureActive" className="text-sm font-medium text-[var(--ink-secondary)]">
             এই ফি নিয়ম সক্রিয় রাখুন
           </label>
         </div>
@@ -367,14 +367,14 @@ export default function FeeStructurePage() {
       />
 
       {/* Navigation Tabs */}
-      <div className="mb-6 flex border-b border-gray-200">
+      <div className="mb-6 flex border-b border-hairline">
         <button
           type="button"
           onClick={() => setActiveTab('structure')}
-          className={`border-b-2 px-5 py-2.5 text-sm font-medium transition ${
+          className={`border-b-2 px-5 py-2.5 text-sm font-semibold transition ${
             activeTab === 'structure'
-              ? 'border-indigo-600 text-indigo-600'
-              : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted hover:border-hairline hover:text-primary'
           }`}
         >
           শ্রেণিভিত্তিক ফি কাঠামো
@@ -382,10 +382,10 @@ export default function FeeStructurePage() {
         <button
           type="button"
           onClick={() => setActiveTab('heads')}
-          className={`border-b-2 px-5 py-2.5 text-sm font-medium transition ${
+          className={`border-b-2 px-5 py-2.5 text-sm font-semibold transition ${
             activeTab === 'heads'
-              ? 'border-indigo-600 text-indigo-600'
-              : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted hover:border-hairline hover:text-primary'
           }`}
         >
           ফি খাতসমূহ ({feeHeads?.length || 0})
@@ -393,10 +393,10 @@ export default function FeeStructurePage() {
         <button
           type="button"
           onClick={() => setActiveTab('clone')}
-          className={`border-b-2 px-5 py-2.5 text-sm font-medium transition ${
+          className={`border-b-2 px-5 py-2.5 text-sm font-semibold transition ${
             activeTab === 'clone'
-              ? 'border-indigo-600 text-indigo-600'
-              : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted hover:border-hairline hover:text-primary'
           }`}
         >
           সেশন অনুলিপি / কপি
@@ -407,16 +407,16 @@ export default function FeeStructurePage() {
       {activeTab === 'structure' && (
         <div className="space-y-6">
           {/* Filter Bar */}
-          <Card className="p-4 bg-gray-50/50">
+          <Card className="p-4 bg-subtle">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 items-end">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-gray-600 mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-muted mb-1">
                   শিক্ষাবর্ষ (সেশন)
                 </label>
                 <select
                   value={currentSessionId}
                   onChange={(e) => setSelectedSessionId(e.target.value)}
-                  className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-hairline bg-subtle px-3 py-2 text-sm text-primary focus-ring outline-none"
                 >
                   {sessions?.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -427,13 +427,13 @@ export default function FeeStructurePage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-gray-600 mb-1">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-muted mb-1">
                   শ্রেণি (ক্লাস)
                 </label>
                 <select
                   value={currentClassId}
                   onChange={(e) => setSelectedClassId(e.target.value)}
-                  className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-hairline bg-subtle px-3 py-2 text-sm text-primary focus-ring outline-none"
                 >
                   {classes?.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -461,28 +461,28 @@ export default function FeeStructurePage() {
           {/* Live Summary Metrics */}
           {classSummary && (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-4">
-                <p className="text-xs font-semibold uppercase tracking-wider text-indigo-700">মোট মাসিক টিউশন</p>
-                <p className="mt-1 text-2xl font-bold text-indigo-900">৳ {plain(classSummary.totalMonthlyAmount)}</p>
-                <p className="mt-1 text-xs text-indigo-600">প্রতি মাসে শিক্ষার্থীর প্রদেয়</p>
+              <div className="rounded-[16px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">মোট মাসিক টিউশন</p>
+                <p className="mt-1 text-2xl font-bold text-[var(--ink-primary)] font-['Anek_Bangla',sans-serif] tabular-nums">৳ {plain(classSummary.totalMonthlyAmount)}</p>
+                <p className="mt-1 text-xs text-[var(--ink-tertiary)]">প্রতি মাসে শিক্ষার্থীর প্রদেয়</p>
               </div>
 
-              <div className="rounded-xl border border-amber-100 bg-amber-50/50 p-4">
-                <p className="text-xs font-semibold uppercase tracking-wider text-amber-700">টার্ম / পরীক্ষা ফি</p>
-                <p className="mt-1 text-2xl font-bold text-amber-900">৳ {plain(classSummary.totalTermlyAmount)}</p>
-                <p className="mt-1 text-xs text-amber-600">প্রতি টার্মে প্রদেয়</p>
+              <div className="rounded-[16px] border border-[var(--semantic-warning)]/30 bg-[var(--semantic-warning-bg)] p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--semantic-warning)]">টার্ম / পরীক্ষা ফি</p>
+                <p className="mt-1 text-2xl font-bold text-[var(--semantic-warning)] font-['Anek_Bangla',sans-serif] tabular-nums">৳ {plain(classSummary.totalTermlyAmount)}</p>
+                <p className="mt-1 text-xs text-[var(--semantic-warning)]">প্রতি টার্মে প্রদেয়</p>
               </div>
 
-              <div className="rounded-xl border border-emerald-100 bg-emerald-50/50 p-4">
-                <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">বাৎসরিক সেশন চার্জ</p>
-                <p className="mt-1 text-2xl font-bold text-emerald-900">৳ {plain(classSummary.totalYearlyAmount)}</p>
-                <p className="mt-1 text-xs text-emerald-600">বছরের শুরুতে একবার</p>
+              <div className="rounded-[16px] border border-[var(--semantic-success)]/30 bg-[var(--semantic-success-bg)] p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--semantic-success)]">বাৎসরিক সেশন চার্জ</p>
+                <p className="mt-1 text-2xl font-bold text-[var(--semantic-success)] font-['Anek_Bangla',sans-serif] tabular-nums">৳ {plain(classSummary.totalYearlyAmount)}</p>
+                <p className="mt-1 text-xs text-[var(--semantic-success)]">বছরের শুরুতে একবার</p>
               </div>
 
-              <div className="rounded-xl border border-purple-100 bg-purple-50/50 p-4">
-                <p className="text-xs font-semibold uppercase tracking-wider text-purple-700">এককালীন / ভর্তি ফি</p>
-                <p className="mt-1 text-2xl font-bold text-purple-900">৳ {plain(classSummary.totalOneTimeAmount)}</p>
-                <p className="mt-1 text-xs text-purple-600">ভর্তির সময় প্রযোজ্য</p>
+              <div className="rounded-[16px] border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-4">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-secondary)]">এককালীন / ভর্তি ফি</p>
+                <p className="mt-1 text-2xl font-bold text-[var(--ink-primary)] font-['Anek_Bangla',sans-serif] tabular-nums">৳ {plain(classSummary.totalOneTimeAmount)}</p>
+                <p className="mt-1 text-xs text-[var(--ink-tertiary)]">ভর্তির সময় প্রযোজ্য</p>
               </div>
             </div>
           )}
@@ -498,13 +498,13 @@ export default function FeeStructurePage() {
               ) : (
                 <Table headers={['ফি খাত', 'কোড', 'টাকার পরিমাণ', 'ফ্রিকোয়েন্সি', 'পরিশোধের শেষ তারিখ', 'স্ট্যাটাস', 'অ্যাকশন']}>
                   {feeStructures?.map((fs) => (
-                    <tr key={fs.id} className={!fs.active ? 'opacity-60 bg-gray-50' : ''}>
-                      <Td className="font-semibold text-gray-900">
+                    <tr key={fs.id} className={!fs.active ? 'opacity-60 bg-[var(--surface-subtle)]' : ''}>
+                      <Td className="font-semibold text-[var(--ink-primary)]">
                         {fs.feeHeadName}
-                        {fs.description && <p className="text-xs text-gray-500 font-normal">{fs.description}</p>}
+                        {fs.description && <p className="text-xs text-[var(--ink-secondary)] font-normal">{fs.description}</p>}
                       </Td>
                       <Td className="font-mono text-xs">{fs.feeHeadCode}</Td>
-                      <Td className="font-bold text-indigo-700 text-base">৳ {plain(fs.amount)}</Td>
+                      <Td className="font-bold text-[var(--ink-primary)] text-base">৳ {plain(fs.amount)}</Td>
                       <Td>{getFrequencyBadge(fs.frequency)}</Td>
                       <Td>প্রতি মাসের {fs.dueDay} তারিখ</Td>
                       <Td>
@@ -525,7 +525,6 @@ export default function FeeStructurePage() {
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="text-red-600 hover:text-red-700"
                               onClick={() => deleteStructure(fs.id)}
                             >
                               মুছুন
@@ -552,9 +551,9 @@ export default function FeeStructurePage() {
               <Table headers={['খাতের নাম', 'ইউনিক কোড', 'বিবরণ', 'অবস্থা', 'অ্যাকশন']}>
                 {feeHeads?.map((h) => (
                   <tr key={h.id}>
-                    <Td className="font-semibold text-gray-900">{h.name}</Td>
-                    <Td className="font-mono text-xs font-semibold text-indigo-600">{h.code}</Td>
-                    <Td className="text-gray-600">{h.description || '—'}</Td>
+                    <Td className="font-semibold text-[var(--ink-primary)]">{h.name}</Td>
+                    <Td className="font-mono text-xs font-semibold text-[var(--ink-secondary)]">{h.code}</Td>
+                    <Td className="text-[var(--ink-secondary)]">{h.description || '—'}</Td>
                     <Td>
                       <Badge tone={h.active ? 'green' : 'gray'}>
                         {h.active ? 'সক্রিয়' : 'নিষ্ক্রিয়'}
@@ -573,7 +572,6 @@ export default function FeeStructurePage() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="text-red-600 hover:text-red-700"
                             onClick={() => deleteHead(h.id)}
                           >
                             মুছুন
@@ -592,8 +590,8 @@ export default function FeeStructurePage() {
       {/* TAB 3: Clone / Copy Session Fee Matrix */}
       {activeTab === 'clone' && (
         <Card className="max-w-2xl p-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-2">সেশন ফি অনুলিপি (Clone Fee Matrix)</h3>
-          <p className="text-sm text-gray-600 mb-6">
+          <h3 className="text-lg font-semibold text-[var(--ink-primary)] mb-2">সেশন ফি অনুলিপি (Clone Fee Matrix)</h3>
+          <p className="text-sm text-[var(--ink-secondary)] mb-6">
             নতুন শিক্ষাবর্ষ শুরুর সময় পূর্ববর্তী শিক্ষাবর্ষের সকল শ্রেণির ফি নিয়মাবলি এক ক্লিকে নতুন শিক্ষাবর্ষে অনুলিপি
             করুন। এতে প্রতি ক্লাসের জন্য আলাদা আলাদা ফি পুনরায় সেট করার পরিশ্রম বাঁচে।
           </p>
@@ -639,9 +637,9 @@ export default function FeeStructurePage() {
                 type="checkbox"
                 checked={cloneOverwrite}
                 onChange={(e) => setCloneOverwrite(e.target.checked)}
-                className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-600"
+                className="h-4 w-4 rounded border-hairline text-primary focus-ring"
               />
-              <label htmlFor="overwrite" className="text-sm text-gray-700">
+              <label htmlFor="overwrite" className="text-sm text-[var(--ink-secondary)]">
                 টার্গেট সেশনে ইতিমধ্যে বিদ্যমান ফি কাঠামো থাকলে তা প্রতিস্থাপন (Overwrite) করুন
               </label>
             </div>

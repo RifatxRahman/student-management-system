@@ -1,49 +1,60 @@
 import { useEffect, useId } from 'react'
 
 export function Spinner({ size = 'md' }) {
-  const sizes = { md: 'h-5 w-5', lg: 'h-8 w-8' }
+  const sizes = { sm: 'h-4 w-4', md: 'h-5 w-5', lg: 'h-8 w-8' }
   return (
     <div
       role="status"
       aria-label="লোড হচ্ছে"
-      className={`animate-spin rounded-full border-2 border-gray-300 border-t-indigo-600 ${sizes[size]}`}
+      className={`animate-spin rounded-full border-2 border-hairline border-t-primary ${sizes[size]}`}
     />
   )
 }
 
 export function FullPageSpinner() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50">
+    <div className="flex min-h-screen items-center justify-center bg-canvas">
       <Spinner size="lg" />
     </div>
   )
 }
 
 const BUTTON_VARIANTS = {
-  primary: 'bg-indigo-600 text-white hover:bg-indigo-700 focus-visible:outline-indigo-600',
-  secondary: 'bg-white text-gray-700 ring-1 ring-gray-300 hover:bg-gray-50 focus-visible:outline-gray-400',
-  danger: 'bg-red-600 text-white hover:bg-red-700 focus-visible:outline-red-600',
-  ghost: 'text-gray-600 hover:bg-gray-100 focus-visible:outline-gray-400',
+  primary:
+    'bg-accent text-accent-contrast font-semibold hover:bg-[var(--accent-hover)] active:opacity-90 focus-ring',
+  secondary:
+    'bg-surface text-primary border border-hairline font-medium hover:bg-subtle hover:border-line active:bg-strong focus-ring',
+  danger:
+    'border border-hairline text-primary hover:bg-subtle active:bg-strong font-medium focus-ring',
+  ghost:
+    'text-muted hover:text-primary hover:bg-subtle font-medium focus-ring',
 }
 
 const BUTTON_SIZES = {
-  md: 'px-4 py-2 text-sm',
-  sm: 'px-3 py-1.5 text-xs',
+  md: 'min-h-10 min-w-[40px] px-4 py-2 text-sm rounded-[7px]',
+  sm: 'min-h-8 min-w-[34px] px-3 py-1.5 text-xs rounded-[7px]',
 }
 
-export function Button({ variant = 'primary', size = 'md', className = '', type = 'button', ...props }) {
+export function Button({ variant = 'primary', size = 'md', className = '', type = 'button', children, ...props }) {
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center rounded-lg font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_VARIANTS[variant]} ${BUTTON_SIZES[size]} ${className}`}
+      className={`inline-flex items-center justify-center transition-colors duration-150 outline-none disabled:cursor-not-allowed disabled:opacity-40 ${BUTTON_VARIANTS[variant]} ${BUTTON_SIZES[size]} ${className}`}
       {...props}
-    />
+    >
+      {variant === 'danger' && (
+        <svg className="h-4 w-4 mr-1.5 text-status-bad shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+        </svg>
+      )}
+      {children}
+    </button>
   )
 }
 
 export function Card({ children, className = '' }) {
   return (
-    <div className={`rounded-xl border border-gray-200 bg-white shadow-sm ${className}`}>
+    <div className={`solid-panel rounded-xl ${className}`}>
       {children}
     </div>
   )
@@ -51,10 +62,10 @@ export function Card({ children, className = '' }) {
 
 export function PageHeader({ title, subtitle, action }) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+    <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-semibold text-gray-900">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-gray-500">{subtitle}</p>}
+        <h1 className="text-2xl font-bold text-primary font-display leading-snug">{title}</h1>
+        {subtitle && <p className="mt-1 text-sm text-muted font-normal">{subtitle}</p>}
       </div>
       {action}
     </div>
@@ -62,87 +73,135 @@ export function PageHeader({ title, subtitle, action }) {
 }
 
 export function Alert({ type = 'error', children }) {
-  const styles = {
-    error: 'bg-red-50 text-red-700 ring-red-200',
-    success: 'bg-green-50 text-green-700 ring-green-200',
-    info: 'bg-indigo-50 text-indigo-700 ring-indigo-200',
+  const icons = {
+    error: (
+      <svg className="h-5 w-5 shrink-0 text-status-bad" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+      </svg>
+    ),
+    success: (
+      <svg className="h-5 w-5 shrink-0 text-status-ok" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M5 13l4 4L19 7" />
+      </svg>
+    ),
+    info: (
+      <svg className="h-5 w-5 shrink-0 text-status-warn" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+    ),
   }
+
   return (
     <div
       role={type === 'error' ? 'alert' : 'status'}
-      className={`rounded-lg px-4 py-3 text-sm ring-1 ${styles[type]}`}
+      className="solid-panel rounded-xl p-4 text-sm flex items-start gap-3"
     >
-      {children}
+      {icons[type]}
+      <div className="flex-1 leading-relaxed text-primary">{children}</div>
     </div>
   )
 }
 
-export function Badge({ tone = 'gray', children }) {
-  const tones = {
-    gray: 'bg-gray-100 text-gray-600',
-    green: 'bg-green-100 text-green-700',
-    indigo: 'bg-indigo-100 text-indigo-700',
-    amber: 'bg-amber-100 text-amber-700',
-    red: 'bg-red-100 text-red-700',
-  }
+export function Badge({ tone = 'gray', className = '', children }) {
+  const toneClass =
+    tone === 'red'
+      ? 'pill-due'
+      : tone === 'amber' || tone === 'yellow'
+        ? 'pill-incomplete'
+        : tone === 'green'
+          ? 'pill-regular'
+          : tone === 'brand'
+            ? 'pill-brand'
+            : 'bg-strong border-hairline text-muted'
+
   return (
-    <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${tones[tone]}`}>
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${toneClass} ${className}`}
+    >
       {children}
     </span>
   )
 }
 
-export function TextField({ label, error, hint, ...props }) {
+export function TextField({ label, error, hint, className = '', ...props }) {
   const id = useId()
+  const hintId = `${id}-hint`
+  const errorId = `${id}-error`
+  const describedBy = error ? errorId : hint ? hintId : undefined
+
   return (
     <div>
-      <label htmlFor={id} className="block text-sm font-medium text-gray-700">
-        {label}
-      </label>
+      {label && (
+        <label htmlFor={id} className="block text-[13px] font-semibold text-primary mb-1.5">
+          {label}
+        </label>
+      )}
       <input
         id={id}
-        className={`mt-1 block w-full rounded-lg border px-3 py-2 text-sm shadow-sm outline-none focus:ring-2 focus:ring-indigo-500 ${
-          error ? 'border-red-400' : 'border-gray-300'
-        }`}
+        aria-describedby={describedBy}
+        aria-invalid={Boolean(error)}
+        className={`block w-full min-h-10 rounded-[7px] border px-3 py-2 text-sm bg-surface text-primary placeholder:text-muted outline-none transition duration-150 focus:border-[var(--accent)] focus-ring ${
+          error ? 'border-status-bad' : 'border-hairline'
+        } ${className}`}
         {...props}
       />
-      {hint && !error && <p className="mt-1 text-xs text-gray-500">{hint}</p>}
-      {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+      {hint && !error && (
+        <p id={hintId} className="mt-1 text-xs text-muted">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={errorId} role="alert" className="mt-1.5 flex items-center gap-1 text-xs text-primary font-medium">
+          <svg className="h-3.5 w-3.5 shrink-0 text-status-bad" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+          {error}
+        </p>
+      )}
     </div>
   )
 }
 
-export function SelectField({ label, error, options, children, ...props }) {
+export function SelectField({ label, error, options, children, className = '', ...props }) {
   const id = useId()
+  const errorId = `${id}-error`
+
   return (
     <div>
       {label && (
-        <label htmlFor={id} className="block text-sm font-medium text-gray-700">
+        <label htmlFor={id} className="block text-[13px] font-semibold text-primary mb-1.5">
           {label}
         </label>
       )}
       <select
         id={id}
-        className={`mt-1 block w-full rounded-lg border bg-white px-3 py-2 text-sm shadow-sm outline-none focus:ring-2 focus:ring-indigo-500 ${
-          error ? 'border-red-400' : 'border-gray-300'
-        }`}
+        aria-describedby={error ? errorId : undefined}
+        aria-invalid={Boolean(error)}
+        className={`block w-full min-h-10 rounded-[7px] border bg-surface px-3 py-2 text-sm text-primary outline-none transition duration-150 focus:border-[var(--accent)] focus-ring ${
+          error ? 'border-status-bad' : 'border-hairline'
+        } ${className}`}
         {...props}
       >
         {options
           ? options.map((option) => (
-              <option key={option.value} value={option.value}>
+              <option key={option.value} value={option.value} className="bg-surface text-primary">
                 {option.label}
               </option>
             ))
           : children}
       </select>
-      {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+      {error && (
+        <p id={errorId} role="alert" className="mt-1.5 flex items-center gap-1 text-xs text-primary font-medium">
+          <svg className="h-3.5 w-3.5 shrink-0 text-status-bad" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+          {error}
+        </p>
+      )}
     </div>
   )
 }
 
-// dismissible=false হলে বাইরে ক্লিক বা Escape চাপলে বন্ধ হবে না
-// (যেমন অস্থায়ী পাসওয়ার্ডের পপআপ, ভুল করে হারিয়ে গেলে ফেরত আসে না)
 export function Modal({ title, onClose, dismissible = true, children }) {
   useEffect(() => {
     if (!dismissible) return undefined
@@ -155,17 +214,19 @@ export function Modal({ title, onClose, dismissible = true, children }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-[2px] p-4 transition-opacity duration-200"
       onMouseDown={dismissible ? onClose : undefined}
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl"
+        className="w-full max-w-md bg-surface border border-hairline rounded-xl p-6 shadow-lg transition-all"
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <h2 className="text-lg font-semibold text-gray-900">{title}</h2>
+        <div className="pb-3 border-b border-hairline">
+          <h2 className="text-lg font-bold text-primary font-display">{title}</h2>
+        </div>
         <div className="mt-4">{children}</div>
       </div>
     </div>
@@ -174,36 +235,44 @@ export function Modal({ title, onClose, dismissible = true, children }) {
 
 export function Table({ headers, children }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="min-w-full divide-y divide-gray-200 text-sm">
-        <thead className="bg-gray-50">
+    <div className="overflow-x-auto rounded-xl solid-panel">
+      <table className="min-w-full divide-y divide-hairline text-sm">
+        <thead className="bg-subtle border-b border-hairline">
           <tr>
             {headers.map((header, index) => (
               <th
                 key={`${header}-${index}`}
                 scope="col"
-                className="px-4 py-3 text-left font-medium text-gray-600"
+                className="px-4 py-2.5 text-left text-[11.5px] font-semibold text-muted"
               >
                 {header}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-gray-100">{children}</tbody>
+        <tbody className="divide-y divide-hairline bg-surface">{children}</tbody>
       </table>
     </div>
   )
 }
 
 export function Td({ children, className = '' }) {
-  return <td className={`px-4 py-3 text-gray-700 ${className}`}>{children}</td>
+  return <td className={`px-4 py-3.5 text-primary ${className}`}>{children}</td>
 }
 
 export function EmptyState({ children }) {
-  return <p className="px-4 py-10 text-center text-sm text-gray-500">{children}</p>
+  return (
+    <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
+      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-subtle border border-hairline text-muted shadow-xs">
+        <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+        </svg>
+      </div>
+      <p className="max-w-md text-sm font-medium text-primary leading-relaxed">{children}</p>
+    </div>
+  )
 }
 
-// লোড হচ্ছে / ভুল হয়েছে / ঠিক আছে: তিন অবস্থা একই জায়গায়
 export function LoadState({ loading, error, children }) {
   if (loading) {
     return (

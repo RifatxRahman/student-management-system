@@ -24,12 +24,16 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 @Service
 @RequiredArgsConstructor
@@ -42,6 +46,7 @@ public class NotificationService {
     private final NotificationLogRepository repository;
     private final StudentGuardianRepository studentGuardianRepository;
     private final SmsSender smsSender;
+    private final ApplicationEventPublisher events;
     private final AuditService auditService;
     private final SmsProperties smsProperties;
     private final InstitutionProperties institutionProperties;
@@ -98,7 +103,10 @@ public class NotificationService {
                 List.of(NotificationStatus.PENDING, NotificationStatus.FAILED));
     }
 
-    /** ফি পেমেন্ট সফল হলে অভিভাবকের ফোনে তাৎক্ষণিক স্বয়ংক্রিয় রসিদ এসএমএস প্রেরণ। */
+    /**
+     * রসিদ SMS queue-তে জমা দেয় (PENDING)। PERF-01: এখানে কোনো HTTP হয় না — payment
+     * transaction commit হওয়ার পরে আলাদা থ্রেডে পাঠানো হয়।
+     */
     @Transactional
     public void sendPaymentReceiptSms(Student student, FeePayment payment, BigDecimal remainingDue) {
         if (student == null || payment == null) {
@@ -144,20 +152,38 @@ public class NotificationService {
         logEntry.setMessage(message);
         logEntry.setLanguage(lang);
         logEntry.setSmsParts(parts);
-        logEntry.setAttempts(1);
+        logEntry.setStatus(NotificationStatus.PENDING);
+        logEntry.setAttempts(0);
 
-        try {
-            smsSender.send(phone, message);
-            logEntry.setStatus(NotificationStatus.SENT);
-            logEntry.setSentAt(Instant.now());
-        } catch (Exception ex) {
-            log.warn("Payment receipt SMS send failed to {}: {}", phone, ex.getMessage());
-            logEntry.setStatus(NotificationStatus.FAILED);
-            logEntry.setLastError(ex.getMessage() != null && ex.getMessage().length() > 250
-                    ? ex.getMessage().substring(0, 250) : ex.getMessage());
+        NotificationLog saved = repository.save(logEntry);
+        events.publishEvent(new PaymentReceiptQueued(saved.getId()));
+    }
+
+    /**
+     * PERF-01: একটা PENDING বার্তা পাঠায়। HTTP কল কোনো লেনদেনের ভেতরে হয় না, তাই
+     * গেটওয়ে ধীর হলে DB lock বা connection আটকে থাকে না। ব্যর্থ হলে row FAILED থাকে
+     * এবং বিদ্যমান scheduler পরে আবার চেষ্টা করে।
+     */
+    private void deliverQueued(Long notificationId) {
+        NotificationLog n = repository.findById(notificationId).orElse(null);
+        if (n == null || n.getStatus() != NotificationStatus.PENDING) {
+            return;
         }
+        attemptSend(n);
+        n.setAttempts(n.getAttempts() + 1);
+        repository.save(n);
+    }
 
-        repository.save(logEntry);
+    /** payment transaction commit হলে async থ্রেডে রসিদের SMS যায়; request থ্রেড অপেক্ষা করে না। */
+    @Async("smsTaskExecutor")
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onPaymentReceiptQueued(PaymentReceiptQueued event) {
+        try {
+            deliverQueued(event.notificationId());
+        } catch (RuntimeException ex) {
+            log.warn("Receipt SMS delivery failed for notification {}: {}",
+                    event.notificationId(), ex.getMessage());
+        }
     }
 
     // ---------- পাঠানো ----------
@@ -174,15 +200,9 @@ public class NotificationService {
         int failed = 0;
         for (int i = 0; i < batch.size(); i++) {
             NotificationLog n = batch.get(i);
-            try {
-                smsSender.send(n.getPhone(), n.getMessage());
-                n.setStatus(NotificationStatus.SENT);
-                n.setSentAt(Instant.now());
-                n.setLastError(null);
+            if (attemptSend(n)) {
                 sent++;
-            } catch (RuntimeException e) {
-                n.setStatus(NotificationStatus.FAILED);
-                n.setLastError(truncate(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage(), 250));
+            } else {
                 failed++;
             }
             n.setAttempts(n.getAttempts() + 1);
@@ -241,6 +261,21 @@ public class NotificationService {
         int safeSize = Math.min(Math.max(size, 1), 100);
         Page<NotificationLog> result = repository.search(status, PageRequest.of(Math.max(page, 0), safeSize));
         return PageResponse.of(result, result.stream().map(NotificationResponse::from).toList());
+    }
+
+    /** একটা বার্তা পাঠানোর চেষ্টা; সফল হলে SENT, ব্যর্থ হলে FAILED সেট করে। */
+    private boolean attemptSend(NotificationLog n) {
+        try {
+            smsSender.send(n.getPhone(), n.getMessage());
+            n.setStatus(NotificationStatus.SENT);
+            n.setSentAt(Instant.now());
+            n.setLastError(null);
+            return true;
+        } catch (RuntimeException e) {
+            n.setStatus(NotificationStatus.FAILED);
+            n.setLastError(truncate(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage(), 250));
+            return false;
+        }
     }
 
     private static String truncate(String value, int max) {

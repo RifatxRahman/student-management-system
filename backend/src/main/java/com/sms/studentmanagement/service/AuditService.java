@@ -6,6 +6,7 @@ import com.sms.studentmanagement.entity.AuditLog;
 import com.sms.studentmanagement.entity.User;
 import com.sms.studentmanagement.repository.AuditLogRepository;
 import com.sms.studentmanagement.repository.UserRepository;
+import com.sms.studentmanagement.security.ClientIpResolver;
 import com.sms.studentmanagement.security.HttpRequestContext;
 import com.sms.studentmanagement.util.AuditMasker;
 import java.time.Instant;
@@ -16,6 +17,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.core.Authentication;
@@ -28,13 +31,21 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class AuditService {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(AuditService.class);
+
     private final AuditLogRepository auditLogRepository;
+    private final AuditLogWriter auditLogWriter;
     private final UserRepository userRepository;
+    private final ClientIpResolver clientIpResolver;
 
     public void log(String action, String entityType, Long entityId, String details) {
         log(action, entityType, entityId, details, "SUCCESS", 0L);
     }
 
+    /**
+     * DB-01: audit row আলাদা transaction-এ লেখা হয় ({@link AuditLogWriter}), তাই ব্যবসার কাজ
+     * rollback হলেও প্রমাণ থেকে যায়। আর লেখা ব্যর্থ হলে শুধু warn — caller-এর কাজ ভাঙে না।
+     */
     public void log(String action, String entityType, Long entityId, String details, String status, long executionTimeMs) {
         AuditLog entry = new AuditLog();
         entry.setActorUserId(currentUserId());
@@ -42,11 +53,15 @@ public class AuditService {
         entry.setEntityType(entityType);
         entry.setEntityId(entityId);
         entry.setDetails(details == null ? null : truncate(AuditMasker.mask(details), 1000));
-        entry.setIpAddress(HttpRequestContext.getClientIpAddress());
+        entry.setIpAddress(clientIpResolver.currentIp());
         entry.setUserAgent(HttpRequestContext.getUserAgent());
         entry.setStatus(status != null ? status : "SUCCESS");
         entry.setExecutionTimeMs(executionTimeMs);
-        auditLogRepository.save(entry);
+        try {
+            auditLogWriter.write(entry);
+        } catch (RuntimeException ex) {
+            LOGGER.warn("audit write failed: action={} entity={}#{}", action, entityType, entityId, ex);
+        }
     }
 
     @Transactional(readOnly = true)

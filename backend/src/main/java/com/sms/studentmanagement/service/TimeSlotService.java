@@ -45,6 +45,7 @@ public class TimeSlotService {
         slot.setName(name);
         slot.setStartTime(request.startTime());
         slot.setEndTime(request.endTime());
+        slot.setBreakSlot(Boolean.TRUE.equals(request.breakSlot()));
         slot.setActive(request.active() == null || request.active());
         slotRepository.save(slot);
         auditService.log("TIME_SLOT_CREATED", "TIME_SLOT", slot.getId(),
@@ -65,6 +66,9 @@ public class TimeSlotService {
         slot.setName(name);
         slot.setStartTime(request.startTime());
         slot.setEndTime(request.endTime());
+        if (request.breakSlot() != null) {
+            slot.setBreakSlot(request.breakSlot());
+        }
         if (request.active() != null) {
             slot.setActive(request.active());
         }

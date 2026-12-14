@@ -25,7 +25,7 @@ public class StudentExcelController {
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     @GetMapping("/import-template")
-    @PreAuthorize("hasAuthority('PERM_STUDENT_MANAGE') or hasRole('ADMIN') or hasRole('STAFF')")
+    @PreAuthorize("hasAuthority('STUDENT_MANAGE') or hasRole('ADMIN') or hasRole('STAFF')")
     public ResponseEntity<byte[]> downloadTemplate() {
         byte[] excelBytes = excelService.generateTemplate();
         return ResponseEntity.ok()
@@ -35,7 +35,7 @@ public class StudentExcelController {
     }
 
     @PostMapping(value = "/bulk-import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAuthority('PERM_STUDENT_MANAGE') or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('STUDENT_MANAGE') or hasRole('ADMIN')")
     public ResponseEntity<StudentImportResult> bulkImport(
             @RequestParam("file") MultipartFile file,
             @RequestParam("sessionId") Long sessionId,
@@ -47,7 +47,7 @@ public class StudentExcelController {
     }
 
     @GetMapping("/export")
-    @PreAuthorize("hasAuthority('PERM_STUDENT_MANAGE') or hasRole('ADMIN') or hasRole('TEACHER') or hasRole('STAFF')")
+    @PreAuthorize("hasAuthority('STUDENT_MANAGE') or hasRole('ADMIN') or hasRole('TEACHER') or hasRole('STAFF')")
     public ResponseEntity<byte[]> exportStudents(
             @RequestParam("sessionId") Long sessionId,
             @RequestParam("classId") Long classId,

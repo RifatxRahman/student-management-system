@@ -57,10 +57,10 @@ function PasswordDialog({ title, username, password, onClose }) {
           এই পাসওয়ার্ড শুধু এখন একবারই দেখা যাবে। ব্যবহারকারীকে নিরাপদে জানান। সে প্রথম লগইনেই এটা বদলে নেবে।
         </Alert>
         <div>
-          <p className="text-sm text-gray-500">
-            ইউজারনেম: <span className="font-medium text-gray-900">{username}</span>
+          <p className="text-sm text-[var(--ink-secondary)]">
+            ইউজারনেম: <span className="font-medium text-[var(--ink-primary)]">{username}</span>
           </p>
-          <p className="mt-2 select-all rounded-lg bg-gray-100 px-4 py-3 text-center font-mono text-lg tracking-wider">
+          <p className="mt-2 select-all rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-hairline)] text-[var(--ink-primary)] px-4 py-3 text-center font-mono text-lg tracking-wider">
             {password}
           </p>
         </div>
@@ -155,22 +155,22 @@ function UserPermissionsModal({ user, onClose, onUpdated }) {
     <Modal title={`${user.fullName} (${user.username}) - পারমিশন নিয়ন্ত্রণ`} onClose={onClose}>
       <div className="space-y-4 max-h-[75vh] overflow-y-auto pr-1">
         {error && <Alert>{error}</Alert>}
-        <div className="bg-indigo-50 border border-indigo-100 rounded-lg p-3 text-xs text-indigo-900 flex justify-between items-center">
+        <div className="bg-subtle border border-hairline rounded-xl p-3 text-xs text-primary flex justify-between items-center">
           <div>
             মূল ভূমিকা: <span className="font-semibold">{roleLabel(user.role)}</span>
           </div>
-          <div className="text-gray-500">
+          <div className="text-muted">
             রোল ডিফল্ট পারমিশনের বাইরে নির্দিষ্ট ইউজারের জন্য বিশেষ অনুমতি দিতে বা বাতিল করতে পারবেন।
           </div>
         </div>
 
         {loading ? (
-          <div className="py-8 text-center text-gray-500 text-sm">অনুমতি ডেটা লোড হচ্ছে...</div>
+          <div className="py-8 text-center text-[var(--ink-secondary)] text-sm">অনুমতি ডেটা লোড হচ্ছে...</div>
         ) : (
           <div className="space-y-6">
             {Object.entries(grouped).map(([moduleName, items]) => (
-              <div key={moduleName} className="border border-gray-200 rounded-lg p-3">
-                <h4 className="font-semibold text-sm text-gray-800 border-b pb-2 mb-3">
+              <div key={moduleName} className="border border-[var(--border-hairline)] bg-[var(--surface-subtle)] rounded-lg p-3">
+                <h4 className="font-semibold text-sm text-[var(--ink-primary)] border-b border-[var(--border-hairline)] pb-2 mb-3">
                   {MODULE_LABELS[moduleName] || moduleName}
                 </h4>
                 <div className="space-y-3">
@@ -179,13 +179,13 @@ function UserPermissionsModal({ user, onClose, onUpdated }) {
                     return (
                       <div
                         key={item.permissionId}
-                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2 rounded hover:bg-gray-50 border-b border-gray-100 last:border-0"
+                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2 rounded hover:bg-[var(--surface-hover)] border-b border-[var(--border-hairline)] last:border-0"
                       >
                         <div className="text-sm">
-                          <div className="font-medium text-gray-900">{item.name}</div>
-                          <div className="text-xs text-gray-500 font-mono">
+                          <div className="font-medium text-[var(--ink-primary)]">{item.name}</div>
+                          <div className="text-xs text-[var(--ink-tertiary)] font-mono">
                             {item.code} • রোলের ডিফল্ট:{' '}
-                            <span className={item.roleDefault ? 'text-green-600 font-semibold' : 'text-gray-500'}>
+                            <span className={item.roleDefault ? 'text-primary font-semibold' : 'text-muted'}>
                               {item.roleDefault ? 'অনুমোদিত' : 'অননুমোদিত'}
                             </span>
                           </div>
@@ -198,8 +198,8 @@ function UserPermissionsModal({ user, onClose, onUpdated }) {
                             }
                             className={`px-2.5 py-1 rounded transition ${
                               currentVal === 'DEFAULT'
-                                ? 'bg-gray-700 text-white font-medium'
-                                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                                ? 'bg-accent text-accent-contrast font-medium'
+                                : 'bg-surface text-muted border border-hairline hover:bg-subtle'
                             }`}
                           >
                             রোলের মতো
@@ -211,8 +211,8 @@ function UserPermissionsModal({ user, onClose, onUpdated }) {
                             }
                             className={`px-2.5 py-1 rounded transition ${
                               currentVal === 'GRANT'
-                                ? 'bg-green-600 text-white font-medium'
-                                : 'bg-gray-100 text-gray-600 hover:bg-green-50 hover:text-green-700'
+                                ? 'bg-accent text-accent-contrast font-medium'
+                                : 'bg-surface text-muted border border-hairline hover:bg-subtle hover:text-primary'
                             }`}
                           >
                             অনুমতি দিন ✓
@@ -224,8 +224,8 @@ function UserPermissionsModal({ user, onClose, onUpdated }) {
                             }
                             className={`px-2.5 py-1 rounded transition ${
                               currentVal === 'REVOKE'
-                                ? 'bg-red-600 text-white font-medium'
-                                : 'bg-gray-100 text-gray-600 hover:bg-red-50 hover:text-red-700'
+                                ? 'bg-accent text-accent-contrast font-medium'
+                                : 'bg-surface text-muted border border-hairline hover:bg-subtle hover:text-primary'
                             }`}
                           >
                             বাতিল করুন ✕
@@ -240,7 +240,7 @@ function UserPermissionsModal({ user, onClose, onUpdated }) {
           </div>
         )}
 
-        <div className="flex justify-end gap-2 pt-2 border-t border-gray-100">
+        <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-hairline)]">
           <Button variant="secondary" onClick={onClose} disabled={saving}>
             বাতিল
           </Button>
@@ -257,7 +257,6 @@ function RoleMatrixTab() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const [matrix, setMatrix] = useState([])
   const [permissions, setPermissions] = useState([])
   const [selectedRole, setSelectedRole] = useState('TEACHER')
   const [saving, setSaving] = useState(false)
@@ -273,7 +272,6 @@ function RoleMatrixTab() {
           api('/api/admin/rbac/roles'),
         ])
         setPermissions(permsRes)
-        setMatrix(rolesRes)
 
         const map = {}
         for (let i = 0; i < rolesRes.length; i++) {
@@ -309,11 +307,10 @@ function RoleMatrixTab() {
       setError('')
       setSuccess('')
       const ids = Array.from(rolePermMap[role] || [])
-      const updatedMatrix = await api('/api/admin/rbac/roles', {
+      await api('/api/admin/rbac/roles', {
         method: 'PUT',
         body: { role, permissionIds: ids },
       })
-      setMatrix(updatedMatrix)
       setSuccess(`${roleLabel(role)} রোলের পারমিশন সফলভাবে সংরক্ষিত হয়েছে!`)
     } catch (err) {
       setError(err.message)
@@ -342,21 +339,19 @@ function RoleMatrixTab() {
       {error && <Alert>{error}</Alert>}
       {success && <Alert type="success">{success}</Alert>}
 
-      {/* ভূমিকা বাছার ট্যাব */}
-      <div className="flex flex-wrap gap-2 border-b pb-3">
+      {/* ভূমিকা বাছার ট্যাব (Underline Tabs) */}
+      <div className="flex flex-wrap gap-6 border-b border-hairline" role="tablist">
         {roleList.map((r) => (
           <button
             key={r.code}
             type="button"
+            role="tab"
+            aria-selected={selectedRole === r.code}
             onClick={() => {
               setSelectedRole(r.code)
               setSuccess('')
             }}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition ${
-              selectedRole === r.code
-                ? 'bg-indigo-600 text-white shadow-sm'
-                : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-50'
-            }`}
+            className={`u-tab ${selectedRole === r.code ? 'active' : ''}`}
           >
             {r.label}
           </button>
@@ -365,11 +360,11 @@ function RoleMatrixTab() {
 
       <LoadState loading={loading} error={null}>
         <div className="space-y-6">
-          <div className="flex items-center justify-between bg-gray-50 p-3 rounded-lg border border-gray-200">
+          <div className="flex items-center justify-between bg-[var(--surface-subtle)] p-3 rounded-[12px] border border-[var(--border-hairline)]">
             <div>
-              <span className="font-semibold text-gray-900">{roleLabel(selectedRole)}</span> রোলের অনুমোদিত ক্ষমতা
+              <span className="font-semibold text-[var(--ink-primary)]">{roleLabel(selectedRole)}</span> রোলের অনুমোদিত ক্ষমতা
               {selectedRole === 'ADMIN' && (
-                <span className="text-xs text-amber-700 ml-2 font-medium">(অ্যাডমিনের সব পারমিশন অপরিবর্তনীয়ভাবে চালু থাকে)</span>
+                <span className="text-xs text-muted ml-2 font-medium">(অ্যাডমিনের সব পারমিশন অপরিবর্তনীয়ভাবে চালু থাকে)</span>
               )}
             </div>
             {selectedRole !== 'ADMIN' && (
@@ -382,9 +377,9 @@ function RoleMatrixTab() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {Object.entries(grouped).map(([mod, perms]) => (
               <Card key={mod} className="p-4">
-                <h4 className="font-semibold text-sm text-gray-900 border-b pb-2 mb-3 flex items-center justify-between">
+                <h4 className="font-semibold text-sm text-[var(--ink-primary)] border-b border-[var(--border-hairline)] pb-2 mb-3 flex items-center justify-between">
                   <span>{MODULE_LABELS[mod] || mod}</span>
-                  <span className="text-xs font-normal text-gray-500">{perms.length} টি ক্ষমতা</span>
+                  <span className="text-xs font-normal text-[var(--ink-secondary)]">{perms.length} টি ক্ষমতা</span>
                 </h4>
                 <div className="space-y-2">
                   {perms.map((p) => {
@@ -392,8 +387,8 @@ function RoleMatrixTab() {
                     return (
                       <label
                         key={p.id}
-                        className={`flex items-start gap-2.5 p-2 rounded cursor-pointer transition ${
-                          isChecked ? 'bg-indigo-50/50' : 'hover:bg-gray-50'
+                        className={`flex items-start gap-2.5 p-2 rounded-lg cursor-pointer transition ${
+                          isChecked ? 'bg-subtle border border-hairline' : 'hover:bg-subtle border border-transparent'
                         } ${selectedRole === 'ADMIN' ? 'cursor-not-allowed opacity-80' : ''}`}
                       >
                         <input
@@ -401,11 +396,11 @@ function RoleMatrixTab() {
                           checked={isChecked}
                           disabled={selectedRole === 'ADMIN'}
                           onChange={() => togglePerm(selectedRole, p.id)}
-                          className="mt-0.5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                          className="mt-0.5 rounded border-hairline text-primary focus-ring"
                         />
                         <div className="text-xs">
-                          <div className="font-medium text-gray-900">{p.name}</div>
-                          <div className="text-gray-500 font-mono">{p.code}</div>
+                          <div className="font-medium text-[var(--ink-primary)]">{p.name}</div>
+                          <div className="text-[var(--ink-secondary)] font-mono">{p.code}</div>
                         </div>
                       </label>
                     )
@@ -441,11 +436,13 @@ export default function UsersPage() {
 
   async function createUser(values) {
     const result = await api('/api/admin/users', { method: 'POST', body: values })
+    // SEC-10: response-এ পাসওয়ার্ড নেই; one-time token দিয়ে একবার দেখানো হয়
+    const revealed = await api(`/api/admin/users/temp-password/${result.revealToken}`, { method: 'POST' })
     setShowCreate(false)
     setPasswordInfo({
       title: 'অ্যাকাউন্ট তৈরি হয়েছে',
       username: result.user.username,
-      password: result.temporaryPassword,
+      password: revealed.temporaryPassword,
     })
     reload()
   }
@@ -454,10 +451,12 @@ export default function UsersPage() {
     if (!window.confirm(`${target.username}-এর পাসওয়ার্ড রিসেট করবেন? তার সব লগইন বন্ধ হয়ে যাবে।`)) return
     run(async () => {
       const result = await api(`/api/admin/users/${target.id}/reset-password`, { method: 'POST' })
+      // SEC-10: response-এ পাসওয়ার্ড নেই; one-time token দিয়ে একবার দেখানো হয়
+      const revealed = await api(`/api/admin/users/temp-password/${result.revealToken}`, { method: 'POST' })
       setPasswordInfo({
         title: 'নতুন অস্থায়ী পাসওয়ার্ড',
         username: target.username,
-        password: result.temporaryPassword,
+        password: revealed.temporaryPassword,
       })
     })
   }
@@ -486,14 +485,14 @@ export default function UsersPage() {
       )}
 
       {/* ট্যাব নেভিগেশন */}
-      <div className="flex border-b border-gray-200 mb-6 gap-6">
+      <div className="flex border-b border-[var(--border-hairline)] mb-6 gap-6">
         <button
           type="button"
           onClick={() => setActiveTab('users')}
           className={`pb-3 text-sm font-semibold transition border-b-2 -mb-px ${
             activeTab === 'users'
-              ? 'border-indigo-600 text-indigo-600'
-              : 'border-transparent text-gray-500 hover:text-gray-700'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted hover:text-primary'
           }`}
         >
           ইউজার তালিকা ও অ্যাকাউন্ট
@@ -503,8 +502,8 @@ export default function UsersPage() {
           onClick={() => setActiveTab('matrix')}
           className={`pb-3 text-sm font-semibold transition border-b-2 -mb-px ${
             activeTab === 'matrix'
-              ? 'border-indigo-600 text-indigo-600'
-              : 'border-transparent text-gray-500 hover:text-gray-700'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted hover:text-primary'
           }`}
         >
           রোল ও পারমিশন ম্যাট্রিক্স
@@ -520,10 +519,10 @@ export default function UsersPage() {
               <Table headers={['নাম', 'ইউজারনেম', 'ভূমিকা', 'অবস্থা', 'পারমিশন', 'কাজ']}>
                 {data?.map((u) => (
                   <tr key={u.id}>
-                    <Td className="font-medium text-gray-900">{u.fullName}</Td>
-                    <Td className="font-mono">{u.username}</Td>
+                    <Td className="font-medium text-[var(--ink-primary)]">{u.fullName}</Td>
+                    <Td className="font-mono text-[var(--ink-primary)]">{u.username}</Td>
                     <Td>
-                      <Badge tone={u.role === 'ADMIN' ? 'red' : u.role === 'TEACHER' ? 'indigo' : 'amber'}>
+                      <Badge tone={u.role === 'ADMIN' ? 'red' : u.role === 'TEACHER' ? 'brand' : 'amber'}>
                         {roleLabel(u.role)}
                       </Badge>
                     </Td>

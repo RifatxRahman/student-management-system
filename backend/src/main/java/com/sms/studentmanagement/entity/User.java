@@ -53,4 +53,8 @@ public class User extends BaseEntity {
 
     @Column(name = "locked_until")
     private Instant lockedUntil;
+
+    // SEC-11: logout বা পাসওয়ার্ড বদলালে এই সংখ্যা বাড়ে; পুরনো access token তখন অচল
+    @Column(name = "token_version", nullable = false)
+        private long tokenVersion;
 }

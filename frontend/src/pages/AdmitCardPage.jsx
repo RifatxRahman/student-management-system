@@ -1,39 +1,112 @@
+import { useState } from 'react'
 import { useParams, useSearchParams } from 'react-router'
 import AdmitCard from '../components/print/AdmitCard.jsx'
 import PrintFrame from '../components/print/PrintFrame.jsx'
+import { useInstitutionAssets } from '../components/print/printUtils.js'
 import { Card, EmptyState, LoadState } from '../components/ui.jsx'
+import { useExamPicker } from '../hooks/useExamPicker.js'
 import { useQuery } from '../hooks/useQuery.js'
 
 export default function AdmitCardPage() {
-  const { examId } = useParams()
+  const { examId: paramExamId } = useParams()
+  const { examId, exams, selectedExamId, setSelectedExamId, examsLoading, hasParam } = useExamPicker(paramExamId)
   const [params] = useSearchParams()
   const sectionId = params.get('sectionId')
   const studentId = params.get('studentId')
 
-  const exam = useQuery(`/api/exams/${examId}`)
-  const institution = useQuery('/api/institution')
+  const [selectedInstitutionId, setSelectedInstitutionId] = useState('')
+  const [selectedTemplateId, setSelectedTemplateId] = useState('')
+  const [hideWithDues, setHideWithDues] = useState(false)
 
-  const examData = exam.data?.exam
-  const subjects = exam.data?.subjects ?? []
+  const institutions = useQuery('/api/institutions')
+  const queryParams = new URLSearchParams({ docType: 'ADMIT_CARD' })
+  if (sectionId) queryParams.set('sectionId', sectionId)
+  if (selectedInstitutionId) queryParams.set('institutionId', selectedInstitutionId)
+  if (selectedTemplateId) queryParams.set('templateId', selectedTemplateId)
 
-  // সেশন ও ক্লাস আইডি পাওয়ার পর শিক্ষার্থীদের তালিকা আনা
-  const studentQuery = examData
-    ? `/api/students?sessionId=${examData.sessionId}&classId=${examData.classId}&size=300${
-        sectionId ? `&sectionId=${sectionId}` : ''
-      }`
-    : null
+  const bundle = useQuery(examId ? `/api/documents/exams/${examId}/admit-bundle?${queryParams.toString()}` : null)
 
-  const students = useQuery(studentQuery)
-
-  const loading = exam.loading || institution.loading || (studentQuery ? students.loading : true)
-  const error = exam.error || institution.error || students.error
-
-  const allStudents = students.data?.items ?? []
-  const filteredStudents = (
-    studentId ? allStudents.filter((s) => String(s.id) === studentId) : allStudents
+  const activeInstId = selectedInstitutionId || bundle.data?.institution?.id || ''
+  const templates = useQuery(
+    activeInstId ? `/api/document-templates?institutionId=${activeInstId}&docType=ADMIT_CARD` : null,
   )
+
+  const assets = useInstitutionAssets(bundle.data?.institution)
+
+  const allStudents = bundle.data?.students ?? []
+  const dueCount = allStudents.filter((s) => Number(s.outstandingDue || 0) > 0).length
+  const filteredStudents = (
+    studentId ? allStudents.filter((s) => String(s.studentId) === studentId) : allStudents
+  )
+    .filter((s) => !hideWithDues || Number(s.outstandingDue || 0) <= 0)
     .slice()
-    .sort((a, b) => (a.sectionName || '').localeCompare(b.sectionName || '', 'bn') || (a.rollNumber ?? 0) - (b.rollNumber ?? 0))
+
+  const toolbarExtra = (
+    <div className="flex flex-wrap items-center gap-4 text-xs">
+      {!hasParam && (
+        <label className="flex items-center gap-2">
+          <span className="font-semibold text-primary">পরীক্ষা:</span>
+          <select
+            value={selectedExamId}
+            onChange={(e) => setSelectedExamId(e.target.value)}
+            className="rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-primary outline-none focus-ring"
+          >
+            {exams.map((ex) => (
+              <option key={ex.id} value={String(ex.id)} className="bg-surface text-primary">
+                {ex.name} ({ex.className} · {ex.sessionName})
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <label className="flex items-center gap-2">
+        <span className="font-semibold text-primary">স্কুল / ব্রাঞ্চ:</span>
+        <select
+          value={activeInstId}
+          onChange={(e) => {
+            setSelectedInstitutionId(e.target.value)
+            setSelectedTemplateId('')
+          }}
+          className="rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-primary outline-none focus-ring"
+        >
+          {(institutions.data ?? []).map((inst) => (
+            <option key={inst.id} value={String(inst.id)} className="bg-surface text-primary">
+              {inst.name} ({inst.code})
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label className="flex items-center gap-2">
+        <span className="font-semibold text-primary">টেমপ্লেট:</span>
+        <select
+          value={selectedTemplateId || (bundle.data?.template?.id ? String(bundle.data.template.id) : '')}
+          onChange={(e) => setSelectedTemplateId(e.target.value)}
+          className="rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-primary outline-none focus-ring"
+        >
+          {(templates.data ?? []).map((tpl) => (
+            <option key={tpl.id} value={String(tpl.id)} className="bg-surface text-primary">
+              {tpl.name}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      {dueCount > 0 && (
+        <label className="flex items-center gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={hideWithDues}
+            onChange={(e) => setHideWithDues(e.target.checked)}
+            className="h-4 w-4 rounded border-hairline accent-[var(--accent-solid)]"
+          />
+          <span className="font-semibold text-primary">
+            বকেয়া থাকলে বাদ দিন ({dueCount} জন)
+          </span>
+        </label>
+      )}
+    </div>
+  )
 
   return (
     <PrintFrame
@@ -43,11 +116,17 @@ export default function AdmitCardPage() {
           ? `মোট ${filteredStudents.length} জন শিক্ষার্থীর প্রবেশপত্র তৈরি হয়েছে। প্রতি পাতায় ২টি করে প্রবেশপত্র ছাপা হবে।`
           : undefined
       }
-      backTo={`/exams/${examId}`}
+      backTo={hasParam ? `/exams/${examId}` : '/exams'}
+      toolbarExtra={toolbarExtra}
     >
       <div className="mx-auto max-w-[210mm] px-4 print:max-w-none print:px-0">
-        <LoadState loading={loading} error={error}>
-          {examData && institution.data && (
+        {!examId && !examsLoading ? (
+          <Card>
+            <EmptyState>কোনো পরীক্ষা পাওয়া যায়নি। আগে &ldquo;পরীক্ষা ও ফল&rdquo; পাতা থেকে একটি পরীক্ষা তৈরি করুন।</EmptyState>
+          </Card>
+        ) : (
+        <LoadState loading={examsLoading || bundle.loading} error={bundle.error}>
+          {bundle.data && (
             <>
               {filteredStudents.length === 0 ? (
                 <Card>
@@ -57,11 +136,13 @@ export default function AdmitCardPage() {
                 <div className="space-y-4 print:space-y-0">
                   {filteredStudents.map((st) => (
                     <AdmitCard
-                      key={st.id}
-                      institution={institution.data}
-                      exam={examData}
+                      key={st.enrollmentId}
+                      institution={bundle.data.institution}
+                      exam={bundle.data.exam}
                       student={st}
-                      subjects={subjects}
+                      subjects={bundle.data.subjects}
+                      template={bundle.data.template}
+                      assets={assets}
                     />
                   ))}
                 </div>
@@ -69,6 +150,7 @@ export default function AdmitCardPage() {
             </>
           )}
         </LoadState>
+        )}
       </div>
     </PrintFrame>
   )

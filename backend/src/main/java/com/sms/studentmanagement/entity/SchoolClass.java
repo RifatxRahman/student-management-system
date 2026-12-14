@@ -24,8 +24,14 @@ public class SchoolClass extends BaseEntity {
     @Column(nullable = false, length = 50)
     private String name;
 
+    @Column(name = "name_en", length = 80)
+    private String nameEn;
+
     @Column(name = "display_order", nullable = false)
     private int displayOrder;
+
+    @Column(name = "has_group", nullable = false)
+    private boolean hasGroup = false;
 
     @Column(name = "is_active", nullable = false)
     private boolean active = true;

@@ -20,6 +20,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * ১) ব্যবহারকারী এখনো সক্রিয় কি না (নিষ্ক্রিয় করলে সাথে সাথে বন্ধ, ১৫ মিনিট অপেক্ষা নয়)
  * ২) রোল বদলে যায়নি তো
  * ৩) প্রথম লগইনে পাসওয়ার্ড বদলানো বাকি থাকলে অন্য সব কাজ বন্ধ
+ * ৪) SEC-11: token-এর version আর DB-র token_version এক কি না
  */
 public class CurrentUserCheckFilter extends OncePerRequestFilter {
 
@@ -52,6 +53,10 @@ public class CurrentUserCheckFilter extends OncePerRequestFilter {
                 reject(response, 401, "Unauthorized", "আবার লগইন করুন");
                 return;
             }
+            if (!hasCurrentTokenVersion(jwtAuth.getToken(), user)) {
+                reject(response, 401, "Unauthorized", "আবার লগইন করুন");
+                return;
+            }
             if (user.isMustChangePassword()
                     && !ALLOWED_WHEN_MUST_CHANGE.contains(request.getRequestURI())) {
                 reject(response, 403, "Forbidden", "আগে পাসওয়ার্ড বদলাতে হবে");
@@ -59,6 +64,11 @@ public class CurrentUserCheckFilter extends OncePerRequestFilter {
             }
         }
         chain.doFilter(request, response);
+    }
+
+    private boolean hasCurrentTokenVersion(org.springframework.security.oauth2.jwt.Jwt token, User user) {
+        Object claim = token.getClaim("ver");
+        return claim instanceof Number number && number.longValue() == user.getTokenVersion();
     }
 
     private void reject(HttpServletResponse response, int status, String error, String message)

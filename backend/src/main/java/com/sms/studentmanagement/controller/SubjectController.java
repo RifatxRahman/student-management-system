@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -31,12 +32,18 @@ public class SubjectController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public SubjectResponse create(@Valid @RequestBody SubjectRequest request) {
-        return service.create(request.name(), request.code());
+        return service.create(request.name(), request.nameEn(), request.code());
     }
 
     @PutMapping("/{id}")
     public SubjectResponse update(@PathVariable Long id, @Valid @RequestBody SubjectRequest request) {
-        return service.update(id, request.name(), request.code());
+        return service.update(id, request.name(), request.nameEn(), request.code());
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable Long id) {
+        service.delete(id);
     }
 
     @PostMapping("/{id}/activate")

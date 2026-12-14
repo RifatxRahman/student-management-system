@@ -38,7 +38,17 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
     List<Enrollment> findByStudentAndStatus(
             @Param("studentId") Long studentId, @Param("status") EnrollmentStatus status);
 
+    @Query("select e from Enrollment e where e.student.id = :studentId and e.session.id = :sessionId and e.status = :status")
+    List<Enrollment> findByStudentAndSessionAndStatus(
+            @Param("studentId") Long studentId,
+            @Param("sessionId") Long sessionId,
+            @Param("status") EnrollmentStatus status);
+
     boolean existsByStudentIdAndStatus(Long studentId, EnrollmentStatus status);
+
+    boolean existsBySchoolClassId(Long schoolClassId);
+
+    boolean existsBySectionId(Long sectionId);
 
     boolean existsByStudentIdAndSessionIdAndStatus(Long studentId, Long sessionId, EnrollmentStatus status);
 

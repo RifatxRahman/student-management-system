@@ -11,6 +11,7 @@ import com.sms.studentmanagement.dto.PeopleDtos.StudentUpdateRequest;
 import com.sms.studentmanagement.entity.AcademicSession;
 import com.sms.studentmanagement.entity.Enrollment;
 import com.sms.studentmanagement.entity.EnrollmentStatus;
+import com.sms.studentmanagement.entity.Gender;
 import com.sms.studentmanagement.entity.Guardian;
 import com.sms.studentmanagement.entity.GuardianRelation;
 import com.sms.studentmanagement.entity.Student;
@@ -56,6 +57,12 @@ public class StudentService {
     @Transactional(readOnly = true)
     public PageResponse<StudentSummary> search(
             String q, StudentStatus status, Long sessionId, Long classId, Long sectionId, int page, int size) {
+        return search(q, status, null, sessionId, classId, sectionId, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<StudentSummary> search(
+            String q, StudentStatus status, Gender gender, Long sessionId, Long classId, Long sectionId, int page, int size) {
 
         boolean enrolledFilter = classId != null || sectionId != null;
         Long effectiveSessionId = sessionId;
@@ -72,20 +79,26 @@ public class StudentService {
                 Sort.by("fullName").and(Sort.by("id")));
 
         Page<Student> result = studentRepository.search(
-                status, term, enrolledFilter, effectiveSessionId, classId, sectionId,
+                status, gender, term, enrolledFilter, effectiveSessionId, classId, sectionId,
                 EnrollmentStatus.ACTIVE, pageable);
 
         // পুরো পাতার শিক্ষার্থীদের ভর্তি একসাথে আনা হয় (প্রতিজনের জন্য আলাদা প্রশ্ন নয়)
         Map<Long, Enrollment> currentByStudent = new HashMap<>();
-        if (effectiveSessionId != null && !result.isEmpty()) {
+        Map<Long, StudentGuardian> primaryGuardianByStudent = new HashMap<>();
+        if (!result.isEmpty()) {
             List<Long> ids = result.stream().map(Student::getId).toList();
-            for (Enrollment e : enrollmentRepository.findForStudents(ids, effectiveSessionId, EnrollmentStatus.ACTIVE)) {
-                currentByStudent.put(e.getStudent().getId(), e);
+            if (effectiveSessionId != null) {
+                for (Enrollment e : enrollmentRepository.findForStudents(ids, effectiveSessionId, EnrollmentStatus.ACTIVE)) {
+                    currentByStudent.put(e.getStudent().getId(), e);
+                }
+            }
+            for (StudentGuardian sg : studentGuardianRepository.findAllWithGuardianByStudentIds(ids)) {
+                primaryGuardianByStudent.putIfAbsent(sg.getStudent().getId(), sg);
             }
         }
 
         List<StudentSummary> items = result.stream()
-                .map(s -> toSummary(s, currentByStudent.get(s.getId())))
+                .map(s -> toSummary(s, currentByStudent.get(s.getId()), primaryGuardianByStudent.get(s.getId())))
                 .toList();
         return PageResponse.of(result, items);
     }
@@ -98,8 +111,7 @@ public class StudentService {
     // ---------- ভর্তি (নতুন শিক্ষার্থী) ----------
     @Transactional
     public StudentDetail create(StudentCreateRequest request) {
-        Guardian guardian = guardianRepository.findById(request.guardianId())
-                .orElseThrow(() -> new NotFoundException("অভিভাবক পাওয়া যায়নি"));
+        Guardian guardian = resolveOrCreateGuardian(request);
 
         LocalDate admissionDate = request.admissionDate() != null ? request.admissionDate() : DhakaTime.today();
         if (admissionDate.isAfter(DhakaTime.today())) {
@@ -115,18 +127,66 @@ public class StudentService {
         student.setAddress(blankToNull(request.address()));
         student.setAdmissionDate(admissionDate);
         student.setStatus(StudentStatus.ACTIVE);
+        student.setFullNameEn(blankToNull(request.fullNameEn()));
+        student.setBirthRegNo(blankToNull(request.birthRegNo()));
+        student.setReligion(blankToNull(request.religion()));
+        student.setBloodGroup(blankToNull(request.bloodGroup()));
+        student.setFatherName(blankToNull(request.fatherName()));
+        student.setFatherNid(blankToNull(request.fatherNid()));
+        student.setFatherOccupation(blankToNull(request.fatherOccupation()));
+        student.setFatherPhone(PhoneNumbers.normalize(request.fatherPhone()));
+        student.setMotherName(blankToNull(request.motherName()));
+        student.setMotherNid(blankToNull(request.motherNid()));
+        student.setMotherOccupation(blankToNull(request.motherOccupation()));
+        student.setMotherPhone(PhoneNumbers.normalize(request.motherPhone()));
+        student.setAdmissionType(blankToNull(request.admissionType()));
+        student.setPreviousSchool(blankToNull(request.previousSchool()));
+        student.setTcNumber(blankToNull(request.tcNumber()));
+        student.setExtraJson(blankToNull(request.extraJson()));
         studentRepository.saveAndFlush(student);
 
         StudentGuardian link = new StudentGuardian();
         link.setStudent(student);
         link.setGuardian(guardian);
-        link.setRelation(request.guardianRelation());
+        link.setRelation(request.guardianRelation() != null ? request.guardianRelation() : GuardianRelation.FATHER);
         link.setPrimaryContact(true);
+        link.setEmergencyContact(request.emergencyContact());
         studentGuardianRepository.saveAndFlush(link);
 
         auditService.log("STUDENT_CREATED", "STUDENT", student.getId(),
                 student.getStudentCode() + " — " + student.getFullName());
         return toDetail(student);
+    }
+
+    private Guardian resolveOrCreateGuardian(StudentCreateRequest req) {
+        if (req.guardianId() != null) {
+            return guardianRepository.findById(req.guardianId())
+                    .orElseThrow(() -> new NotFoundException("অভিভাবক পাওয়া যায়নি"));
+        }
+        String rawPhone = firstNonBlank(req.guardianPhone(), req.fatherPhone(), req.motherPhone(), req.phone());
+        String rawName = firstNonBlank(req.guardianName(), req.fatherName(), req.motherName());
+        if (rawPhone == null || rawName == null) {
+            throw bad("অভিভাবকের নাম ও মোবাইল নম্বর দিন (অথবা তালিকা থেকে অভিভাবক বাছুন)");
+        }
+        String phone = PhoneNumbers.normalize(rawPhone);
+        return guardianRepository.findFirstByPhoneOrderByIdAsc(phone).orElseGet(() -> {
+            Guardian g = new Guardian();
+            g.setFullName(rawName);
+            g.setPhone(phone);
+            g.setAddress(blankToNull(req.address()));
+            g.setNid(blankToNull(req.fatherNid()));
+            g.setOccupation(blankToNull(req.fatherOccupation()));
+            return guardianRepository.saveAndFlush(g);
+        });
+    }
+
+    private static String firstNonBlank(String... values) {
+        for (String v : values) {
+            if (v != null && !v.isBlank()) {
+                return v.trim();
+            }
+        }
+        return null;
     }
 
     @Transactional
@@ -205,7 +265,7 @@ public class StudentService {
 
     @Transactional(readOnly = true)
     public List<StudentSummary> listDeleted() {
-        return studentRepository.findDeleted().stream().map(s -> toSummary(s, null)).toList();
+        return studentRepository.findDeleted().stream().map(s -> toSummary(s, null, null)).toList();
     }
 
     // ---------- অভিভাবক যুক্ত ও বিযুক্ত ----------
@@ -291,12 +351,16 @@ public class StudentService {
         return new StudentDetail(StudentResponse.from(student), guardians, enrollments);
     }
 
-    private StudentSummary toSummary(Student s, Enrollment current) {
+    private StudentSummary toSummary(Student s, Enrollment current, StudentGuardian primaryGuardian) {
         return new StudentSummary(
                 s.getId(), s.getStudentCode(), s.getFullName(), s.getGender(), s.getStatus(),
                 current == null ? null : current.getSchoolClass().getName(),
                 current == null ? null : current.getSection().getName(),
-                current == null ? null : current.getRollNumber());
+                current == null ? null : current.getRollNumber(),
+                s.getPhotoPath() != null && !s.getPhotoPath().isBlank(),
+                primaryGuardian == null ? s.getFatherName() : primaryGuardian.getGuardian().getFullName(),
+                primaryGuardian == null ? s.getPhone() : primaryGuardian.getGuardian().getPhone(),
+                s.getFullNameEn());
     }
 
     private static ApiException bad(String message) {

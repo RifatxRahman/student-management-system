@@ -4,25 +4,33 @@ import Sidebar from './Sidebar.jsx'
 
 export default function Layout() {
   const [open, setOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <Sidebar open={open} onClose={() => setOpen(false)} />
+    <div className="min-h-screen bg-canvas text-primary">
+      <Sidebar
+        open={open}
+        onClose={() => setOpen(false)}
+        collapsed={collapsed}
+        onToggleCollapse={() => setCollapsed((c) => !c)}
+      />
 
-      <div className="lg:pl-64">
-        <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-gray-200 bg-white px-4 py-3 lg:hidden">
-          <button
-            type="button"
-            aria-label="মেনু খুলুন"
-            className="rounded-lg px-2 py-1 text-xl text-gray-700 hover:bg-gray-100"
-            onClick={() => setOpen(true)}
-          >
-            ☰
-          </button>
-          <span className="font-semibold text-gray-900">Student Management</span>
+      <div className={collapsed ? 'lg:pl-[68px] transition-all duration-200' : 'lg:pl-[256px] transition-all duration-200'}>
+        <header className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-surface border-b border-hairline px-4 py-3 lg:hidden print:hidden">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              aria-label="মেনু খুলুন"
+              className="rounded-[7px] border border-hairline px-2.5 py-1 text-lg text-primary hover:bg-subtle focus-ring"
+              onClick={() => setOpen(true)}
+            >
+              ☰
+            </button>
+            <span className="font-bold text-primary font-display text-sm">School Management</span>
+          </div>
         </header>
 
-        <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        <main className="mx-auto max-w-6xl px-5 py-7 sm:px-8 lg:px-10">
           <Outlet />
         </main>
       </div>

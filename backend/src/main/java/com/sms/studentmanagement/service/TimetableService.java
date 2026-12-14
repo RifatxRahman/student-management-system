@@ -169,6 +169,12 @@ public class TimetableService {
         if (!slot.isActive()) {
             throw bad("নিষ্ক্রিয় স্লটে রুটিন বসানো যায় না");
         }
+        if (slot.isBreakSlot()) {
+            throw bad("বিরতি / টিফিন স্লটে ক্লাস বসানো যায় না");
+        }
+        if (session.isLocked()) {
+            throw bad("এই শিক্ষাবর্ষ লক করা আছে; রুটিন পরিবর্তন করা যাবে না");
+        }
         if (attendanceProperties.getWeeklyOffDays().contains(request.dayOfWeek())) {
             throw bad(DAY_NAMES.get(request.dayOfWeek()) + " সাপ্তাহিক ছুটির দিন, ওই দিনে ক্লাস রাখা যায় না");
         }

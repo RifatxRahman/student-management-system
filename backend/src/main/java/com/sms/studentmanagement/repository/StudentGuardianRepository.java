@@ -19,6 +19,13 @@ public interface StudentGuardianRepository extends JpaRepository<StudentGuardian
     List<StudentGuardian> findAllWithGuardian(@Param("studentId") Long studentId);
 
     @Query("""
+            select sg from StudentGuardian sg join fetch sg.guardian g
+            where sg.student.id in :studentIds
+            order by sg.primaryContact desc, sg.id asc
+            """)
+    List<StudentGuardian> findAllWithGuardianByStudentIds(@Param("studentIds") java.util.Collection<Long> studentIds);
+
+    @Query("""
             select sg from StudentGuardian sg join fetch sg.student s
             where sg.guardian.id = :guardianId
             order by s.fullName

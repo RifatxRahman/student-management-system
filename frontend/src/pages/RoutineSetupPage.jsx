@@ -18,10 +18,16 @@ const ROOM_FIELDS = [
 ]
 const ROOM_EDIT_FIELDS = [...ROOM_FIELDS, { name: 'active', label: 'অবস্থা', required: true, options: ACTIVE_OPTIONS }]
 
+const BREAK_OPTIONS = [
+  { value: 'false', label: 'না (ক্লাস পিরিয়ড)' },
+  { value: 'true', label: 'হ্যাঁ (বিরতি / টিফিন)' },
+]
+
 const SLOT_FIELDS = [
-  { name: 'name', label: 'পিরিয়ডের নাম', hint: 'যেমন: ১ম পিরিয়ড', required: true },
+  { name: 'name', label: 'পিরিয়ডের নাম', hint: 'যেমন: ১ম পিরিয়ড অথবা টিফিন বিরতি', required: true },
   { name: 'startTime', label: 'শুরুর সময়', type: 'time', required: true },
   { name: 'endTime', label: 'শেষের সময়', type: 'time', required: true },
+  { name: 'breakSlot', label: 'বিরতি / টিফিন স্লট?', defaultValue: 'false', options: BREAK_OPTIONS },
 ]
 const SLOT_EDIT_FIELDS = [...SLOT_FIELDS, { name: 'active', label: 'অবস্থা', required: true, options: ACTIVE_OPTIONS }]
 
@@ -52,7 +58,12 @@ export default function RoutineSetupPage() {
   }
 
   async function saveSlot(values) {
-    const body = { name: values.name.trim(), startTime: values.startTime, endTime: values.endTime }
+    const body = {
+      name: values.name.trim(),
+      startTime: values.startTime,
+      endTime: values.endTime,
+      breakSlot: values.breakSlot === 'true',
+    }
     if (modal.item) {
       await api(`/api/time-slots/${modal.item.id}`, { method: 'PUT', body: { ...body, active: values.active === 'true' } })
     } else {
@@ -74,7 +85,7 @@ export default function RoutineSetupPage() {
   return (
     <>
       <div className="mb-3">
-        <Link to="/routine" className="text-sm text-gray-500 hover:text-gray-700">
+        <Link to="/routine" className="text-sm text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition-colors">
           ← রুটিনে ফিরে যান
         </Link>
       </div>
@@ -85,7 +96,7 @@ export default function RoutineSetupPage() {
         {/* ---------- পিরিয়ড ---------- */}
         <section>
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-gray-900">পিরিয়ড (সময়ের স্লট)</h2>
+            <h2 className="text-lg font-semibold text-[var(--ink-primary)]">পিরিয়ড (সময়ের স্লট)</h2>
             <Button size="sm" onClick={() => setModal({ kind: 'slot' })}>
               নতুন পিরিয়ড
             </Button>
@@ -98,7 +109,12 @@ export default function RoutineSetupPage() {
                 <Table headers={['পিরিয়ড', 'সময়', 'অবস্থা', 'কাজ']}>
                   {slots.data?.map((slot) => (
                     <tr key={slot.id}>
-                      <Td className="font-medium text-gray-900">{slot.name}</Td>
+                      <Td className="font-medium text-[var(--ink-primary)]">
+                        {slot.name}
+                        {slot.breakSlot && (
+                          <Badge tone="amber" className="ml-2">বিরতি / টিফিন</Badge>
+                        )}
+                      </Td>
                       <Td>
                         {shortTime(slot.startTime)}–{shortTime(slot.endTime)}
                       </Td>
@@ -126,7 +142,7 @@ export default function RoutineSetupPage() {
         {/* ---------- রুম ---------- */}
         <section>
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-gray-900">রুম</h2>
+            <h2 className="text-lg font-semibold text-[var(--ink-primary)]">রুম</h2>
             <Button size="sm" onClick={() => setModal({ kind: 'room' })}>
               নতুন রুম
             </Button>
@@ -139,7 +155,7 @@ export default function RoutineSetupPage() {
                 <Table headers={['রুম', 'ধারণক্ষমতা', 'অবস্থা', 'কাজ']}>
                   {rooms.data?.map((room) => (
                     <tr key={room.id}>
-                      <Td className="font-medium text-gray-900">{room.name}</Td>
+                      <Td className="font-medium text-[var(--ink-primary)]">{room.name}</Td>
                       <Td>{room.capacity ?? '—'}</Td>
                       <Td>
                         <Badge tone={room.active ? 'green' : 'gray'}>{room.active ? 'সক্রিয়' : 'নিষ্ক্রিয়'}</Badge>
@@ -174,6 +190,7 @@ export default function RoutineSetupPage() {
                     name: modal.item.name,
                     startTime: timeInputValue(modal.item.startTime),
                     endTime: timeInputValue(modal.item.endTime),
+                    breakSlot: String(Boolean(modal.item.breakSlot)),
                     active: String(modal.item.active),
                   }
                 : undefined

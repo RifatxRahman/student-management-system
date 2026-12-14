@@ -4,14 +4,17 @@ import EntityForm from './EntityForm.jsx'
 import { Modal } from './ui.jsx'
 
 const FIELDS = [
-  { name: 'fullName', label: 'পুরো নাম', required: true },
-  { name: 'phone', label: 'ফোন নম্বর', hint: 'যেমন: 01712345678', required: true },
-  { name: 'altPhone', label: 'বিকল্প ফোন (ঐচ্ছিক)' },
+  { name: 'fullName', label: 'পুরো নাম (বাংলা)', required: true },
+  { name: 'fullNameEn', label: 'ইংরেজি নাম (ঐচ্ছিক)' },
+  { name: 'phone', label: 'প্রাইমারি মোবাইল নম্বর', hint: 'যেমন: 01712345678', required: true },
+  { name: 'altPhone', label: 'বিকল্প মোবাইল (ঐচ্ছিক)' },
+  { name: 'nid', label: 'এনআইডি (NID) নম্বর (ঐচ্ছিক)' },
+  { name: 'occupation', label: 'পেশা (ঐচ্ছিক)' },
   { name: 'email', label: 'ইমেইল (ঐচ্ছিক)', type: 'email' },
-  { name: 'address', label: 'ঠিকানা (ঐচ্ছিক)' },
+  { name: 'address', label: 'বর্তমান ঠিকানা (ঐচ্ছিক)' },
+  { name: 'permanentAddress', label: 'স্থায়ী ঠিকানা (ঐচ্ছিক)' },
 ]
 
-// guardian থাকলে সম্পাদনা, না থাকলে নতুন। সংরক্ষণ হলে onSaved(অভিভাবক) ডাকে।
 export default function GuardianFormModal({ guardian, onSaved, onClose }) {
   async function save(values) {
     const body = blankToNull(values)

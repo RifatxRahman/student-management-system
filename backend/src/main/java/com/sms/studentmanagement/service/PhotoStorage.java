@@ -7,9 +7,11 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,7 +22,7 @@ public class PhotoStorage {
 
     private static final Logger log = LoggerFactory.getLogger(PhotoStorage.class);
     private static final Pattern SAFE_NAME = Pattern.compile(
-            "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.jpg$");
+            "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|png)$");
 
     private final Path baseDir;
 
@@ -40,6 +42,17 @@ public class PhotoStorage {
             Files.write(baseDir.resolve(name), jpegBytes, StandardOpenOption.CREATE_NEW);
         } catch (IOException e) {
             throw new UncheckedIOException("ছবি সেভ করা যায়নি", e);
+        }
+        return name;
+    }
+
+    /** PNG ফাইল হিসেবে সেভ করে নাম ফেরায় (লোগো/স্বাক্ষর/ওয়াটারমার্ক)। */
+    public String savePng(byte[] pngBytes) {
+        String name = UUID.randomUUID() + ".png";
+        try {
+            Files.write(baseDir.resolve(name), pngBytes, StandardOpenOption.CREATE_NEW);
+        } catch (IOException e) {
+            throw new UncheckedIOException("PNG ছবি সেভ করা যায়নি", e);
         }
         return name;
     }
@@ -70,6 +83,39 @@ public class PhotoStorage {
         } catch (IOException e) {
             log.warn("পুরনো ছবি মোছা যায়নি: {}", name);
         }
+    }
+
+    public record StorageStats(int fileCount, long totalBytes) {
+    }
+
+    public List<String> listFileNames() {
+        try (Stream<Path> stream = Files.list(baseDir)) {
+            return stream
+                    .filter(Files::isRegularFile)
+                    .map(p -> p.getFileName().toString())
+                    .filter(n -> SAFE_NAME.matcher(n).matches())
+                    .sorted()
+                    .toList();
+        } catch (IOException e) {
+            return List.of();
+        }
+    }
+
+    public StorageStats stats() {
+        int count = 0;
+        long bytes = 0L;
+        for (String name : listFileNames()) {
+            Path p = safePath(name);
+            if (p != null) {
+                try {
+                    bytes += Files.size(p);
+                    count++;
+                } catch (IOException ignored) {
+                    // skip unreadable file
+                }
+            }
+        }
+        return new StorageStats(count, bytes);
     }
 
     private Path safePath(String name) {

@@ -15,8 +15,9 @@ spring:
     enabled: true
   servlet:
     multipart:
-      max-file-size: 3MB
-      max-request-size: 4MB
+      # OPS-01: full SQL ডাম্প restore করতে বড় ফাইল লাগে।
+      max-file-size: 25MB
+      max-request-size: 30MB
 
 server:
   error:
@@ -30,12 +31,28 @@ app:
     jwt-secret: ${JWT_SECRET}
     access-token-minutes: 15
     refresh-token-days: 7
-    cookie-secure: false
+    cookie-secure: ${COOKIE_SECURE:false}
     max-failed-attempts: 5
     lock-minutes: 15
   bootstrap:
     admin-username: ${ADMIN_USERNAME:}
     admin-password: ${ADMIN_PASSWORD:}
+
+  backup:
+    # OPS-01: restore-এর আগের safety copy এখানে রাখা হয়।
+    dir: ${BACKUP_DIR:./backups}
+    # OPS-03: দৈনিক scheduled backup — কত দিন রাখা হবে আর কখন চলবে (ঢাকা সময়)।
+    keep-days: ${BACKUP_KEEP_DAYS:14}
+    cron: ${BACKUP_CRON:0 30 1 * * *}
+    # OPS-02: ব্যাকআপ ফাইল encrypt করার key (৬৪ অক্ষরের hex)। খালি রাখলে প্রথম start-এ
+    # `backups/backup.key` ফাইলে random key তৈরি হয় — env-এ রাখলে আরও নিরাপদ।
+    encryption-key: ${BACKUP_ENCRYPTION_KEY:}
+    key-file: ${BACKUP_KEY_FILE:}
+
+  proxy:
+    # SEC-06: শুধু এই proxy ঠিকানা থেকে এলে X-Forwarded-For বিশ্বাস করা হয় (CIDR বা একক IP)।
+    # compose নিজেই Docker subnet বসায়; অন্য কোথাও চালালে নিজের proxy IP দিন।
+    trusted: ${TRUSTED_PROXIES:127.0.0.1,::1}
 
   attendance:
     edit-window-days: 3
@@ -54,6 +71,10 @@ app:
     name: "আদর্শ উচ্চ বিদ্যালয়"
     address: "ঢাকা, বাংলাদেশ"
     phone: "০১৭১২-৩৪৫৬৭৮"
+
+  payment:
+    # true করলে PIN দিয়ে অনলাইন পেমেন্ট সম্পন্ন হবে (শুধু ডেমো/পরীক্ষার জন্য)। লাইভে false রাখুন।
+    simulation-enabled: false
 
   result:
     optional-base-gpa: 2.00

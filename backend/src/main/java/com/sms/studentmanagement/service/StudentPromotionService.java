@@ -9,6 +9,7 @@ import com.sms.studentmanagement.dto.PromotionDtos.StudentPromotionItem;
 import com.sms.studentmanagement.entity.AcademicSession;
 import com.sms.studentmanagement.entity.Enrollment;
 import com.sms.studentmanagement.entity.EnrollmentStatus;
+import com.sms.studentmanagement.entity.Exam;
 import com.sms.studentmanagement.entity.ExamResult;
 import com.sms.studentmanagement.entity.SchoolClass;
 import com.sms.studentmanagement.entity.Section;
@@ -18,6 +19,7 @@ import com.sms.studentmanagement.exception.ApiException;
 import com.sms.studentmanagement.exception.NotFoundException;
 import com.sms.studentmanagement.repository.AcademicSessionRepository;
 import com.sms.studentmanagement.repository.EnrollmentRepository;
+import com.sms.studentmanagement.repository.ExamRepository;
 import com.sms.studentmanagement.repository.ExamResultRepository;
 import com.sms.studentmanagement.repository.SchoolClassRepository;
 import com.sms.studentmanagement.repository.SectionRepository;
@@ -26,20 +28,19 @@ import com.sms.studentmanagement.util.DhakaTime;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-@Slf4j
 public class StudentPromotionService {
 
     private final AcademicSessionRepository sessionRepository;
@@ -47,6 +48,7 @@ public class StudentPromotionService {
     private final SectionRepository sectionRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final ExamResultRepository examResultRepository;
+    private final ExamRepository examRepository;
     private final StudentRepository studentRepository;
     private final AuditService auditService;
 
@@ -69,6 +71,15 @@ public class StudentPromotionService {
                 .orElseThrow(() -> new NotFoundException("পরবর্তী সেশন পাওয়া যায়নি"));
         SchoolClass sourceClass = classRepository.findById(sourceClassId)
                 .orElseThrow(() -> new NotFoundException("পূর্ববর্তী শ্রেণি পাওয়া যায়নি"));
+        validateDifferentSessions(sourceSession, targetSession);
+        validateTargetSession(targetSession);
+        if (sourceSectionId != null) {
+            Section sourceSection = sectionRepository.findById(sourceSectionId)
+                    .orElseThrow(() -> new NotFoundException("পূর্ববর্তী সেকশন পাওয়া যায়নি"));
+            if (!sourceSection.getSchoolClass().getId().equals(sourceClassId)) {
+                throw bad("পূর্ববর্তী সেকশন নির্বাচিত শ্রেণির অন্তর্ভুক্ত নয়");
+            }
+        }
 
         // পরবর্তী শ্রেণি নির্ধারণ (যদি ইউজার সরাসরি না দেন, তাহলে ডিসপ্লে অর্ডার অনুযায়ী পরের শ্রেণি)
         List<SchoolClass> allOrderedClasses = classRepository.findAllByOrderByDisplayOrderAsc();
@@ -102,6 +113,12 @@ public class StudentPromotionService {
         // পরীক্ষার ফলাফল ম্যাপিং (যদি ফাইনাল পরীক্ষার আইডি দেওয়া থাকে)
         Map<Long, ExamResult> resultsByEnrollmentId = new HashMap<>();
         if (finalExamId != null) {
+            Exam exam = examRepository.findWithRefs(finalExamId)
+                    .orElseThrow(() -> new NotFoundException("চূড়ান্ত পরীক্ষা পাওয়া যায়নি"));
+            if (!exam.getSession().getId().equals(sourceSessionId)
+                    || !exam.getSchoolClass().getId().equals(sourceClassId)) {
+                throw bad("চূড়ান্ত পরীক্ষা নির্বাচিত পূর্ববর্তী সেশন ও শ্রেণির নয়");
+            }
             List<ExamResult> results = examResultRepository.findAllForExam(finalExamId);
             for (int i = 0; i < results.size(); i++) {
                 ExamResult r = results.get(i);
@@ -113,8 +130,6 @@ public class StudentPromotionService {
         List<Section> targetSections = targetClass != null
                 ? sectionRepository.findBySchoolClassIdOrderByName(targetClass.getId())
                 : List.of();
-        List<Section> sourceSections = sectionRepository.findBySchoolClassIdOrderByName(sourceClass.getId());
-
         List<PromotionPreviewItem> items = new ArrayList<>();
         int passedCount = 0;
         int failedCount = 0;
@@ -274,51 +289,114 @@ public class StudentPromotionService {
      */
     @Transactional
     public PromotionExecuteResponse execute(PromotionExecuteRequest request) {
-        if (request == null || request.students() == null || request.students().isEmpty()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "প্রমোশনের জন্য কোনো শিক্ষার্থী নির্বাচন করা হয়নি");
+        if (request == null || request.sourceSessionId() == null || request.targetSessionId() == null
+                || request.students() == null || request.students().isEmpty()) {
+            throw bad("প্রমোশনের জন্য সেশন ও শিক্ষার্থী নির্বাচন আবশ্যক");
         }
 
         AcademicSession sourceSession = sessionRepository.findById(request.sourceSessionId())
                 .orElseThrow(() -> new NotFoundException("পূর্ববর্তী সেশন পাওয়া যায়নি"));
         AcademicSession targetSession = sessionRepository.findById(request.targetSessionId())
                 .orElseThrow(() -> new NotFoundException("পরবর্তী সেশন পাওয়া যায়নি"));
+        validateDifferentSessions(sourceSession, targetSession);
+        validateTargetSession(targetSession);
 
         LocalDate today = DhakaTime.today();
-        LocalDate startDate = targetSession.getStartDate() != null ? targetSession.getStartDate() : today;
+        LocalDate startDate = targetSession.getStartDate();
+
+        // Validate every requested action and placement before changing any entities.
+        List<StudentPromotionItem> studentList = request.students();
+        Set<Long> studentIds = new HashSet<>();
+        Set<String> requestedRolls = new HashSet<>();
+        Map<Long, Enrollment> sourceEnrollmentsByStudent = new HashMap<>();
+        Map<Long, Student> studentsById = new HashMap<>();
+        Map<Integer, SchoolClass> classesByItem = new HashMap<>();
+        Map<Integer, Section> sectionsByItem = new HashMap<>();
+        int generatedRollIndex = 0;
+        for (int i = 0; i < studentList.size(); i++) {
+            StudentPromotionItem item = studentList.get(i);
+            if (item == null || item.studentId() == null || item.action() == null
+                    || !studentIds.add(item.studentId())) {
+                throw bad("শিক্ষার্থী তালিকায় খালি, অবৈধ বা পুনরাবৃত্ত আইটেম রয়েছে");
+            }
+            PromotionAction action = item.action();
+            if (action == PromotionAction.SKIP) {
+                continue;
+            }
+            if (action != PromotionAction.PROMOTE && action != PromotionAction.RETAIN
+                    && action != PromotionAction.GRADUATE) {
+                throw bad("অবৈধ প্রমোশন অ্যাকশন");
+            }
+
+            List<Enrollment> activeEnrollments = enrollmentRepository.findByStudentAndSessionAndStatus(
+                    item.studentId(), sourceSession.getId(), EnrollmentStatus.ACTIVE);
+            if (activeEnrollments.size() != 1) {
+                throw bad("প্রতিটি শিক্ষার্থীর নির্বাচিত পূর্ববর্তী সেশনে ঠিক একটি সক্রিয় ভর্তি থাকতে হবে");
+            }
+            sourceEnrollmentsByStudent.put(item.studentId(), activeEnrollments.get(0));
+            Student student = studentRepository.findById(item.studentId())
+                    .orElseThrow(() -> new NotFoundException("শিক্ষার্থী পাওয়া যায়নি"));
+            studentsById.put(item.studentId(), student);
+
+            if (action == PromotionAction.GRADUATE) {
+                continue;
+            }
+
+            if (item.targetClassId() == null || item.targetSectionId() == null) {
+                throw bad("PROMOTE বা RETAIN অ্যাকশনে গন্তব্য শ্রেণি ও সেকশন আবশ্যক");
+            }
+            SchoolClass targetClass = classRepository.findById(item.targetClassId())
+                    .orElseThrow(() -> new NotFoundException("পরবর্তী শ্রেণি পাওয়া যায়নি"));
+            Section targetSection = sectionRepository.findById(item.targetSectionId())
+                    .orElseThrow(() -> new NotFoundException("পরবর্তী সেকশন পাওয়া যায়নি"));
+            if (!targetClass.isActive() || !targetSection.isActive()) {
+                throw bad("নিষ্ক্রিয় শ্রেণি বা সেকশনে প্রমোশন করা যাবে না");
+            }
+            if (targetSection.getSchoolClass() == null
+                    || !targetClass.getId().equals(targetSection.getSchoolClass().getId())) {
+                throw bad("নির্বাচিত সেকশনটি গন্তব্য শ্রেণির নয়");
+            }
+            Integer roll = item.newRollNumber();
+            if (roll != null && roll <= 0) {
+                throw bad("রোল নম্বর ধনাত্মক হতে হবে");
+            }
+            if (roll == null) {
+                roll = enrollmentRepository.maxRoll(targetSession.getId(), targetSection.getId(), EnrollmentStatus.ACTIVE)
+                        + 1 + generatedRollIndex;
+                generatedRollIndex++;
+            }
+            String rollKey = targetSection.getId() + ":" + roll;
+            if (!requestedRolls.add(rollKey)
+                    || enrollmentRepository.existsBySessionIdAndSectionIdAndRollNumberAndStatus(
+                            targetSession.getId(), targetSection.getId(), roll, EnrollmentStatus.ACTIVE)) {
+                throw new ApiException(HttpStatus.CONFLICT, "টার্গেট সেকশনে রোল নম্বরটি আগে থেকেই ব্যবহৃত বা পুনরাবৃত্ত");
+            }
+            if (enrollmentRepository.existsByStudentIdAndSessionIdAndStatus(
+                    item.studentId(), targetSession.getId(), EnrollmentStatus.ACTIVE)) {
+                throw new ApiException(HttpStatus.CONFLICT, "শিক্ষার্থী আগে থেকেই টার্গেট সেশনে সক্রিয়ভাবে ভর্তি আছে");
+            }
+            classesByItem.put(i, targetClass);
+            sectionsByItem.put(i, targetSection);
+        }
 
         int promotedCount = 0;
         int retainedCount = 0;
         int graduatedCount = 0;
         int skippedCount = 0;
-
-        List<StudentPromotionItem> studentList = request.students();
         for (int i = 0; i < studentList.size(); i++) {
             StudentPromotionItem item = studentList.get(i);
-            Long studentId = item.studentId();
             PromotionAction action = item.action();
-
             if (action == PromotionAction.SKIP) {
                 skippedCount++;
                 continue;
             }
+            Enrollment sourceEnrollment = sourceEnrollmentsByStudent.get(item.studentId());
+            sourceEnrollment.setStatus(EnrollmentStatus.COMPLETED);
+            sourceEnrollment.setEndDate(today.isBefore(sourceEnrollment.getStartDate())
+                    ? sourceEnrollment.getStartDate() : today);
+            enrollmentRepository.save(sourceEnrollment);
 
-            // শিক্ষার্থীর পূর্ববর্তী সক্রিয় ভর্তি খুঁজে শেষ করা
-            List<Enrollment> currentActiveEnrollments = enrollmentRepository.findByStudentAndStatus(
-                    studentId, EnrollmentStatus.ACTIVE);
-            for (int j = 0; j < currentActiveEnrollments.size(); j++) {
-                Enrollment activeEnr = currentActiveEnrollments.get(j);
-                if (activeEnr.getSession().getId().equals(sourceSession.getId())) {
-                    activeEnr.setStatus(EnrollmentStatus.COMPLETED);
-                    activeEnr.setEndDate(today);
-                    enrollmentRepository.save(activeEnr);
-                }
-            }
-
-            Student student = studentRepository.findById(studentId).orElse(null);
-            if (student == null) {
-                continue;
-            }
-
+            Student student = studentsById.get(item.studentId());
             if (action == PromotionAction.GRADUATE) {
                 student.setStatus(StudentStatus.GRADUATED);
                 studentRepository.save(student);
@@ -326,45 +404,24 @@ public class StudentPromotionService {
                 continue;
             }
 
-            if (action == PromotionAction.PROMOTE || action == PromotionAction.RETAIN) {
-                if (item.targetClassId() == null || item.targetSectionId() == null) {
-                    skippedCount++;
-                    continue;
-                }
+            SchoolClass targetClass = classesByItem.get(i);
+            Section targetSection = sectionsByItem.get(i);
+            int roll = item.newRollNumber() != null ? item.newRollNumber()
+                    : enrollmentRepository.maxRoll(targetSession.getId(), targetSection.getId(), EnrollmentStatus.ACTIVE) + 1;
+            Enrollment newEnrollment = new Enrollment();
+            newEnrollment.setStudent(student);
+            newEnrollment.setSession(targetSession);
+            newEnrollment.setSchoolClass(targetClass);
+            newEnrollment.setSection(targetSection);
+            newEnrollment.setRollNumber(roll);
+            newEnrollment.setStartDate(startDate);
+            newEnrollment.setStatus(EnrollmentStatus.ACTIVE);
+            enrollmentRepository.save(newEnrollment);
 
-                // ইতিমধ্যে নতুন সেশনে ভর্তি থাকলে ডুপ্লিকেট এড়ানো
-                if (enrollmentRepository.existsByStudentIdAndSessionIdAndStatus(
-                        studentId, targetSession.getId(), EnrollmentStatus.ACTIVE)) {
-                    skippedCount++;
-                    continue;
-                }
-
-                SchoolClass targetClass = classRepository.findById(item.targetClassId()).orElse(null);
-                Section targetSection = sectionRepository.findById(item.targetSectionId()).orElse(null);
-                if (targetClass == null || targetSection == null) {
-                    skippedCount++;
-                    continue;
-                }
-
-                int roll = item.newRollNumber() != null && item.newRollNumber() > 0
-                        ? item.newRollNumber()
-                        : (enrollmentRepository.maxRoll(targetSession.getId(), targetSection.getId(), EnrollmentStatus.ACTIVE) + 1);
-
-                Enrollment newEnrollment = new Enrollment();
-                newEnrollment.setStudent(student);
-                newEnrollment.setSession(targetSession);
-                newEnrollment.setSchoolClass(targetClass);
-                newEnrollment.setSection(targetSection);
-                newEnrollment.setRollNumber(roll);
-                newEnrollment.setStartDate(startDate);
-                newEnrollment.setStatus(EnrollmentStatus.ACTIVE);
-                enrollmentRepository.save(newEnrollment);
-
-                if (action == PromotionAction.PROMOTE) {
-                    promotedCount++;
-                } else {
-                    retainedCount++;
-                }
+            if (action == PromotionAction.PROMOTE) {
+                promotedCount++;
+            } else {
+                retainedCount++;
             }
         }
 
@@ -382,5 +439,26 @@ public class StudentPromotionService {
                 String.format("প্রমোশন সফলভাবে সম্পন্ন হয়েছে! উত্তীর্ণ: %d জন, একই ক্লাসে বহাল: %d জন, সমাপ্ত/গ্র্যাজুয়েট: %d জন।",
                         promotedCount, retainedCount, graduatedCount)
         );
+    }
+
+    private void validateDifferentSessions(AcademicSession sourceSession, AcademicSession targetSession) {
+        if (sourceSession.getId().equals(targetSession.getId())) {
+            throw bad("পূর্ববর্তী ও পরবর্তী সেশন আলাদা হতে হবে");
+        }
+    }
+
+    private void validateTargetSession(AcademicSession targetSession) {
+        if (!targetSession.isActive() || targetSession.isLocked()) {
+            throw bad("নিষ্ক্রিয় বা লক করা টার্গেট সেশনে প্রমোশন করা যাবে না");
+        }
+        LocalDate today = DhakaTime.today();
+        if (targetSession.getStartDate() == null || targetSession.getEndDate() == null
+                || today.isBefore(targetSession.getStartDate()) || today.isAfter(targetSession.getEndDate())) {
+            throw bad("টার্গেট সেশনটি বর্তমান তারিখের জন্য কার্যকর নয়");
+        }
+    }
+
+    private static ApiException bad(String message) {
+        return new ApiException(HttpStatus.BAD_REQUEST, message);
     }
 }

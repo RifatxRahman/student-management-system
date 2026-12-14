@@ -41,6 +41,14 @@ public class AttendanceController {
         return service.mySections(Actor.from(authentication), date);
     }
 
+    @GetMapping("/my-sections-range")
+    public List<SectionOption> mySectionsForRange(
+            Authentication authentication,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return service.mySectionsForRange(Actor.from(authentication), from, to);
+    }
+
     @GetMapping("/sheet")
     public Sheet sheet(
             Authentication authentication,

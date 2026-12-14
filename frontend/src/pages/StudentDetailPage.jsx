@@ -26,7 +26,14 @@ import {
 import { shrinkImage } from '../utils/image.js'
 import { STUDENT_FIELDS } from '../utils/studentFields.js'
 
-// ---------- ছবির অংশ ----------
+const TABS = [
+  ['overview', 'সংক্ষিপ্ত তথ্য (Overview)'],
+  ['attendance', 'হাজিরা (Attendance)'],
+  ['fees', 'ফি ও পেমেন্ট'],
+  ['results', 'পরীক্ষা ও ফলাফল'],
+  ['certificates', 'সনদ ও কাগজপত্র'],
+]
+
 function PhotoCard({ student }) {
   const inputRef = useRef(null)
   const [version, setVersion] = useState(0)
@@ -35,7 +42,7 @@ function PhotoCard({ student }) {
 
   async function onPick(event) {
     const file = event.target.files?.[0]
-    event.target.value = '' // একই ছবি আবার বাছতে চাইলে যেন কাজ করে
+    event.target.value = ''
     if (!file) return
     setBusy(true)
     setError('')
@@ -88,11 +95,205 @@ function PhotoCard({ student }) {
   )
 }
 
+function StudentAttendanceTab({ enrollments }) {
+  const activeOrFirst = enrollments.find((e) => e.status === 'ACTIVE') || enrollments[0]
+  const [enrollmentId, setEnrollmentId] = useState(activeOrFirst ? String(activeOrFirst.id) : '')
+  const effId = enrollmentId || (activeOrFirst ? String(activeOrFirst.id) : '')
+
+  const today = new Date().toISOString().slice(0, 10)
+  const yearStart = `${today.slice(0, 4)}-01-01`
+  const history = useQuery(
+    effId ? `/api/attendance/reports/student?enrollmentId=${effId}&from=${yearStart}&to=${today}` : null,
+  )
+
+  if (enrollments.length === 0) {
+    return (
+      <Card className="p-6">
+        <EmptyState>কোনো শ্রেণিতে ভর্তি না থাকায় হাজিরা পাওয়া যায়নি।</EmptyState>
+      </Card>
+    )
+  }
+
+  const d = history.data
+
+  return (
+    <div className="space-y-4">
+      {enrollments.length > 1 && (
+        <Card className="p-4 flex items-center gap-3 text-sm">
+          <span className="font-semibold text-primary">ভর্তি / সেশন:</span>
+          <select
+            value={effId}
+            onChange={(e) => setEnrollmentId(e.target.value)}
+            className="rounded-lg border border-hairline bg-subtle px-3 py-1.5 text-primary outline-none"
+          >
+            {enrollments.map((e) => (
+              <option key={e.id} value={String(e.id)}>
+                {e.sessionName} — {e.className} ({e.sectionName})
+              </option>
+            ))}
+          </select>
+        </Card>
+      )}
+
+      <LoadState loading={history.loading} error={history.error}>
+        {d && (
+          <>
+            <div className="grid gap-4 sm:grid-cols-4">
+              <Card className="p-4">
+                <p className="text-xs text-muted">মোট কর্মদিবস</p>
+                <p className="mt-1 text-2xl font-bold num text-primary">{d.totalDays ?? d.workingDays ?? 0}</p>
+              </Card>
+              <Card className="p-4">
+                <p className="text-xs text-muted">উপস্থিত (Present)</p>
+                <p className="mt-1 text-2xl font-bold num text-primary">{d.present ?? d.presentDays ?? 0}</p>
+              </Card>
+              <Card className="p-4">
+                <p className="text-xs text-muted">অনুপস্থিত (Absent)</p>
+                <p className="mt-1 text-2xl font-bold num text-primary">{d.absent ?? d.absentDays ?? 0}</p>
+              </Card>
+              <Card className="p-4">
+                <p className="text-xs text-muted">উপস্থিতির হার</p>
+                <p className="mt-1 text-2xl font-bold num text-primary">
+                  {d.percentage != null ? `${Number(d.percentage).toFixed(1)}%` : '—'}
+                </p>
+              </Card>
+            </div>
+
+            {Array.isArray(d.records) && d.records.length > 0 && (
+              <Card>
+                <Table headers={['তারিখ', 'অবস্থা', 'মন্তব্য']}>
+                  {d.records.slice(0, 30).map((r, i) => (
+                    <tr key={i}>
+                      <Td className="num">{formatDate(r.date)}</Td>
+                      <Td>
+                        <Badge tone={r.status === 'PRESENT' ? 'green' : r.status === 'LATE' ? 'amber' : 'red'}>
+                          {r.status}
+                        </Badge>
+                      </Td>
+                      <Td className="text-xs text-muted">{r.remarks || '—'}</Td>
+                    </tr>
+                  ))}
+                </Table>
+              </Card>
+            )}
+          </>
+        )}
+      </LoadState>
+    </div>
+  )
+}
+
+function StudentFeesTab({ studentId }) {
+  const invoices = useQuery(`/api/invoices/student/${studentId}`)
+  const list = invoices.data ?? []
+
+  const totalDue = list.reduce((sum, inv) => sum + Number(inv.dueAmount || 0), 0)
+  const totalPaid = list.reduce((sum, inv) => sum + Number(inv.paidAmount || 0), 0)
+
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Card className="p-4">
+          <p className="text-xs text-muted">মোট ইনভয়েস</p>
+          <p className="mt-1 text-2xl font-bold num text-primary">{list.length} টি</p>
+        </Card>
+        <Card className="p-4">
+          <p className="text-xs text-muted">মোট পরিশোধিত</p>
+          <p className="mt-1 text-2xl font-bold num text-primary">৳ {totalPaid.toLocaleString('en-US')}</p>
+        </Card>
+        <Card className="p-4">
+          <p className="text-xs text-muted">মোট বকেয়া</p>
+          <p className="mt-1 text-2xl font-bold num text-primary">৳ {totalDue.toLocaleString('en-US')}</p>
+        </Card>
+      </div>
+
+      <Card>
+        <LoadState loading={invoices.loading} error={invoices.error}>
+          {list.length === 0 ? (
+            <EmptyState>এই শিক্ষার্থীর কোনো ফি ইনভয়েস পাওয়া যায়নি।</EmptyState>
+          ) : (
+            <Table headers={['ইনভয়েস নং', 'শিরোনাম', 'মোট', 'জমা', 'বকেয়া', 'অবস্থা', 'রসিদ']}>
+              {list.map((inv) => (
+                <tr key={inv.id}>
+                  <Td className="num text-xs font-semibold">{inv.invoiceNumber}</Td>
+                  <Td>{inv.title}</Td>
+                  <Td className="num">৳ {Number(inv.netPayable || inv.totalAmount || 0).toLocaleString('en-US')}</Td>
+                  <Td className="num">৳ {Number(inv.paidAmount || 0).toLocaleString('en-US')}</Td>
+                  <Td className="num font-semibold">৳ {Number(inv.dueAmount || 0).toLocaleString('en-US')}</Td>
+                  <Td>
+                    <Badge tone={inv.status === 'PAID' ? 'green' : inv.status === 'PARTIAL' ? 'amber' : 'red'}>
+                      {inv.status}
+                    </Badge>
+                  </Td>
+                  <Td>
+                    <Link
+                      to={`/documents/invoices/${inv.id}/receipt`}
+                      className="rounded border border-hairline bg-subtle px-2.5 py-1 text-xs font-medium text-primary hover:bg-strong"
+                    >
+                      রসিদ প্রিন্ট
+                    </Link>
+                  </Td>
+                </tr>
+              ))}
+            </Table>
+          )}
+        </LoadState>
+      </Card>
+    </div>
+  )
+}
+
+function StudentCertificatesTab({ student }) {
+  const certs = useQuery(`/api/certificates?studentId=${student.id}`)
+  const list = certs.data ?? []
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-bold text-primary">ইস্যুকৃত সনদ ও প্রশংসাপত্র</h2>
+        <Link to="/certificates">
+          <Button size="sm">নতুন সনদ / TC তৈরি করুন</Button>
+        </Link>
+      </div>
+
+      <Card>
+        <LoadState loading={certs.loading} error={certs.error}>
+          {list.length === 0 ? (
+            <EmptyState>এই শিক্ষার্থীর নামে এখনো কোনো সার্টিফিকেট ইস্যু করা হয়নি।</EmptyState>
+          ) : (
+            <Table headers={['সিরিয়াল', 'ধরন', 'তারিখ', 'ভেরিফিকেশন কোড', 'অবস্থা', 'প্রিন্ট']}>
+              {list.map((c) => (
+                <tr key={c.id}>
+                  <Td className="num text-xs font-semibold">{c.serialNumber}</Td>
+                  <Td>{c.certificateTypeLabel || c.certificateType}</Td>
+                  <Td className="num text-xs">{formatDate(c.issueDate)}</Td>
+                  <Td className="num text-xs">{c.verificationCode}</Td>
+                  <Td>
+                    <Badge tone={c.revoked ? 'red' : 'green'}>{c.revoked ? 'বাতিল' : 'বৈধ'}</Badge>
+                  </Td>
+                  <Td>
+                    <Link
+                      to={`/documents/certificates/${c.id}`}
+                      className="rounded border border-hairline bg-subtle px-2.5 py-1 text-xs font-medium text-primary hover:bg-strong"
+                    >
+                      প্রিন্ট
+                    </Link>
+                  </Td>
+                </tr>
+              ))}
+            </Table>
+          )}
+        </LoadState>
+      </Card>
+    </div>
+  )
+}
+
 export default function StudentDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { data, error, loading, reload } = useQuery(`/api/students/${id}`)
-  // modal: null অথবা { type, ...তথ্য }
+  const [tab, setTab] = useState('overview')
   const [modal, setModal] = useState(null)
   const [actionError, setActionError] = useState('')
 
@@ -132,23 +333,40 @@ export default function StudentDetailPage() {
 
   const student = data?.student
   const status = student ? studentStatusInfo(student.status) : null
+  const activeEnrollment = (data?.enrollments ?? []).find((e) => e.status === 'ACTIVE') ?? data?.enrollments?.[0]
+  const primaryGuardian = (data?.guardians ?? []).find((g) => g.primary) ?? data?.guardians?.[0]
+  const activeTabLabel = TABS.find(([k]) => k === tab)?.[1] ?? 'সারসংক্ষেপ'
 
   return (
     <>
-      <div className="mb-3">
-        <Link to="/students" className="text-sm text-gray-500 hover:text-gray-700">
-          ← সব শিক্ষার্থী
+      <nav className="mb-4 flex flex-wrap items-center gap-2 text-xs text-muted" aria-label="Breadcrumb">
+        <Link to="/students" className="hover:text-primary hover:underline underline-offset-4 transition-colors">
+          শিক্ষার্থী তালিকা
         </Link>
-      </div>
+        {student && (
+          <>
+            <span className="num">/</span>
+            <span className="text-primary font-medium">{student.fullName}</span>
+            <span className="num">/</span>
+            <span className="text-primary font-medium">{activeTabLabel}</span>
+          </>
+        )}
+      </nav>
 
       <LoadState loading={loading} error={error}>
         {data && (
           <>
             <PageHeader
               title={student.fullName}
-              subtitle={`আইডি: ${student.studentCode}`}
+              subtitle={`আইডি: ${student.studentCode}${student.fullNameEn ? ` · ${student.fullNameEn}` : ''}`}
               action={
                 <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="secondary"
+                    onClick={() => navigate(`/documents/id-cards?studentId=${student.id}`)}
+                  >
+                    আইডি কার্ড
+                  </Button>
                   <Button variant="secondary" onClick={() => setModal({ type: 'edit' })}>
                     সম্পাদনা
                   </Button>
@@ -168,136 +386,210 @@ export default function StudentDetailPage() {
               </div>
             )}
 
-            <div className="space-y-6">
-              {/* ---------- মূল তথ্য ---------- */}
-              <Card className="p-5">
-                <div className="flex flex-col gap-6 sm:flex-row">
-                  <PhotoCard student={student} />
-                  <dl className="flex-1 divide-y divide-gray-100">
-                    <InfoRow label="অবস্থা">
-                      <Badge tone={status.tone}>{status.label}</Badge>
-                    </InfoRow>
-                    <InfoRow label="জন্মতারিখ">{formatDate(student.dateOfBirth)}</InfoRow>
-                    <InfoRow label="লিঙ্গ">{genderLabel(student.gender)}</InfoRow>
-                    <InfoRow label="ফোন">{student.phone ?? '—'}</InfoRow>
-                    <InfoRow label="ঠিকানা">{student.address ?? '—'}</InfoRow>
-                    <InfoRow label="ভর্তির তারিখ">{formatDateOrDash(student.admissionDate)}</InfoRow>
-                  </dl>
+            {/* 2x4 Metadata Summary Panel (Oneleet pattern) */}
+            <div className="mb-6 bg-subtle border border-hairline rounded-xl p-5 grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-5">
+              <div>
+                <div className="text-[11px] font-semibold text-muted">শিক্ষার্থী আইডি</div>
+                <div className="num text-sm font-semibold text-primary mt-1">{student.studentCode}</div>
+              </div>
+              <div>
+                <div className="text-[11px] font-semibold text-muted">শ্রেণি ও শাখা</div>
+                <div className="text-sm font-semibold text-primary mt-1">
+                  {activeEnrollment ? `${activeEnrollment.className} (${activeEnrollment.sectionName})` : 'ভর্তি নেই'}
                 </div>
-              </Card>
+              </div>
+              <div>
+                <div className="text-[11px] font-semibold text-muted">রোল নম্বর</div>
+                <div className="num text-sm font-semibold text-primary mt-1">
+                  {activeEnrollment?.rollNumber ?? '—'}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] font-semibold text-muted">ভর্তির তারিখ</div>
+                <div className="num text-sm font-semibold text-primary mt-1">
+                  {formatDateOrDash(student.admissionDate)}
+                </div>
+              </div>
 
-              {/* ---------- অভিভাবক ---------- */}
-              <section>
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-lg font-semibold text-gray-900">অভিভাবক</h2>
-                  <Button size="sm" onClick={() => setModal({ type: 'link' })}>
-                    অভিভাবক যোগ করুন
-                  </Button>
+              <div>
+                <div className="text-[11px] font-semibold text-muted">অবস্থা</div>
+                <div className="mt-1">
+                  <Badge tone={status.tone}>{status.label}</Badge>
                 </div>
-                <Card>
-                  {data.guardians.length === 0 ? (
-                    <EmptyState>কোনো অভিভাবক যুক্ত নেই।</EmptyState>
-                  ) : (
-                    <Table headers={['নাম', 'ফোন', 'সম্পর্ক', '', 'কাজ']}>
-                      {data.guardians.map((link) => (
-                        <tr key={link.guardianId}>
-                          <Td className="font-medium text-gray-900">{link.fullName}</Td>
-                          <Td className="font-mono">{link.phone}</Td>
-                          <Td>{relationLabel(link.relation)}</Td>
-                          <Td>{link.primary && <Badge tone="green">প্রধান</Badge>}</Td>
-                          <Td>
-                            <div className="flex flex-wrap gap-2">
-                              {!link.primary && (
-                                <Button
-                                  variant="secondary"
-                                  size="sm"
-                                  onClick={() =>
-                                    run(() =>
-                                      api(`/api/students/${id}/guardians/${link.guardianId}/primary`, {
-                                        method: 'POST',
-                                      }),
-                                    )
-                                  }
-                                >
-                                  প্রধান করুন
-                                </Button>
-                              )}
-                              <Button variant="ghost" size="sm" onClick={() => setModal({ type: 'unlink', link })}>
-                                সরান
-                              </Button>
-                            </div>
-                          </Td>
-                        </tr>
-                      ))}
-                    </Table>
-                  )}
+              </div>
+              <div>
+                <div className="text-[11px] font-semibold text-muted">পিতার নাম</div>
+                <div className="text-sm font-semibold text-primary mt-1">{student.fatherName || '—'}</div>
+              </div>
+              <div>
+                <div className="text-[11px] font-semibold text-muted">অভিভাবকের মোবাইল</div>
+                <div className="num text-sm font-semibold text-primary mt-1">
+                  {primaryGuardian?.phone || student.phone || '—'}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] font-semibold text-muted">রক্তের গ্রুপ</div>
+                <div className="num text-sm font-semibold text-primary mt-1">{student.bloodGroup || '—'}</div>
+              </div>
+            </div>
+
+            {/* ৩৬০-ডিগ্রি Underline ট্যাব নেভিগেশন */}
+            <div className="mb-6 flex flex-wrap items-center gap-6 border-b border-hairline" role="tablist">
+              {TABS.map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === key}
+                  onClick={() => setTab(key)}
+                  className={`u-tab ${tab === key ? 'active' : ''}`}
+                >
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+
+            {tab === 'overview' && (
+              <div className="space-y-6">
+                <Card className="p-5">
+                  <div className="flex flex-col gap-6 sm:flex-row">
+                    <PhotoCard student={student} />
+                    <dl className="flex-1 divide-y divide-[var(--border-hairline)]">
+                      <InfoRow label="অবস্থা">
+                        <Badge tone={status.tone}>{status.label}</Badge>
+                      </InfoRow>
+                      <InfoRow label="জন্মতারিখ">{formatDate(student.dateOfBirth)}</InfoRow>
+                      <InfoRow label="লিঙ্গ">{genderLabel(student.gender)}</InfoRow>
+                      <InfoRow label="ধর্ম / রক্তের গ্রুপ">
+                        {student.religion || '—'} / {student.bloodGroup || '—'}
+                      </InfoRow>
+                      <InfoRow label="জন্ম নিবন্ধন নম্বর">{student.birthRegNo || '—'}</InfoRow>
+                      <InfoRow label="ফোন">{student.phone ?? '—'}</InfoRow>
+                      <InfoRow label="পিতা / মাতা">
+                        {student.fatherName || '—'} / {student.motherName || '—'}
+                      </InfoRow>
+                      <InfoRow label="ঠিকানা">{student.address ?? '—'}</InfoRow>
+                      <InfoRow label="ভর্তির তারিখ">{formatDateOrDash(student.admissionDate)}</InfoRow>
+                      {student.previousSchool && (
+                        <InfoRow label="পূর্ববর্তী প্রতিষ্ঠান">{student.previousSchool}</InfoRow>
+                      )}
+                    </dl>
+                  </div>
                 </Card>
-              </section>
 
-              {/* ---------- ভর্তি ---------- */}
-              <section>
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-lg font-semibold text-gray-900">ভর্তির ইতিহাস</h2>
-                  <Button size="sm" onClick={() => setModal({ type: 'enroll' })}>
-                    নতুন ভর্তি
-                  </Button>
-                </div>
-                <Card>
-                  {data.enrollments.length === 0 ? (
-                    <EmptyState>এখনো কোনো ক্লাসে ভর্তি করানো হয়নি।</EmptyState>
-                  ) : (
-                    <Table headers={['সেশন', 'ক্লাস / সেকশন', 'রোল', 'অবস্থা', 'সময়কাল', 'কাজ']}>
-                      {data.enrollments.map((e) => {
-                        const info = enrollmentStatusInfo(e.status)
-                        return (
-                          <tr key={e.id}>
-                            <Td className="font-medium text-gray-900">{e.sessionName}</Td>
+                {/* অভিভাবক */}
+                <section>
+                  <div className="mb-3 flex items-center justify-between">
+                    <h2 className="text-lg font-semibold text-[var(--ink-primary)]">অভিভাবক</h2>
+                    <Button size="sm" onClick={() => setModal({ type: 'link' })}>
+                      অভিভাবক যোগ করুন
+                    </Button>
+                  </div>
+                  <Card>
+                    {data.guardians.length === 0 ? (
+                      <EmptyState>কোনো অভিভাবক যুক্ত নেই।</EmptyState>
+                    ) : (
+                      <Table headers={['নাম', 'ফোন', 'সম্পর্ক', '', 'কাজ']}>
+                        {data.guardians.map((link) => (
+                          <tr key={link.guardianId}>
+                            <Td className="font-medium text-[var(--ink-primary)]">{link.fullName}</Td>
+                            <Td className="font-mono num">{link.phone}</Td>
+                            <Td>{relationLabel(link.relation)}</Td>
+                            <Td>{link.primary && <Badge tone="green">প্রধান</Badge>}</Td>
                             <Td>
-                              {e.className} / {e.sectionName}
-                            </Td>
-                            <Td>{e.rollNumber}</Td>
-                            <Td>
-                              <Badge tone={info.tone}>{info.label}</Badge>
-                            </Td>
-                            <Td className="text-xs">
-                              {formatDate(e.startDate)}
-                              {e.endDate ? ` থেকে ${formatDate(e.endDate)}` : ' থেকে চলছে'}
-                            </Td>
-                            <Td>
-                              {e.status === 'ACTIVE' && (
-                                <div className="flex flex-wrap gap-2">
+                              <div className="flex flex-wrap gap-2">
+                                {!link.primary && (
                                   <Button
                                     variant="secondary"
                                     size="sm"
-                                    onClick={() => setModal({ type: 'transfer', enrollment: e })}
+                                    onClick={() =>
+                                      run(() =>
+                                        api(`/api/students/${id}/guardians/${link.guardianId}/primary`, {
+                                          method: 'POST',
+                                        }),
+                                      )
+                                    }
                                   >
-                                    বদলি
+                                    প্রধান করুন
                                   </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => setModal({ type: 'withdraw', enrollment: e })}
-                                  >
-                                    ছাড়পত্র
-                                  </Button>
-                                </div>
-                              )}
+                                )}
+                                <Button variant="ghost" size="sm" onClick={() => setModal({ type: 'unlink', link })}>
+                                  সরান
+                                </Button>
+                              </div>
                             </Td>
                           </tr>
-                        )
-                      })}
-                    </Table>
-                  )}
-                </Card>
-              </section>
-            </div>
+                        ))}
+                      </Table>
+                    )}
+                  </Card>
+                </section>
 
+                {/* ভর্তির ইতিহাস */}
+                <section>
+                  <div className="mb-3 flex items-center justify-between">
+                    <h2 className="text-lg font-semibold text-[var(--ink-primary)]">ভর্তির ইতিহাস</h2>
+                    <Button size="sm" onClick={() => setModal({ type: 'enroll' })}>
+                      নতুন ভর্তি
+                    </Button>
+                  </div>
+                  <Card>
+                    {data.enrollments.length === 0 ? (
+                      <EmptyState>এখনো কোনো ক্লাসে ভর্তি করানো হয়নি।</EmptyState>
+                    ) : (
+                      <Table headers={['সেশন', 'ক্লাস / সেকশন', 'রোল', 'অবস্থা', 'সময়কাল', 'কাজ']}>
+                        {data.enrollments.map((e) => {
+                          const info = enrollmentStatusInfo(e.status)
+                          return (
+                            <tr key={e.id}>
+                              <Td className="font-medium text-[var(--ink-primary)]">{e.sessionName}</Td>
+                              <Td>
+                                {e.className} / {e.sectionName}
+                              </Td>
+                              <Td className="num">{e.rollNumber}</Td>
+                              <Td>
+                                <Badge tone={info.tone}>{info.label}</Badge>
+                              </Td>
+                              <Td className="text-xs num">
+                                {formatDate(e.startDate)}
+                                {e.endDate ? ` থেকে ${formatDate(e.endDate)}` : ' থেকে চলছে'}
+                              </Td>
+                              <Td>
+                                {e.status === 'ACTIVE' && (
+                                  <div className="flex flex-wrap gap-2">
+                                    <Button
+                                      variant="secondary"
+                                      size="sm"
+                                      onClick={() => setModal({ type: 'transfer', enrollment: e })}
+                                    >
+                                      বদলি
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => setModal({ type: 'withdraw', enrollment: e })}
+                                    >
+                                      ছাড়পত্র
+                                    </Button>
+                                  </div>
+                                )}
+                              </Td>
+                            </tr>
+                          )
+                        })}
+                      </Table>
+                    )}
+                  </Card>
+                </section>
+              </div>
+            )}
 
-            <div className="mt-6">
-              <StudentResultsCard studentId={student.id} />
-            </div>
+            {tab === 'attendance' && <StudentAttendanceTab enrollments={data.enrollments} />}
+            {tab === 'fees' && <StudentFeesTab studentId={student.id} />}
+            {tab === 'results' && <StudentResultsCard studentId={student.id} />}
+            {tab === 'certificates' && <StudentCertificatesTab student={student} />}
 
-            {/* ---------- জানালাগুলো ---------- */}
+            {/* মডালসমূহ */}
             {modal?.type === 'edit' && (
               <Modal title="শিক্ষার্থীর তথ্য সম্পাদনা" onClose={close}>
                 <EntityForm

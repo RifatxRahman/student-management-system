@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  QUA-01: প্রতিটি লগ লাইনে request id থাকে, তাই incident-এ একটা অনুরোধের সব লাইন
+  একসাথে দেখা যায়। ফাইলে লগ লিখছি না — Docker নিজেই stdout ধরে রাখে, আর ফাইল যোগ করলে
+  ডিস্ক ভরে যাওয়ার ঝুঁকি থাকে।
+-->
+<configuration>
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <charset>UTF-8</charset>
+            <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%X{requestId:-}] %logger{36} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

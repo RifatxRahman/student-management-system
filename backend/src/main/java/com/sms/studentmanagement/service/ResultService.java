@@ -2,11 +2,16 @@ package com.sms.studentmanagement.service;
 
 import com.sms.studentmanagement.config.ResultProperties;
 import com.sms.studentmanagement.dto.ExamDtos.ExamResponse;
+import com.sms.studentmanagement.dto.ResultDtos.ExamResultAnalysis;
+import com.sms.studentmanagement.dto.ResultDtos.GradeDistributionRow;
 import com.sms.studentmanagement.dto.ResultDtos.MissingMark;
 import com.sms.studentmanagement.dto.ResultDtos.PublishResult;
 import com.sms.studentmanagement.dto.ResultDtos.ResultPreview;
 import com.sms.studentmanagement.dto.ResultDtos.ResultRow;
 import com.sms.studentmanagement.dto.ResultDtos.ResultSubjectRow;
+import com.sms.studentmanagement.dto.ResultDtos.SubjectAnalysisRow;
+import com.sms.studentmanagement.entity.AcademicSession;
+import com.sms.studentmanagement.entity.ClassSubject;
 import com.sms.studentmanagement.entity.Enrollment;
 import com.sms.studentmanagement.entity.EnrollmentStatus;
 import com.sms.studentmanagement.entity.Exam;
@@ -18,6 +23,7 @@ import com.sms.studentmanagement.entity.ResultSubject;
 import com.sms.studentmanagement.entity.Teacher;
 import com.sms.studentmanagement.exception.ApiException;
 import com.sms.studentmanagement.exception.NotFoundException;
+import com.sms.studentmanagement.repository.ClassSubjectRepository;
 import com.sms.studentmanagement.repository.EnrollmentRepository;
 import com.sms.studentmanagement.repository.ExamRepository;
 import com.sms.studentmanagement.repository.ExamResultRepository;
@@ -53,6 +59,7 @@ public class ResultService {
 
     private final ExamRepository examRepository;
     private final ExamSubjectRepository examSubjectRepository;
+    private final ClassSubjectRepository classSubjectRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final MarkRepository markRepository;
     private final ExamResultRepository resultRepository;
@@ -66,7 +73,11 @@ public class ResultService {
     private record Computed(Enrollment enrollment, ResultCalculator.Result result) {
     }
 
-    private record Plan(List<ExamSubject> subjects, List<Computed> computed, List<MissingMark> missing) {
+    private record Plan(
+            List<ExamSubject> subjects,
+            List<Computed> computed,
+            List<MissingMark> missing,
+            Map<String, Mark> markByKey) {
     }
 
     private record Positions(Map<Long, Integer> inClass, Map<Long, Integer> inSection) {
@@ -165,6 +176,95 @@ public class ResultService {
                 .toList();
     }
 
+    // ---------- ফলাফল বিশ্লেষণ (Result Analysis) ----------
+    @Transactional(readOnly = true)
+    public ExamResultAnalysis analyze(Actor actor, Long examId, Long sectionId) {
+        List<ResultRow> rows = results(actor, examId, sectionId);
+        if (rows.isEmpty()) {
+            return new ExamResultAnalysis(
+                    0, 0, 0, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, List.of(), List.of());
+        }
+
+        int total = rows.size();
+        int passed = (int) rows.stream().filter(ResultRow::passed).count();
+        int failed = total - passed;
+        BigDecimal passRate = BigDecimal.valueOf(passed * 100.0 / total).setScale(2, RoundingMode.HALF_UP);
+
+        BigDecimal highest = rows.stream()
+                .map(ResultRow::totalMarks)
+                .max(Comparator.naturalOrder())
+                .orElse(BigDecimal.ZERO);
+        BigDecimal lowest = rows.stream()
+                .map(ResultRow::totalMarks)
+                .min(Comparator.naturalOrder())
+                .orElse(BigDecimal.ZERO);
+        BigDecimal gpaSum = rows.stream().map(ResultRow::gpa).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal avgGpa = gpaSum.divide(BigDecimal.valueOf(total), 2, RoundingMode.HALF_UP);
+
+        Map<String, Integer> gradeCounts = new java.util.LinkedHashMap<>();
+        for (GradeBand band : gradeScaleService.currentBands()) {
+            gradeCounts.put(band.grade(), 0);
+        }
+        for (ResultRow row : rows) {
+            gradeCounts.merge(row.grade(), 1, Integer::sum);
+        }
+        List<GradeDistributionRow> gradeDist = gradeCounts.entrySet().stream()
+                .map(entry -> new GradeDistributionRow(
+                        entry.getKey(),
+                        entry.getValue(),
+                        BigDecimal.valueOf(entry.getValue() * 100.0 / total).setScale(2, RoundingMode.HALF_UP)))
+                .toList();
+
+        List<ExamSubject> subjects = examSubjectRepository.findAllWithSubject(examId);
+        Map<Long, List<ResultSubjectRow>> bySubject = new HashMap<>();
+        for (ResultRow row : rows) {
+            for (ResultSubjectRow sub : row.subjects()) {
+                bySubject.computeIfAbsent(sub.examSubjectId(), k -> new ArrayList<>()).add(sub);
+            }
+        }
+
+        List<SubjectAnalysisRow> subjectAnalysis = new ArrayList<>();
+        for (ExamSubject es : subjects) {
+            List<ResultSubjectRow> list = bySubject.getOrDefault(es.getId(), List.of());
+            if (list.isEmpty()) {
+                continue;
+            }
+            int absentCount = (int) list.stream().filter(ResultSubjectRow::absent).count();
+            int appeared = list.size() - absentCount;
+            int subPassed = (int) list.stream().filter(ResultSubjectRow::passed).count();
+            int subFailed = list.size() - subPassed;
+            BigDecimal subPassRate = BigDecimal.valueOf(subPassed * 100.0 / list.size())
+                    .setScale(2, RoundingMode.HALF_UP);
+            BigDecimal subHighest = list.stream()
+                    .filter(s -> !s.absent() && s.marks() != null)
+                    .map(ResultSubjectRow::marks)
+                    .max(Comparator.naturalOrder())
+                    .orElse(BigDecimal.ZERO);
+            BigDecimal subSum = list.stream()
+                    .filter(s -> !s.absent() && s.marks() != null)
+                    .map(ResultSubjectRow::marks)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal subAvg = appeared > 0
+                    ? subSum.divide(BigDecimal.valueOf(appeared), 2, RoundingMode.HALF_UP)
+                    : BigDecimal.ZERO;
+            subjectAnalysis.add(new SubjectAnalysisRow(
+                    es.getId(),
+                    es.getSubject().getName(),
+                    es.isOptional(),
+                    es.getFullMarks(),
+                    appeared,
+                    absentCount,
+                    subPassed,
+                    subFailed,
+                    subPassRate,
+                    subHighest,
+                    subAvg));
+        }
+
+        return new ExamResultAnalysis(
+                total, passed, failed, passRate, highest, lowest, avgGpa, gradeDist, subjectAnalysis);
+    }
+
     // ---------- ভেতরের হিসাব ----------
     private Plan plan(Exam exam, List<Enrollment> roster) {
         List<ExamSubject> subjects = examSubjectRepository.findAllWithSubject(exam.getId());
@@ -178,16 +278,31 @@ public class ResultService {
             markByKey.put(mark.getEnrollment().getId() + ":" + mark.getExamSubject().getId(), mark);
         }
         List<GradeBand> bands = gradeScaleService.currentBands();
+        Map<Long, String> groupBySubjectId = new HashMap<>();
+        for (ClassSubject cs : classSubjectRepository.findAllWithSubject(exam.getSchoolClass().getId())) {
+            groupBySubjectId.putIfAbsent(cs.getSubject().getId(), normalizeGroup(cs.getSubjectGroup()));
+        }
 
         List<Computed> computed = new ArrayList<>();
         List<MissingMark> missing = new ArrayList<>();
         for (int i = 0; i < roster.size(); i++) {
             Enrollment enrollment = roster.get(i);
+            String studentGroup = normalizeGroup(
+                    enrollment.getGroupName() != null
+                            ? enrollment.getGroupName()
+                            : enrollment.getSection().getGroupName());
             List<SubjectInput> inputs = new ArrayList<>();
             boolean complete = true;
             for (int j = 0; j < subjects.size(); j++) {
                 ExamSubject es = subjects.get(j);
                 Mark mark = markByKey.get(enrollment.getId() + ":" + es.getId());
+                String subjectGroup = groupBySubjectId.getOrDefault(es.getSubject().getId(), "COMMON");
+                boolean groupMismatch = !"COMMON".equals(subjectGroup)
+                        && !"COMMON".equals(studentGroup)
+                        && !subjectGroup.equals(studentGroup);
+                if (groupMismatch && mark == null) {
+                    continue;
+                }
                 if (mark == null && !es.isOptional()) {
                     complete = false;
                     missing.add(new MissingMark(enrollment.getId(), enrollment.getStudent().getFullName(),
@@ -195,14 +310,20 @@ public class ResultService {
                 }
                 inputs.add(new SubjectInput(
                         es.getId(), es.getFullMarks(), es.getPassMarks(), es.isOptional(),
-                        mark != null, mark != null && mark.isAbsent(), mark == null ? null : mark.getMarksObtained()));
+                        mark != null, mark != null && mark.isAbsent(), mark == null ? null : mark.getMarksObtained(),
+                        es.getSubject().getId(),
+                        es.getCombinedPairSubject() != null ? es.getCombinedPairSubject().getId() : null,
+                        es.getCqPass(), es.getMcqPass(), es.getPracticalPass(),
+                        mark == null ? null : mark.getCqMarks(),
+                        mark == null ? null : mark.getMcqMarks(),
+                        mark == null ? null : mark.getPracticalMarks()));
             }
             if (complete) {
                 computed.add(new Computed(enrollment, ResultCalculator.calculate(
                         inputs, bands, properties.getOptionalBaseGpa(), properties.getMaxGpa())));
             }
         }
-        return new Plan(subjects, computed, missing);
+        return new Plan(subjects, computed, missing, markByKey);
     }
 
     private Positions positions(List<Computed> computed) {
@@ -262,6 +383,13 @@ public class ResultService {
                 rs.setResult(row);
                 rs.setExamSubject(subjectById.get(sr.examSubjectId()));
                 rs.setMarksObtained(sr.marks());
+                Mark mark = plan.markByKey().get(c.enrollment().getId() + ":" + sr.examSubjectId());
+                if (mark != null && !sr.absent()) {
+                    rs.setMcqMarks(mark.getMcqMarks());
+                    rs.setCqMarks(mark.getCqMarks());
+                    rs.setCaMarks(mark.getCaMarks());
+                    rs.setPracticalMarks(mark.getPracticalMarks());
+                }
                 rs.setAbsent(sr.absent());
                 rs.setGrade(sr.grade());
                 rs.setGradePoint(sr.gradePoint());
@@ -302,7 +430,8 @@ public class ResultService {
                     return new ResultSubjectRow(
                             es.getId(), es.getSubject().getName(), es.getSubject().getCode(), es.isOptional(),
                             es.getFullMarks(), es.getPassMarks(), rs.getMarksObtained(), rs.isAbsent(),
-                            rs.getGrade(), rs.getGradePoint(), rs.isPassed());
+                            rs.getGrade(), rs.getGradePoint(), rs.isPassed(),
+                            rs.getMcqMarks(), rs.getCqMarks(), rs.getCaMarks(), rs.getPracticalMarks());
                 })
                 .sorted(Comparator.comparing(ResultSubjectRow::subjectName))
                 .toList();
@@ -329,6 +458,24 @@ public class ResultService {
 
     private Exam findExam(Long id) {
         return examRepository.findWithRefs(id).orElseThrow(() -> new NotFoundException("পরীক্ষা পাওয়া যায়নি"));
+    }
+
+    private static String normalizeGroup(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "COMMON";
+        }
+        String u = raw.trim().toUpperCase(java.util.Locale.ROOT);
+        if ("SCIENCE".equals(u) || "বিজ্ঞান".equals(raw.trim())) {
+            return "SCIENCE";
+        }
+        if ("ARTS".equals(u) || "HUMANITIES".equals(u) || "মানবিক".equals(raw.trim())) {
+            return "HUMANITIES";
+        }
+        if ("COMMERCE".equals(u) || "BUSINESS".equals(u) || "BUSINESS_STUDIES".equals(u)
+                || "ব্যবসায় শিক্ষা".equals(raw.trim())) {
+            return "BUSINESS_STUDIES";
+        }
+        return "COMMON";
     }
 
     private static ApiException bad(String message) {

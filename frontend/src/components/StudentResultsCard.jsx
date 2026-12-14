@@ -8,7 +8,7 @@ export default function StudentResultsCard({ studentId }) {
 
   return (
     <section>
-      <h2 className="mb-3 text-lg font-semibold text-gray-900">পরীক্ষার ফল</h2>
+      <h2 className="mb-3 text-lg font-bold text-primary font-display">পরীক্ষার ফল</h2>
       <Card>
         <LoadState loading={loading} error={error}>
           {data?.length === 0 ? (
@@ -17,28 +17,28 @@ export default function StudentResultsCard({ studentId }) {
             <Table headers={['পরীক্ষা', 'সেশন', 'ক্লাস', 'GPA', 'গ্রেড', 'ফল', 'অবস্থান', '']}>
               {data?.map((r) => (
                 <tr key={r.resultId}>
-                  <Td className="font-medium text-gray-900">
-                    <Link to={`/exams/${r.examId}`} className="hover:text-indigo-700">
+                  <Td className="font-medium text-primary">
+                    <Link to={`/exams/${r.examId}`} className="hover:text-primary hover:underline">
                       {r.examName}
                     </Link>
-                    <p className="text-xs font-normal text-gray-500">{examTypeLabel(r.examType)}</p>
+                    <p className="text-xs font-normal text-muted">{examTypeLabel(r.examType)}</p>
                   </Td>
                   <Td>{r.sessionName}</Td>
                   <Td>
                     {r.className} / {r.sectionName}
                   </Td>
-                  <Td>{Number(r.gpa).toFixed(2)}</Td>
-                  <Td>{r.grade}</Td>
+                  <Td className="tabular-nums font-semibold font-display text-primary">{Number(r.gpa).toFixed(2)}</Td>
+                  <Td className="font-semibold text-primary">{r.grade}</Td>
                   <Td>
                     <Badge tone={r.passed ? 'green' : 'red'}>{r.passed ? 'পাস' : 'ফেল'}</Badge>
                   </Td>
-                  <Td className="text-xs">
+                  <Td className="text-xs text-muted">
                     {r.passed ? `শ্রেণিতে ${r.positionInClass}, শাখায় ${r.positionInSection}` : '—'}
                   </Td>
                   <Td>
                     <Link
                       to={`/exams/${r.examId}/marksheets?sectionId=${r.sectionId}&enrollmentId=${r.enrollmentId}`}
-                      className="text-xs font-medium text-indigo-700 hover:underline"
+                      className="text-xs font-medium text-muted hover:text-primary hover:underline"
                     >
                       মার্কশিট
                     </Link>

@@ -62,4 +62,52 @@ public class Student extends BaseEntity {
 
     @Column(name = "deleted_at")
     private Instant deletedAt;
+
+    @Column(name = "full_name_en", length = 120)
+    private String fullNameEn;
+
+    @Column(name = "birth_reg_no", length = 30)
+    private String birthRegNo;
+
+    @Column(length = 30)
+    private String religion;
+
+    @Column(name = "blood_group", length = 10)
+    private String bloodGroup;
+
+    @Column(name = "father_name", length = 100)
+    private String fatherName;
+
+    @Column(name = "father_nid", length = 30)
+    private String fatherNid;
+
+    @Column(name = "father_occupation", length = 80)
+    private String fatherOccupation;
+
+    @Column(name = "father_phone", length = 30)
+    private String fatherPhone;
+
+    @Column(name = "mother_name", length = 100)
+    private String motherName;
+
+    @Column(name = "mother_nid", length = 30)
+    private String motherNid;
+
+    @Column(name = "mother_occupation", length = 80)
+    private String motherOccupation;
+
+    @Column(name = "mother_phone", length = 30)
+    private String motherPhone;
+
+    @Column(name = "admission_type", length = 30)
+    private String admissionType;
+
+    @Column(name = "previous_school", length = 200)
+    private String previousSchool;
+
+    @Column(name = "tc_number", length = 50)
+    private String tcNumber;
+
+    @Column(name = "extra_json", columnDefinition = "LONGTEXT")
+    private String extraJson;
 }

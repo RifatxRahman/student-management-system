@@ -1,6 +1,7 @@
 package com.sms.studentmanagement.controller;
 
-import com.sms.studentmanagement.config.InstitutionProperties;
+import com.sms.studentmanagement.dto.InstitutionDtos.InstitutionResponse;
+import com.sms.studentmanagement.service.InstitutionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -11,14 +12,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class InstitutionController {
 
-    private final InstitutionProperties properties;
+    private final InstitutionService institutionService;
 
-    public record InstitutionResponse(String name, String address, String phone) {
-    }
-
-    // লগইন করা যে কেউ দেখতে পারে (প্রতিষ্ঠানের নাম গোপন কিছু নয়)
+    // লগইন করা যে কেউ ডিফল্ট প্রতিষ্ঠানের তথ্য ও ব্র্যান্ডিং দেখতে পারে
     @GetMapping
     public InstitutionResponse get() {
-        return new InstitutionResponse(properties.getName(), properties.getAddress(), properties.getPhone());
+        return institutionService.getDefault();
     }
 }

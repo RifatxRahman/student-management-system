@@ -80,6 +80,30 @@ public class FeeCollectionService {
     private final SectionRepository sectionRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final AuditService auditService;
+
+    /**
+     * মাসিক ক্রমিক রসিদ নম্বর। receipt_sequences সারি লক করে বাড়ানো হয়,
+     * তাই সমান্তরাল পেমেন্টেও একই নম্বর দুবার আসে না।
+     */
+    private String nextReceiptNumber(String monthPrefix) {
+        paymentRepository.ensureReceiptSequence(monthPrefix);
+        long next = paymentRepository.lockReceiptSequence(monthPrefix) + 1;
+        paymentRepository.setReceiptSequence(monthPrefix, next);
+        return String.format("REC-%s-%05d", monthPrefix, next);
+    }
+
+    /**
+     * মাসিক ক্রমিক invoice নম্বর। invoice_sequences টেবিলের সারি এক atomic statement-এ
+     * বাড়ানো হয়, তাই সমান্তরাল bulk/custom invoice-এ একই নম্বর দুবার আসে না।
+     * MySQL-এর LAST_INSERT_ID() connection-ভিত্তিক, তাই increment আর ওই মান পড়া
+     * একই transaction-এ (একই connection-এ) হতেই হবে — repository মেথডগুলো
+     * transaction না থাকলে ব্যর্থ করে (MANDATORY)।
+     */
+    String nextInvoiceNumber(String monthPrefix) {
+        invoiceRepository.incrementInvoiceSequence(monthPrefix);
+        long next = invoiceRepository.lastInsertedSequence();
+        return String.format("INV-%s-%05d", monthPrefix, next);
+    }
     private final NotificationService notificationService;
 
     // ==================== 1. Student Waiver Operations ====================
@@ -203,8 +227,6 @@ public class FeeCollectionService {
         }
 
         String monthPrefix = request.billingMonth().replace("-", "");
-        long invoiceCountPrefix = invoiceRepository.countByInvoicePrefix("INV-" + monthPrefix);
-        long sequence = invoiceCountPrefix + 1;
 
         int generatedCount = 0;
         int skippedCount = 0;
@@ -226,7 +248,7 @@ public class FeeCollectionService {
                     student.getId(), session.getId());
 
             Invoice invoice = new Invoice();
-            invoice.setInvoiceNumber(String.format("INV-%s-%05d", monthPrefix, sequence++));
+            invoice.setInvoiceNumber(nextInvoiceNumber(monthPrefix));
             invoice.setStudent(student);
             invoice.setSession(session);
             invoice.setSchoolClass(enr.getSchoolClass());
@@ -315,11 +337,9 @@ public class FeeCollectionService {
         }
 
         String monthPrefix = request.billingMonth().replace("-", "");
-        long count = invoiceRepository.countByInvoicePrefix("INV-" + monthPrefix);
-        String invNumber = String.format("INV-%s-%05d", monthPrefix, count + 1);
 
         Invoice invoice = new Invoice();
-        invoice.setInvoiceNumber(invNumber);
+        invoice.setInvoiceNumber(nextInvoiceNumber(monthPrefix));
         invoice.setStudent(student);
         invoice.setSession(session);
         invoice.setSchoolClass(currentEnrollment.getSchoolClass());
@@ -377,6 +397,8 @@ public class FeeCollectionService {
 
     @Transactional
     public PaymentReceiptResponse collectPayment(PaymentCollectionRequest request, String currentUsername) {
+        // সারি লক নেওয়া (ট্রানজেকশন শেষ না হওয়া পর্যন্ত): সমান্তরাল পেমেন্ট এক এক করে চলবে
+        invoiceRepository.lockById(request.invoiceId());
         Invoice invoice = invoiceRepository.findByIdWithDetails(request.invoiceId())
                 .orElseThrow(() -> new NotFoundException("ইনভয়েস পাওয়া যায়নি: " + request.invoiceId()));
 
@@ -397,8 +419,7 @@ public class FeeCollectionService {
         }
 
         String monthPrefix = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMM"));
-        long receiptCount = paymentRepository.countByReceiptPrefix("REC-" + monthPrefix);
-        String receiptNumber = String.format("REC-%s-%05d", monthPrefix, receiptCount + 1);
+        String receiptNumber = nextReceiptNumber(monthPrefix);
 
         FeePayment payment = new FeePayment();
         payment.setReceiptNumber(receiptNumber);

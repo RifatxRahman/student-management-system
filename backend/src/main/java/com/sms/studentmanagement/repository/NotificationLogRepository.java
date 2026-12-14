@@ -45,4 +45,12 @@ public interface NotificationLogRepository extends JpaRepository<NotificationLog
             where (:status is null or n.status = :status)
             """)
     Page<NotificationLog> search(@Param("status") NotificationStatus status, Pageable pageable);
+
+    @Query("""
+            select n from NotificationLog n
+            left join fetch n.student
+            where n.guardian.id = :guardianId
+            order by n.id desc
+            """)
+    List<NotificationLog> findRecentByGuardianId(@Param("guardianId") Long guardianId, Pageable pageable);
 }
