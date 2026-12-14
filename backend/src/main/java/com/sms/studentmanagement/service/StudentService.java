@@ -27,6 +27,7 @@ import com.sms.studentmanagement.repository.StudentRepository;
 import com.sms.studentmanagement.util.Changes;
 import com.sms.studentmanagement.util.DhakaTime;
 import com.sms.studentmanagement.util.PhoneNumbers;
+import com.sms.studentmanagement.util.SearchTerms;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -73,7 +74,7 @@ public class StudentService {
             throw bad("ক্লাস বা সেকশন দিয়ে খুঁজতে একটা সেশন বেছে নিন বা একটা সেশন সক্রিয় করুন");
         }
 
-        String term = (q == null || q.isBlank()) ? null : q.trim();
+        String term = SearchTerms.clean(q);
         Pageable pageable = PageRequest.of(
                 Math.max(page, 0), Math.min(Math.max(size, 1), 100),
                 Sort.by("fullName").and(Sort.by("id")));

@@ -28,6 +28,7 @@ import com.sms.studentmanagement.repository.StudentGuardianRepository;
 import com.sms.studentmanagement.repository.StudentRepository;
 import com.sms.studentmanagement.util.QrCodeSvg;
 import com.sms.studentmanagement.util.QrCodeSvg.QrData;
+import com.sms.studentmanagement.util.SearchTerms;
 import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.time.LocalDate;
@@ -272,7 +273,7 @@ public class CertificateService {
 
     @Transactional(readOnly = true)
     public List<CertificateSummary> list(Long studentId, CertificateType certType, String q) {
-        String query = q != null && !q.isBlank() ? q.trim() : null;
+        String query = SearchTerms.clean(q);
         return certificateRepository.search(studentId, certType, query).stream()
                 .map(CertificateSummary::from)
                 .toList();

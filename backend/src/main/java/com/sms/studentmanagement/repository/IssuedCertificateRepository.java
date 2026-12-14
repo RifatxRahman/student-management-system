@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 public interface IssuedCertificateRepository extends JpaRepository<IssuedCertificate, Long> {
 
+    // DB-02: সিরিয়াল ও কোড শুরু থেকে লেখা হয়, তাই prefix match — idx_cert_serial index কাজে লাগে।
     @Query("""
             select c from IssuedCertificate c
             join fetch c.institution
@@ -21,8 +22,8 @@ public interface IssuedCertificateRepository extends JpaRepository<IssuedCertifi
               and (:certType is null or c.certificateType = :certType)
               and (:q is null
                    or lower(c.studentName) like lower(concat('%', :q, '%'))
-                   or lower(c.serialNumber) like lower(concat('%', :q, '%'))
-                   or c.studentCode like concat('%', :q, '%'))
+                   or c.serialNumber like concat(:q, '%')
+                   or c.studentCode like concat(:q, '%'))
             order by c.id desc
             """)
     List<IssuedCertificate> search(

@@ -14,13 +14,15 @@ import org.springframework.data.repository.query.Param;
 
 public interface StudentRepository extends JpaRepository<Student, Long> {
 
+    // DB-02: নাম ও ফোনে মাঝের অংশও খোঁজা হয় (LIKE '%q%'), তাই ওখানে index ব্যবহার হয় না।
+    // studentCode শুরু থেকে লেখা হয়, তাই prefix match — uk_students_code index কাজে লাগে।
     @Query("""
             select s from Student s
             where (:status is null or s.status = :status)
               and (:gender is null or s.gender = :gender)
               and (:q is null
                    or lower(s.fullName) like lower(concat('%', :q, '%'))
-                   or s.studentCode like concat('%', :q, '%')
+                   or s.studentCode like concat(:q, '%')
                    or s.phone like concat('%', :q, '%')
                    or s.fatherPhone like concat('%', :q, '%'))
               and (:enrolledFilter = false or exists (

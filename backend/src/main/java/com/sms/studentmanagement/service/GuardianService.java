@@ -36,6 +36,7 @@ import com.sms.studentmanagement.repository.UserRepository;
 import com.sms.studentmanagement.util.Changes;
 import com.sms.studentmanagement.util.DhakaTime;
 import com.sms.studentmanagement.util.PhoneNumbers;
+import com.sms.studentmanagement.util.SearchTerms;
 import com.sms.studentmanagement.util.SmsCalculator;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -64,7 +65,7 @@ public class GuardianService {
 
     @Transactional(readOnly = true)
     public List<GuardianResponse> search(String q, Long sessionId, Long classId, Long sectionId) {
-        String term = (q == null || q.isBlank()) ? null : q.trim();
+        String term = SearchTerms.clean(q);
         boolean enrolledFilter = sessionId != null || classId != null || sectionId != null;
 
         List<Guardian> guardians = guardianRepository.searchAdvanced(

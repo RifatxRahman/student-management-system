@@ -17,6 +17,8 @@ public interface GuardianRepository extends JpaRepository<Guardian, Long> {
 
     Optional<Guardian> findByUserId(Long userId);
 
+    // DB-02: নাম ও ফোনে মাঝের অংশও খোঁজা হয় (LIKE '%q%'), তাই ওখানে index ব্যবহার হয় না।
+    // studentCode শুরু থেকে লেখা হয়, তাই prefix match — uk_students_code index কাজে লাগে।
     @Query("""
             select distinct g from Guardian g
             where (:q is null
@@ -29,7 +31,7 @@ public interface GuardianRepository extends JpaRepository<Guardian, Long> {
                         join sg.student s
                         where sg.guardian = g
                           and (lower(s.fullName) like lower(concat('%', :q, '%'))
-                               or s.studentCode like concat('%', :q, '%')
+                               or s.studentCode like concat(:q, '%')
                                or exists (
                                     select 1 from Enrollment e
                                     where e.student = s
