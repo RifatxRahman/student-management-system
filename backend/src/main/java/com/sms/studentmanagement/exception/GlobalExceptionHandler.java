@@ -1,9 +1,11 @@
 package com.sms.studentmanagement.exception;
 
+import com.sms.studentmanagement.security.RequestIdFilter;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -109,13 +111,20 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGeneric(Exception ex) {
+        // SEC-04: পুরো stack trace শুধু সার্ভার লগে যাবে। ক্লায়েন্ট exception-এর
+        // class নাম বা ভেতরের message দেখবে না (internal তথ্য ফাঁস রোধ)।
         log.error("Unhandled API exception", ex);
-        String detail = ex.getMessage();
-        String msg = detail != null && !detail.isBlank()
-                ? "সার্ভার ত্রুটি (" + ex.getClass().getSimpleName() + "): " + detail
-                : "সার্ভার ত্রুটি: " + ex.getClass().getSimpleName();
+        // QUA-01: ব্যবহারকারী যে রেফারেন্স দেখেন, সেই id দিয়েই লগে লাইনটি পাওয়া যাবে।
+        String reference = MDC.get(RequestIdFilter.MDC_KEY);
+        String message = reference == null || reference.isBlank()
+                ? "সার্ভার ত্রুটি। একটু পরে আবার চেষ্টা করুন।"
+                : "সার্ভার ত্রুটি। একটু পরে আবার চেষ্টা করুন। (রেফারেন্স: " + reference + ")";
         ErrorResponse body = new ErrorResponse(
-                500, "Internal Server Error", msg, Instant.now(), null);
+                500,
+                "Internal Server Error",
+                message,
+                Instant.now(),
+                null);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
     }
 }

@@ -11,7 +11,10 @@ import com.sms.studentmanagement.entity.UserStatus;
 import com.sms.studentmanagement.exception.ApiException;
 import com.sms.studentmanagement.repository.RefreshTokenRepository;
 import com.sms.studentmanagement.repository.UserRepository;
+import com.sms.studentmanagement.config.ProxyProperties;
+import com.sms.studentmanagement.security.ClientIpResolver;
 import com.sms.studentmanagement.security.LoginRateLimiter;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -56,7 +59,8 @@ class AuthServiceTest {
                 jwtService,
                 props,
                 auditService,
-                loginRateLimiter
+                loginRateLimiter,
+                new ClientIpResolver(new ProxyProperties(List.of("127.0.0.1")))
         );
         service.init();
 
@@ -92,6 +96,28 @@ class AuthServiceTest {
 
         assertEquals(wrongPassword.getMessage(), wrongUser.getMessage());
         assertEquals(HttpStatus.UNAUTHORIZED, wrongUser.getStatus());
+    }
+
+    @Test
+    void changePasswordInvalidatesOldAccessTokens() {
+        user.setId(9L);
+        user.setTokenVersion(1L);
+        when(userRepository.findById(9L)).thenReturn(Optional.of(user));
+
+        service.changePassword(9L, "Correct123", "NewPass1234");
+
+        assertEquals(2L, user.getTokenVersion());
+    }
+
+    @Test
+    void logoutInvalidatesOldAccessTokens() {
+        user.setId(9L);
+        user.setTokenVersion(4L);
+        when(userRepository.findById(9L)).thenReturn(Optional.of(user));
+
+        service.logout(9L, null);
+
+        assertEquals(5L, user.getTokenVersion());
     }
 
     @Test

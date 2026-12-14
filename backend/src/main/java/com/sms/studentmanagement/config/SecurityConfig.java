@@ -2,11 +2,14 @@ package com.sms.studentmanagement.config;
 
 import com.sms.studentmanagement.repository.UserRepository;
 import com.sms.studentmanagement.security.AdminActionAuditFilter;
+import com.sms.studentmanagement.security.ClientIpResolver;
 import com.sms.studentmanagement.security.CurrentUserCheckFilter;
+import com.sms.studentmanagement.security.SameOriginFilter;
 import com.sms.studentmanagement.service.AuditService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -17,12 +20,25 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import java.util.ArrayList;
 import java.util.List;
 
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
+
+    // SEC-05: permission code-গুলো DB-র `permissions.code` (V19 migration)-এর সঙ্গে হুবহু মিলতে হবে।
+    private static final String STUDENT_MANAGE = "STUDENT_MANAGE";
+    private static final String USER_MANAGE = "USER_MANAGE";
+    private static final String ATTENDANCE_MANAGE = "ATTENDANCE_MANAGE";
+    private static final String EXAM_MANAGE = "EXAM_MANAGE";
+    private static final String RESULT_PUBLISH = "RESULT_PUBLISH";
+    private static final String FEES_MANAGE = "FEES_MANAGE";
+    private static final String FEES_COLLECT = "FEES_COLLECT";
+    private static final String EXPENSE_MANAGE = "EXPENSE_MANAGE";
+    private static final String ACCOUNTS_REPORT = "ACCOUNTS_REPORT";
+    private static final String SMS_BROADCAST = "SMS_BROADCAST";
 
     @Bean
     PasswordEncoder passwordEncoder() {
@@ -31,7 +47,8 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(
-            HttpSecurity http, UserRepository userRepository, AuditService auditService)
+            HttpSecurity http, UserRepository userRepository, AuditService auditService,
+            ClientIpResolver clientIpResolver)
             throws Exception {
         http
                 // টোকেন Authorization হেডারে যায় (কুকিতে নয়), তাই সাধারণ CSRF দরকার নেই।
@@ -46,15 +63,23 @@ public class SecurityConfig {
                         .contentSecurityPolicy(csp -> csp
                                 .policyDirectives("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'")))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // SEC-07: কুকি-নির্ভর login/refresh/logout-এ Origin header যাচাই
+                .addFilterBefore(new SameOriginFilter(clientIpResolver), AuthorizationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         // ১) সবার জন্য খোলা
                         .requestMatchers("/api/ping").permitAll()
                         .requestMatchers("/api/public/verify/**").permitAll()
                         .requestMatchers("/api/auth/login", "/api/auth/refresh", "/api/auth/logout").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-                        .requestMatchers("/actuator/health", "/actuator/info", "/actuator/prometheus").permitAll()
+                        // SEC-08: health/info খোলা থাকে; বাকি actuator শুধু trusted internal network থেকে।
+                        .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
+                        .requestMatchers("/actuator/prometheus").access((authentication, context) ->
+                                new AuthorizationDecision(clientIpResolver.isTrustedPeer(context.getRequest())))
                         // ২) লগইন করা যে কেউ
                         .requestMatchers("/api/auth/me", "/api/auth/change-password").authenticated()
+                        // পেমেন্ট ইতিহাস: শুধু ফি/হিসাব কর্তৃপক্ষ (অন্য শিক্ষার্থীর তথ্য দেখা বন্ধ)
+                        .requestMatchers(HttpMethod.GET, "/api/payments/query/**", "/api/payments/invoice/**")
+                        .hasAnyRole("ADMIN", "ACCOUNTANT", "STAFF")
                         .requestMatchers("/api/payments/**").authenticated()
                         // ৩) শিক্ষক শুধু নিজের তথ্য দেখতে পারেন
                         .requestMatchers("/api/teachers/me/**").authenticated()
@@ -68,12 +93,15 @@ public class SecurityConfig {
                         .requestMatchers("/api/teacher-attendance/**", "/api/leaves/**").hasRole("ADMIN")
                         // ৩ঘ) ড্যাশবোর্ড: Admin ও Teacher
                         .requestMatchers("/api/dashboard/**").hasAnyRole("ADMIN", "TEACHER")
-                        // ৪) হাজিরা: Admin ও Teacher (কোন সেকশন, সেটা Service যাচাই করে)
-                        .requestMatchers("/api/attendance/**").hasAnyRole("ADMIN", "TEACHER")
-                        // ৪ক) মার্কস এন্ট্রি: Admin ও Teacher (কোন সেকশন-বিষয়, সেটা Service যাচাই করে)
-                        .requestMatchers("/api/marks/**").hasAnyRole("ADMIN", "TEACHER")
-                        // ৪খ) রেজাল্ট প্রিভিউ ও প্রকাশ: শুধু Admin। প্রকাশিত ফল: Admin ও Teacher (নিজের সেকশন)
-                        .requestMatchers("/api/exams/*/preview", "/api/exams/*/publish").hasRole("ADMIN")
+                        // ৪) SEC-05: হাজিরা — permission-ভিত্তিক (কোন সেকশন, সেটা Service যাচাই করে)
+                        .requestMatchers("/api/attendance/**")
+                        .hasAnyAuthority("ROLE_ADMIN", ATTENDANCE_MANAGE)
+                        // ৪ক) মার্কস এন্ট্রি — permission-ভিত্তিক (কোন সেকশন-বিষয়, Service যাচাই করে)
+                        .requestMatchers("/api/marks/**")
+                        .hasAnyAuthority("ROLE_ADMIN", EXAM_MANAGE)
+                        // ৪খ) রেজাল্ট প্রিভিউ ও প্রকাশ: RESULT_PUBLISH। প্রকাশিত ফল: Admin ও Teacher (নিজের সেকশন)
+                        .requestMatchers("/api/exams/*/preview", "/api/exams/*/publish")
+                        .hasAnyAuthority("ROLE_ADMIN", RESULT_PUBLISH)
                         .requestMatchers("/api/exams/*/results", "/api/exams/*/analysis").hasAnyRole("ADMIN", "TEACHER")
                         .requestMatchers("/api/documents/students/*/photo").authenticated()
                         .requestMatchers("/api/documents/due-list", "/api/documents/invoices/*/receipt-bundle")
@@ -84,24 +112,33 @@ public class SecurityConfig {
                         .requestMatchers("/api/documents/teacher-attendance-report").hasRole("ADMIN")
                         .requestMatchers("/api/documents/**")
                         .hasAnyRole("ADMIN", "TEACHER")
-                        // ৪গ) প্রতিষ্ঠান প্রোফাইল ও ডকুমেন্ট টেমপ্লেট: পড়া সবাই (লগইন), বদলানো শুধু Admin
+                        // ৪গ) প্রতিষ্ঠান প্রোফাইল ও ডকুমেন্ট টেমপ্লেট: পড়া সবাই (লগইন), বদলানো শুধু Admin
                         .requestMatchers(HttpMethod.GET, "/api/institutions/**", "/api/document-templates/**").authenticated()
                         .requestMatchers("/api/institutions/**", "/api/document-templates/**").hasRole("ADMIN")
-                        // ৫) ব্যক্তিগত তথ্য: শুধু Admin (পড়া ও বদলানো দুটোই)
-                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                        .requestMatchers(
-                                "/api/students/**", "/api/guardians/**", "/api/teachers/**", "/api/enrollments/**")
-                        .hasRole("ADMIN")
-                        // ৫খ) ফি ও একাউন্টস ব্যবস্থাপনা: দেখা লগইন করা যেকোনো ইউজার, কিন্তু ব্যয় ও আদায় তৈরি শুধু Admin
+                        // ৫) SEC-05: ব্যক্তিগত তথ্য ও ইউজার প্রশাসন — permission-ভিত্তিক
+                        // OPS-01: পুরো ডেটাবেস ডাম্প ও রিস্টোর — শুধু ADMIN (USER_MANAGE থাকলেই যথেষ্ট নয়)
+                        .requestMatchers("/api/admin/backup/**").hasRole("ADMIN")
+                        .requestMatchers("/api/admin/**")
+                        .hasAnyAuthority("ROLE_ADMIN", USER_MANAGE)
+                        .requestMatchers("/api/teachers/**")
+                        .hasAnyAuthority("ROLE_ADMIN", USER_MANAGE)
+                        .requestMatchers("/api/students/**", "/api/guardians/**", "/api/enrollments/**")
+                        .hasAnyAuthority("ROLE_ADMIN", STUDENT_MANAGE)
+                        // ৫খ) ফি ও একাউন্টস: দেখা লগইন করা যেকোনো ইউজার, বদলানো permission-ভিত্তিক
                         .requestMatchers(HttpMethod.GET, "/api/fee-heads/**", "/api/fee-structures/**",
                                 "/api/invoices/**", "/api/fee-payments/**", "/api/fee-waivers/**",
                                 "/api/expense-categories/**", "/api/expenses/**", "/api/accounts/**").authenticated()
+                        .requestMatchers("/api/expenses/**", "/api/expense-categories/**")
+                        .hasAnyAuthority("ROLE_ADMIN", EXPENSE_MANAGE)
+                        .requestMatchers("/api/accounts/**")
+                        .hasAnyAuthority("ROLE_ADMIN", ACCOUNTS_REPORT)
                         .requestMatchers("/api/fee-heads/**", "/api/fee-structures/**",
-                                "/api/invoices/**", "/api/fee-payments/**", "/api/fee-waivers/**",
-                                "/api/expense-categories/**", "/api/expenses/**", "/api/accounts/**").hasRole("ADMIN")
-                        // ৫গ) নোটিফিকেশন ও এসএমএস ক্যাম্পেইন: দেখা ও ড্রাফট লগইন করা ইউজার, প্রেরণ শুধু Admin
+                                "/api/invoices/**", "/api/fee-payments/**", "/api/fee-waivers/**")
+                        .hasAnyAuthority("ROLE_ADMIN", FEES_MANAGE, FEES_COLLECT)
+                        // ৫গ) নোটিফিকেশন ও এসএমএস ক্যাম্পেইন: দেখা সবাই, প্রেরণ SMS_BROADCAST
                         .requestMatchers(HttpMethod.GET, "/api/notification-templates/**", "/api/notification-campaigns/**").authenticated()
-                        .requestMatchers("/api/notification-templates/**", "/api/notification-campaigns/**").hasRole("ADMIN")
+                        .requestMatchers("/api/notification-templates/**", "/api/notification-campaigns/**")
+                        .hasAnyAuthority("ROLE_ADMIN", SMS_BROADCAST)
                         // ৬) সাধারণ তথ্য পড়া (সেশন, ক্লাস, বিষয়, ছুটি): লগইন করা যে কেউ
                         .requestMatchers(HttpMethod.GET, "/api/**").authenticated()
                         // ৭) বাকি সব (বদলানো, যেমন ছুটি যোগ/মোছা): ডিফল্টভাবে শুধু Admin

@@ -163,7 +163,7 @@ public final class PeopleDtos {
     }
 
     public record GuardianPortalCredentialsResponse(
-            Long userId, String username, String temporaryPassword, String status) {
+            Long userId, String username, String revealToken, long expiresInSeconds, String status) {
     }
 
     public record GuardianDetail(

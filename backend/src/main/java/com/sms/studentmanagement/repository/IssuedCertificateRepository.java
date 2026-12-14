@@ -5,8 +5,11 @@ import com.sms.studentmanagement.entity.IssuedCertificate;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 public interface IssuedCertificateRepository extends JpaRepository<IssuedCertificate, Long> {
 
@@ -35,5 +38,29 @@ public interface IssuedCertificateRepository extends JpaRepository<IssuedCertifi
 
     boolean existsBySerialNumber(String serialNumber);
 
-    long countBySerialNumberStartingWith(String prefix);
+    // BIZ-03: সিরিয়াল এক atomic statement-এ বাড়ে (নতুন period হলে ১),
+    // কারণ LAST_INSERT_ID() connection-ভিত্তিক — তাই transaction বাধ্যতামূলক।
+    @Transactional(propagation = Propagation.MANDATORY)
+    @Modifying
+    @Query(value = "INSERT INTO certificate_sequences (period_key, sequence_value) "
+            + "VALUES (:k, LAST_INSERT_ID(1)) "
+            + "ON DUPLICATE KEY UPDATE sequence_value = LAST_INSERT_ID(sequence_value + 1)",
+            nativeQuery = true)
+    void incrementCertificateSequence(@Param("k") String periodKey);
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    @Query(value = "SELECT LAST_INSERT_ID()", nativeQuery = true)
+    long lastIssuedSequenceValue();
+
+    // ম্যানুয়াল সিরিয়াল অটো ফরম্যাটে হলে counter-কে অন্তত ওই নম্বর পর্যন্ত নেওয়া হয়
+    @Transactional(propagation = Propagation.MANDATORY)
+    @Modifying
+    @Query(value = "INSERT INTO certificate_sequences (period_key, sequence_value) VALUES (:k, :v) "
+            + "ON DUPLICATE KEY UPDATE sequence_value = GREATEST(sequence_value, :v)",
+            nativeQuery = true)
+    void adoptCertificateSequence(@Param("k") String periodKey, @Param("v") int value);
+
+    // preview-এর জন্য শুধু পড়া; কোনো নম্বর খরচ হয় না
+    @Query(value = "SELECT sequence_value FROM certificate_sequences WHERE period_key = :k", nativeQuery = true)
+    Optional<Integer> findCertificateSequenceValue(@Param("k") String periodKey);
 }

@@ -35,6 +35,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.json.JsonParserFactory;
 import org.springframework.http.HttpStatus;
@@ -48,6 +50,8 @@ public class CertificateService {
     private static final DateTimeFormatter DOB_FMT = DateTimeFormatter.ofPattern("dd MMMM yyyy", Locale.ENGLISH);
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    /** অটো সিরিয়ালের ফরম্যাট, যেমন TM-2026-0007। */
+    private static final Pattern SERIAL_PATTERN = Pattern.compile("^([A-Z]{2}-[0-9]{4})-([0-9]{1,9})$");
 
     private final IssuedCertificateRepository certificateRepository;
     private final StudentRepository studentRepository;
@@ -141,7 +145,7 @@ public class CertificateService {
                 .replace("{{address}}", student.getAddress() != null && !student.getAddress().isBlank() ? student.getAddress() : "—")
                 .replace("{{dues_statement}}", duesStatement);
 
-        String suggestedSerial = nextSerialNumber(certType);
+        String suggestedSerial = peekNextSerialNumber(certType);
 
         return new CertificatePreviewResponse(
                 InstitutionResponse.from(institution),
@@ -194,11 +198,15 @@ public class CertificateService {
                             + " বকেয়া রয়েছে। TC ইস্যু করতে বকেয়া পরিশোধ করুন অথবা 'বকেয়া থাকা সত্ত্বেও ইস্যু' টিক দিন।");
         }
 
-        String serial = req.serialNumber() != null && !req.serialNumber().isBlank()
-                ? req.serialNumber().trim()
-                : nextSerialNumber(req.certificateType());
-        if (certificateRepository.existsBySerialNumber(serial)) {
-            throw new ApiException(HttpStatus.CONFLICT, "এই সিরিয়াল নম্বর আগে থেকেই ব্যবহৃত হয়েছে: " + serial);
+        String serial;
+        if (req.serialNumber() != null && !req.serialNumber().isBlank()) {
+            serial = req.serialNumber().trim();
+            if (certificateRepository.existsBySerialNumber(serial)) {
+                throw new ApiException(HttpStatus.CONFLICT, "এই সিরিয়াল নম্বর আগে থেকেই ব্যবহৃত হয়েছে: " + serial);
+            }
+            adoptManualSequence(serial);
+        } else {
+            serial = nextSerialNumber(req.certificateType());
         }
 
         String fatherName = null;
@@ -320,7 +328,7 @@ public class CertificateService {
         if (cert == null) {
             return new PublicVerificationResponse(
                     false, false, false, null, null, null, null, null, null, code,
-                    null, null, null, null, null, null, null, null, null, false);
+                    null, null, null, null);
         }
         return new PublicVerificationResponse(
                 true,
@@ -335,25 +343,46 @@ public class CertificateService {
                 cert.getVerificationCode(),
                 cert.getIssueDate(),
                 cert.getStudentName(),
-                cert.getStudentCode(),
                 cert.getClassName(),
-                cert.getSessionName(),
-                cert.getRollNumber(),
-                cert.getExamName(),
-                cert.getGpa(),
-                cert.getGrade(),
-                cert.isDuesCleared());
+                cert.getExamName());
     }
 
-    private String nextSerialNumber(CertificateType type) {
-        String prefix = type.getSerialPrefix() + "-" + LocalDate.now().getYear() + "-";
-        long seq = certificateRepository.countBySerialNumberStartingWith(prefix) + 1;
-        String candidate = prefix + String.format("%04d", seq);
-        while (certificateRepository.existsBySerialNumber(candidate)) {
-            seq++;
-            candidate = prefix + String.format("%04d", seq);
+    /** period key, যেমন TM-2026 — এখানেই suffix যোগ হয় না। */
+    private static String serialPeriodKey(CertificateType type) {
+        return type.getSerialPrefix() + "-" + LocalDate.now().getYear();
+    }
+
+    /**
+     * ইস্যুর সময়েই নম্বর নির্ধারিত হয় — atomic increment, তাই সমান্তরাল ইস্যুতে
+     * একই সিরিয়াল দুবার আসে না। নম্বর আর ফেরত যায় না (ফাঁক থাকতে পারে)।
+     */
+    String nextSerialNumber(CertificateType type) {
+        String periodKey = serialPeriodKey(type);
+        certificateRepository.incrementCertificateSequence(periodKey);
+        return serialNumber(periodKey, certificateRepository.lastIssuedSequenceValue());
+    }
+
+    /** preview-এর জন্য আন্দাজ — কোনো নম্বর খরচ করে না। */
+    private String peekNextSerialNumber(CertificateType type) {
+        String periodKey = serialPeriodKey(type);
+        int used = certificateRepository.findCertificateSequenceValue(periodKey).orElse(0);
+        return serialNumber(periodKey, used + 1);
+    }
+
+    /**
+     * ম্যানুয়াল সিরিয়াল অটো ফরম্যাটে হলে counter-টাও ওই নম্বর পর্যন্ত এগিয়ে দেওয়া হয়।
+     * নাহলে পরে অটো নম্বর ওই সিরিয়ালে পৌঁছে UNIQUE constraint-এ ব্যর্থ হতো।
+     */
+    void adoptManualSequence(String serial) {
+        Matcher matcher = SERIAL_PATTERN.matcher(serial);
+        if (matcher.matches()) {
+            certificateRepository.adoptCertificateSequence(
+                    matcher.group(1), Integer.parseInt(matcher.group(2)));
         }
-        return candidate;
+    }
+
+    private static String serialNumber(String periodKey, long value) {
+        return periodKey + "-" + String.format("%04d", value);
     }
 
     private static String generateVerificationCode() {

@@ -42,6 +42,10 @@ public class OnlinePaymentGatewayService {
     private final FeeCollectionService feeCollectionService;
     private final AuditService auditService;
 
+    // ডেমো/সিমুলেশন পেমেন্ট চালু থাকলেই PIN দিয়ে সেটেলমেন্ট হবে। ডিফল্ট বন্ধ।
+    @org.springframework.beans.factory.annotation.Value("${app.payment.simulation-enabled:false}")
+    private boolean simulationEnabled;
+
     /**
      * পেমেন্ট ইনটেন্ট তৈরি (Create Payment Intent)
      */
@@ -138,6 +142,11 @@ public class OnlinePaymentGatewayService {
         }
 
         // গেটওয়ে সিমুলেশন ভ্যালিডেশন (OTP & PIN)
+        if (!simulationEnabled) {
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "অনলাইন পেমেন্ট যাচাইকরণ (gateway) এখনো চালু হয়নি। ফি রসিদ ম্যানুয়ালি নিন।");
+        }
+
         if (request.pin() == null || request.pin().trim().length() < 4) {
             transaction.setStatus(PaymentTransactionStatus.FAILED);
             transaction.setErrorMessage("ভুল পিন (Invalid PIN) প্রদান করা হয়েছে।");

@@ -53,8 +53,10 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(
             @CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken,
+            @AuthenticationPrincipal Jwt jwt,
             HttpServletResponse response) {
-        authService.logout(refreshToken);
+        Long userId = jwt == null ? null : Long.valueOf(jwt.getSubject());
+        authService.logout(userId, refreshToken);
         setRefreshCookie(response, "", Duration.ZERO);
     }
 

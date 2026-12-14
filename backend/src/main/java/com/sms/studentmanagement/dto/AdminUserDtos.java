@@ -21,9 +21,13 @@ public final class AdminUserDtos {
             @NotNull Role role) {
     }
 
-    public record CreatedUserResponse(UserResponse user, String temporaryPassword) {
+    /** SEC-10: temporary password এর বদলে একবার ব্যবহারযোগ্য token যায়। */
+    public record CreatedUserResponse(UserResponse user, String revealToken, long expiresInSeconds) {
     }
 
-    public record TemporaryPasswordResponse(String temporaryPassword) {
+    public record TemporaryPasswordResponse(String username, String revealToken, long expiresInSeconds) {
+    }
+
+    public record RevealedPasswordResponse(String temporaryPassword) {
     }
 }

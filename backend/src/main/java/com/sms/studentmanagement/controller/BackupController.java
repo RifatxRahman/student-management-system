@@ -15,11 +15,18 @@ import com.sms.studentmanagement.repository.StudentRepository;
 import com.sms.studentmanagement.repository.SubjectRepository;
 import com.sms.studentmanagement.repository.TeacherRepository;
 import com.sms.studentmanagement.service.AuditService;
+import com.sms.studentmanagement.service.BackupEncryptionService;
+import com.sms.studentmanagement.service.BackupScheduler;
+import com.sms.studentmanagement.service.DatabaseBackupService;
 import com.sms.studentmanagement.service.PhotoStorage;
 import com.sms.studentmanagement.service.PhotoStorage.StorageStats;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -42,6 +49,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 import tools.jackson.databind.ObjectMapper;
 
 @RestController
@@ -66,6 +74,9 @@ public class BackupController {
     private final PhotoStorage photoStorage;
     private final ObjectMapper objectMapper;
     private final AuditService auditService;
+    private final DatabaseBackupService databaseBackupService;
+    private final BackupScheduler backupScheduler;
+    private final BackupEncryptionService backupEncryptionService;
 
     public record BackupSummaryResponse(
             Instant generatedAt,
@@ -83,6 +94,15 @@ public class BackupController {
             Map<String, Object> manifest) {
     }
 
+    public record RestoreResponse(
+            boolean valid,
+            boolean dryRun,
+            String message,
+            int tableCount,
+            int insertStatements,
+            String safetyCopy) {
+    }
+
     @GetMapping("/summary")
     @Transactional(readOnly = true)
     public BackupSummaryResponse summary() {
@@ -94,7 +114,7 @@ public class BackupController {
                 stats.totalBytes());
     }
 
-    @GetMapping(value = "/export", produces = "application/zip")
+    @GetMapping(value = "/export", produces = MediaType.APPLICATION_OCTET_STREAM_VALUE)
     @Transactional(readOnly = true)
     public ResponseEntity<byte[]> exportZip() throws IOException {
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
@@ -196,54 +216,185 @@ public class BackupController {
         auditService.log("BACKUP_EXPORTED", "SYSTEM", 0L,
                 "students=" + counts.get("students") + ", photos=" + photoFiles.size());
 
-        String filename = "sms-backup-" + LocalDate.now() + ".zip";
+        // OPS-02: ZIP-এ শিক্ষার্থী/অভিভাবক/শিক্ষকের PII ও ছবি থাকে, তাই encrypted পাঠাই।
+        String filename = "sms-backup-" + LocalDate.now() + ".zip.enc";
         HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.parseMediaType("application/zip"));
+        headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
         headers.setContentDisposition(ContentDisposition.attachment().filename(filename).build());
-        return ResponseEntity.ok().headers(headers).body(baos.toByteArray());
+        return ResponseEntity.ok().headers(headers).body(backupEncryptionService.encrypt(baos.toByteArray()));
     }
 
     @PostMapping("/verify")
     public BackupVerifyResponse verify(@RequestParam("file") MultipartFile file) {
         if (file == null || file.isEmpty()) {
-            return new BackupVerifyResponse(false, "কোনো ব্যাকআপ ফাইল দেওয়া হয়নি", 0, 0, 0, Map.of());
+            return new BackupVerifyResponse(false, "কোনো ব্যাকআপ ফাইল দেওয়া হয়নি", 0, 0, 0, Map.of());
         }
         int total = 0;
         int dataFiles = 0;
         int photoFiles = 0;
         Map<String, Object> manifest = Map.of();
         boolean hasManifest = false;
+        Path plain = null;
 
-        try (ZipInputStream zis = new ZipInputStream(file.getInputStream(), StandardCharsets.UTF_8)) {
-            ZipEntry entry;
-            while ((entry = zis.getNextEntry()) != null) {
-                if (entry.isDirectory()) {
-                    continue;
-                }
-                String name = entry.getName();
-                if (name.contains("..")) {
-                    return new BackupVerifyResponse(false, "অবৈধ পাথ পাওয়া গেছে: " + name, total, dataFiles, photoFiles, Map.of());
-                }
-                total++;
-                if ("manifest.json".equals(name)) {
-                    byte[] bytes = zis.readNBytes(262144);
-                    String json = new String(bytes, StandardCharsets.UTF_8);
-                    manifest = JsonParserFactory.getJsonParser().parseMap(json);
-                    hasManifest = "SMS_BACKUP_V1".equals(manifest.get("format"));
-                } else if (name.startsWith("data/") && name.endsWith(".json")) {
-                    dataFiles++;
-                } else if (name.startsWith("photos/")) {
-                    photoFiles++;
+        try {
+            // OPS-02: encrypted ফাইল হলে আগে decrypt করে নিই
+            plain = plainCopy(file);
+            try (ZipInputStream zis = new ZipInputStream(Files.newInputStream(plain), StandardCharsets.UTF_8)) {
+                ZipEntry entry;
+                while ((entry = zis.getNextEntry()) != null) {
+                    if (entry.isDirectory()) {
+                        continue;
+                    }
+                    String name = entry.getName();
+                    if (name.contains("..")) {
+                        return new BackupVerifyResponse(false, "অবৈধ পাথ পাওয়া গেছে: " + name, total, dataFiles, photoFiles, Map.of());
+                    }
+                    total++;
+                    if ("manifest.json".equals(name)) {
+                        byte[] bytes = zis.readNBytes(262144);
+                        String json = new String(bytes, StandardCharsets.UTF_8);
+                        manifest = JsonParserFactory.getJsonParser().parseMap(json);
+                        hasManifest = "SMS_BACKUP_V1".equals(manifest.get("format"));
+                    } else if (name.startsWith("data/") && name.endsWith(".json")) {
+                        dataFiles++;
+                    } else if (name.startsWith("photos/")) {
+                        photoFiles++;
+                    }
                 }
             }
         } catch (Exception e) {
-            return new BackupVerifyResponse(false, "ব্যাকআপ ZIP ফাইলটি পড়া যায়নি বা ক্ষতিগ্রস্ত হয়েছে", total, dataFiles, photoFiles, Map.of());
+            return new BackupVerifyResponse(false, "ব্যাকআপ ZIP ফাইলটি পড়া যায়নি বা ক্ষতিগ্রস্ত হয়েছে", total, dataFiles, photoFiles, Map.of());
+        } finally {
+            deleteQuietly(plain);
         }
 
         if (!hasManifest) {
-            return new BackupVerifyResponse(false, "সঠিক manifest.json পাওয়া যায়নি", total, dataFiles, photoFiles, manifest);
+            return new BackupVerifyResponse(false, "সঠিক manifest.json পাওয়া যায়নি", total, dataFiles, photoFiles, manifest);
         }
         return new BackupVerifyResponse(true, "ব্যাকআপ ফাইলটি সম্পূর্ণ বৈধ ও অক্ষত আছে", total, dataFiles, photoFiles, manifest);
+    }
+
+    /** OPS-03: শেষ স্বয়ংক্রিয় (scheduled) ব্যাকআপের ফল। */
+    @GetMapping("/status")
+    public BackupScheduler.ScheduledBackupStatus scheduledStatus() {
+        return backupScheduler.status();
+    }
+
+    /** OPS-01: সব table-এর পূর্ণ SQL ডাম্প — restore এই ফাইল দিয়েই হয়। */
+    @GetMapping(value = "/full", produces = "application/sql")
+    public ResponseEntity<StreamingResponseBody> fullDump() throws IOException {
+        Path plain = Files.createTempFile("sms-full-", ".sql");
+        Path encrypted;
+        long bytes;
+        int tableCount;
+        try {
+            DatabaseBackupService.DumpResult dump = databaseBackupService.dumpTo(plain);
+            tableCount = dump.tableCount();
+            // OPS-02: পুরো ডাটাবেসেই PII আছে, তাই ফাইলটা encrypted হয়েই ডাউনলোড হবে।
+            encrypted = Files.createTempFile("sms-full-", ".sql.enc");
+            backupEncryptionService.encryptTo(plain, encrypted);
+            bytes = Files.size(encrypted);
+        } finally {
+            Files.deleteIfExists(plain); // ব্যর্থ হলেও plain ডাম্প temp-এ থাকবে না
+        }
+
+        auditService.log("FULL_BACKUP_DOWNLOADED", "SYSTEM", 0L,
+                "tables=" + tableCount + ", bytes=" + bytes);
+
+        StreamingResponseBody body = outputStream -> {
+            try (InputStream in = Files.newInputStream(encrypted)) {
+                in.transferTo(outputStream);
+            } finally {
+                Files.deleteIfExists(encrypted);
+            }
+        };
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
+        headers.setContentDisposition(ContentDisposition.attachment()
+                .filename("sms-full-" + LocalDate.now() + ".sql.enc").build());
+        headers.setContentLength(bytes);
+        return ResponseEntity.ok().headers(headers).body(body);
+    }
+
+    /**
+     * OPS-01: SQL ডাম্প থেকে রিস্টোর। `dryRun=true` (ডিফল্ট) শুধু যাচাই করে, কিছু বদলায় না।
+     * আসল রিস্টোরের আগে বর্তমান অবস্থার safety copy নেওয়া হয়।
+     */
+    @PostMapping("/restore")
+    public RestoreResponse restore(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "dryRun", defaultValue = "true") boolean dryRun) throws IOException {
+        if (file == null || file.isEmpty()) {
+            return new RestoreResponse(false, dryRun, "কোনো SQL ফাইল দেওয়া হয়নি", 0, 0, null);
+        }
+
+        Path temp;
+        try {
+            temp = plainCopy(file);
+        } catch (IOException ex) {
+            return new RestoreResponse(false, dryRun, ex.getMessage(), 0, 0, null);
+        }
+
+        try {
+            if (dryRun) {
+                DatabaseBackupService.ParsedDump parsed = databaseBackupService.parse(temp);
+                return new RestoreResponse(true, true,
+                        "ফাইল যাচাই হয়েছে — কিছুই বদলানো হয়নি",
+                        parsed.tableCount(), parsed.insertStatements(), null);
+            }
+
+            String safetyCopy;
+            try {
+                safetyCopy = databaseBackupService.safetyCopy().file().getFileName().toString();
+            } catch (IOException e) {
+                return new RestoreResponse(false, false,
+                        "safety copy তৈরি করা যায়নি, তাই রিস্টোর শুরু করা হয়নি", 0, 0, null);
+            }
+            DatabaseBackupService.ParsedDump restored = databaseBackupService.restore(temp);
+            auditService.log("DATABASE_RESTORED", "SYSTEM", 0L,
+                    "tables=" + restored.tableCount() + ", safetyCopy=" + safetyCopy);
+
+            return new RestoreResponse(true, false,
+                    "রিস্টোর সম্পন্ন হয়েছে। সিস্টেম ব্যবহারকারীদের আবার লগইন করতে হতে পারে।",
+                    restored.tableCount(), restored.insertStatements(), safetyCopy);
+        } catch (DatabaseBackupService.RestoreException e) {
+            return new RestoreResponse(false, dryRun, e.getMessage(), 0, 0, null);
+        } finally {
+            Files.deleteIfExists(temp);
+        }
+    }
+
+    /** আপলোড করা ফাইল temp-এ নামায়; encrypted হলে decrypt করে plain ফাইল ফেরায় (caller মুছে দেবে)। */
+    private Path plainCopy(MultipartFile file) throws IOException {
+        Path uploaded = Files.createTempFile("sms-upload-", ".bin");
+        try (InputStream in = file.getInputStream()) {
+            Files.copy(in, uploaded, StandardCopyOption.REPLACE_EXISTING);
+        }
+        if (!backupEncryptionService.isEncrypted(uploaded)) {
+            return uploaded;
+        }
+        Path plain = Files.createTempFile("sms-upload-", ".dec");
+        try {
+            backupEncryptionService.decryptTo(uploaded, plain);
+        } catch (IOException ex) {
+            deleteQuietly(plain);
+            deleteQuietly(uploaded);
+            throw ex;
+        }
+        Files.deleteIfExists(uploaded);
+        return plain;
+    }
+
+    private static void deleteQuietly(Path path) {
+        if (path == null) {
+            return;
+        }
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException ignored) {
+            // best effort
+        }
     }
 
     private void writeJsonEntry(ZipOutputStream zos, String entryName, Object value) throws IOException {

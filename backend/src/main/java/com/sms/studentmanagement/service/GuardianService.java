@@ -1,6 +1,7 @@
 package com.sms.studentmanagement.service;
 
 import com.sms.studentmanagement.dto.AdminUserDtos.CreatedUserResponse;
+import com.sms.studentmanagement.dto.AdminUserDtos.TemporaryPasswordResponse;
 import com.sms.studentmanagement.dto.PeopleDtos.ChildLink;
 import com.sms.studentmanagement.dto.PeopleDtos.GuardianChildBrief;
 import com.sms.studentmanagement.dto.PeopleDtos.GuardianDetail;
@@ -294,10 +295,12 @@ public class GuardianService {
         guardianRepository.save(guardian);
 
         auditService.log("GUARDIAN_PORTAL_CREATED", "GUARDIAN", guardianId, user.getUsername());
+        // SEC-10: পাসওয়ার্ড নয়, একবার ব্যবহারযোগ্য token ফেরত যায়
         return new GuardianPortalCredentialsResponse(
                 user.getId(),
                 user.getUsername(),
-                created.temporaryPassword(),
+                created.revealToken(),
+                created.expiresInSeconds(),
                 user.getStatus().name());
     }
 
@@ -308,12 +311,14 @@ public class GuardianService {
         if (user == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "এই অভিভাবকের কোনো পোর্টাল অ্যাকাউন্ট নেই");
         }
-        String tempPassword = adminUserService.resetPassword(user.getId());
+        TemporaryPasswordResponse ticket = adminUserService.resetPassword(user.getId());
         auditService.log("GUARDIAN_PORTAL_PASSWORD_RESET", "GUARDIAN", guardianId, user.getUsername());
+        // SEC-10: পাসওয়ার্ড নয়, একবার ব্যবহারযোগ্য token ফেরত যায়
         return new GuardianPortalCredentialsResponse(
                 user.getId(),
                 user.getUsername(),
-                tempPassword,
+                ticket.revealToken(),
+                ticket.expiresInSeconds(),
                 user.getStatus().name());
     }
 

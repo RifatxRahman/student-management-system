@@ -5,8 +5,11 @@ import com.sms.studentmanagement.entity.InvoiceStatus;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
 
@@ -14,6 +17,11 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     Optional<Invoice> findByIdWithDetails(@Param("id") Long id);
 
     Optional<Invoice> findByInvoiceNumber(String invoiceNumber);
+
+    // পেমেন্ট সংগ্রহের সময় ইনভয়েস সারি লক করে, যাতে একসাথে দুটি পেমেন্ট পুরনো বকেয়া দেখে না
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM Invoice i WHERE i.id = :id")
+    Optional<Invoice> lockById(@Param("id") Long id);
 
     boolean existsByStudentIdAndSessionIdAndBillingMonthAndTitle(
             Long studentId, Long sessionId, String billingMonth, String title);
@@ -41,8 +49,22 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
             @Param("billingMonth") String billingMonth
     );
 
-    @Query("SELECT COUNT(i) FROM Invoice i WHERE i.invoiceNumber LIKE :prefix%")
-    long countByInvoicePrefix(@Param("prefix") String prefix);
+    // BIZ-02: মাসিক ক্রমিক নম্বর এক statement-এ বাড়ানো হয় (নতুন সারি হলে ১)।
+    // আলাদা INSERT IGNORE + SELECT ... FOR UPDATE করলে দুটি transaction পরস্পরের
+    // lock-এ আটকে deadlock হত, তাই একটাই atomic statement।
+    @Transactional(propagation = Propagation.MANDATORY)
+    @Modifying
+    @Query(value = "INSERT INTO invoice_sequences (period_key, sequence_value) "
+            + "VALUES (:k, LAST_INSERT_ID(1)) "
+            + "ON DUPLICATE KEY UPDATE sequence_value = LAST_INSERT_ID(sequence_value + 1)",
+            nativeQuery = true)
+    void incrementInvoiceSequence(@Param("k") String periodKey);
+
+    // শুধু incrementInvoiceSequence()-এর পরে, একই transaction-এ ডাকতে হবে
+    // (LAST_INSERT_ID() connection-ভিত্তিক)।
+    @Transactional(propagation = Propagation.MANDATORY)
+    @Query(value = "SELECT LAST_INSERT_ID()", nativeQuery = true)
+    long lastInsertedSequence();
 
     @Query("SELECT i FROM Invoice i JOIN FETCH i.student JOIN FETCH i.schoolClass JOIN FETCH i.section WHERE i.student.id = :studentId ORDER BY i.id DESC")
     List<Invoice> findByStudentId(@Param("studentId") Long studentId);

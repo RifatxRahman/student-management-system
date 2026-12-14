@@ -78,6 +78,28 @@ public class AttendanceService {
         return List.copyOf(unique.values());
     }
 
+    @Transactional(readOnly = true)
+    public List<SectionOption> mySectionsForRange(Actor actor, LocalDate from, LocalDate to) {
+        if (from == null || to == null || to.isBefore(from)) {
+            throw bad("সেকশন খোঁজার তারিখের সীমা সঠিক নয়");
+        }
+        if (actor.admin()) {
+            return sectionRepository.findAll().stream()
+                    .filter(s -> s.isActive() && s.getSchoolClass().isActive())
+                    .sorted(Comparator
+                            .comparing((Section s) -> s.getSchoolClass().getDisplayOrder())
+                            .thenComparing(Section::getName))
+                    .map(SectionOption::from)
+                    .toList();
+        }
+        Teacher teacher = access.activeTeacher(actor);
+        return assignmentRepository.findSectionsForTeacherOverlappingRange(teacher.getId(), from, to)
+                .stream()
+                .filter(s -> s.isActive() && s.getSchoolClass().isActive())
+                .map(SectionOption::from)
+                .toList();
+    }
+
     // ---------- হাজিরার খাতা (দেখা) ----------
     @Transactional(readOnly = true)
     public Sheet sheet(Actor actor, Long sectionId, LocalDate date) {
@@ -143,7 +165,8 @@ public class AttendanceService {
         if (roster.isEmpty()) {
             throw bad("এই তারিখে এই সেকশনে কোনো শিক্ষার্থী নেই");
         }
-        if (enrolled.get(0).getSession() != null && enrolled.get(0).getSession().isLocked()) {
+        if (enrolled.stream().anyMatch(enrollment -> enrollment.getSession() != null
+                && enrollment.getSession().isLocked())) {
             throw bad("এই শিক্ষাবর্ষ লক করা আছে; হাজিরা পরিবর্তন করা যাবে না");
         }
         Set<Long> seen = new HashSet<>();
@@ -247,9 +270,30 @@ public class AttendanceService {
         Section section = findSection(sectionId);
         access.requireSection(actor, section.getId(), date, date);
 
+        String lock = lockReason(actor, date, false);
+        if (lock != null) {
+            throw bad(lock);
+        }
+        List<Enrollment> roster = enrollmentRepository.findInSection(section.getId(), date, date);
+        if (roster.isEmpty()) {
+            throw bad("এই তারিখে এই সেকশনে কোনো শিক্ষার্থী নেই");
+        }
+        List<Attendance> saved = attendanceRepository.findForSectionOnDate(section.getId(), date);
+        if (saved.isEmpty()) {
+            throw bad("এই দিনের হাজিরা নেওয়া হয়নি, তাই ফাইনাল করা যাবে না");
+        }
+        if (saved.stream().anyMatch(Attendance::isFinalized)) {
+            throw bad("এই দিনের হাজিরা আগেই ফাইনাল করা হয়েছে");
+        }
+        for (Enrollment enrollment : roster) {
+            if (enrollment.getSession() != null && enrollment.getSession().isLocked()) {
+                throw bad("এই শিক্ষাবর্ষ লক করা আছে; হাজিরা ফাইনাল করা যাবে না");
+            }
+        }
+
         int count = attendanceRepository.finalizeBySectionAndDate(section.getId(), date);
         if (count == 0) {
-            throw bad("এই দিনের হাজিরা নেওয়া হয়নি, তাই ফাইনাল করা যাবে না");
+            throw bad("হাজিরা অন্য কেউ ইতিমধ্যে ফাইনাল করেছেন; পাতা রিফ্রেশ করুন");
         }
 
         auditService.log("ATTENDANCE_FINALIZED", "SECTION", section.getId(),

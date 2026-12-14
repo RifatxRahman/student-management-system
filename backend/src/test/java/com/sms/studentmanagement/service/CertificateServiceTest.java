@@ -2,6 +2,7 @@ package com.sms.studentmanagement.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -95,8 +96,8 @@ class CertificateServiceTest {
         when(studentRepository.findById(1L)).thenReturn(Optional.of(student));
         when(institutionService.resolveOrDefault(1L)).thenReturn(institution);
         when(invoiceRepository.findByStudentId(1L)).thenReturn(List.of());
-        when(certificateRepository.countBySerialNumberStartingWith(anyString())).thenReturn(0L);
-        when(certificateRepository.existsBySerialNumber(anyString())).thenReturn(false);
+        // BIZ-03: নম্বর আসে certificate_sequences counter থেকে, গুনে নয়
+        when(certificateRepository.lastIssuedSequenceValue()).thenReturn(1L);
         when(studentGuardianRepository.findAllWithGuardian(1L)).thenReturn(List.of());
         when(enrollmentRepository.findAllByStudent(1L)).thenReturn(List.of());
         when(certificateRepository.saveAndFlush(any(IssuedCertificate.class))).thenAnswer(inv -> {
@@ -111,8 +112,74 @@ class CertificateServiceTest {
 
         CertificateSummary saved = service.issue(req, "admin");
         assertTrue(saved.duesCleared());
-        assertTrue(saved.serialNumber().startsWith("TM-"));
+        assertEquals("TM-" + java.time.LocalDate.now().getYear() + "-0001", saved.serialNumber());
         assertTrue(saved.verificationCode().startsWith("VER-"));
+        org.mockito.Mockito.verify(certificateRepository)
+                .incrementCertificateSequence("TM-" + java.time.LocalDate.now().getYear());
+    }
+
+    @Test
+    void manualSerialInAutoFormatMovesCounterForward() {
+        when(studentRepository.findById(1L)).thenReturn(Optional.of(student));
+        when(institutionService.resolveOrDefault(1L)).thenReturn(institution);
+        when(invoiceRepository.findByStudentId(1L)).thenReturn(List.of());
+        when(studentGuardianRepository.findAllWithGuardian(1L)).thenReturn(List.of());
+        when(enrollmentRepository.findAllByStudent(1L)).thenReturn(List.of());
+        when(certificateRepository.saveAndFlush(any(IssuedCertificate.class))).thenAnswer(inv -> {
+            IssuedCertificate c = inv.getArgument(0);
+            c.setId(51L);
+            return c;
+        });
+        int year = java.time.LocalDate.now().getYear();
+
+        IssueCertificateRequest req = new IssueCertificateRequest(
+                1L, 1L, CertificateType.TESTIMONIAL, null, null,
+                "TM-" + year + "-0042", LocalDate.of(2025, 12, 20), "Body", null, false);
+
+        CertificateSummary saved = service.issue(req, "admin");
+        // BIZ-03: ম্যানুয়াল নম্বরটাই থাকে, আর counter ওটার নিচে থাকে না
+        assertEquals("TM-" + year + "-0042", saved.serialNumber());
+        org.mockito.Mockito.verify(certificateRepository).adoptCertificateSequence("TM-" + year, 42);
+    }
+
+    @Test
+    void manualSerialNumberInCustomFormatDoesNotTouchCounter() {
+        when(studentRepository.findById(1L)).thenReturn(Optional.of(student));
+        when(institutionService.resolveOrDefault(1L)).thenReturn(institution);
+        when(invoiceRepository.findByStudentId(1L)).thenReturn(List.of());
+        when(studentGuardianRepository.findAllWithGuardian(1L)).thenReturn(List.of());
+        when(enrollmentRepository.findAllByStudent(1L)).thenReturn(List.of());
+        when(certificateRepository.saveAndFlush(any(IssuedCertificate.class))).thenAnswer(inv -> {
+            IssuedCertificate c = inv.getArgument(0);
+            c.setId(52L);
+            return c;
+        });
+
+        IssueCertificateRequest req = new IssueCertificateRequest(
+                1L, 1L, CertificateType.TRANSFER_CERTIFICATE, null, null,
+                "TC-CUSTOM-9", LocalDate.of(2025, 12, 20), "Body", null, true);
+
+        CertificateSummary saved = service.issue(req, "admin");
+        assertEquals("TC-CUSTOM-9", saved.serialNumber());
+        org.mockito.Mockito.verify(certificateRepository, org.mockito.Mockito.never())
+                .adoptCertificateSequence(anyString(), org.mockito.ArgumentMatchers.anyInt());
+    }
+
+    @Test
+    void manualSerialNumberIsKeptAndCountedAsTaken() {
+        when(studentRepository.findById(1L)).thenReturn(Optional.of(student));
+        when(institutionService.resolveOrDefault(1L)).thenReturn(institution);
+        when(invoiceRepository.findByStudentId(1L)).thenReturn(List.of());
+        when(certificateRepository.existsBySerialNumber("TC-CUSTOM-9")).thenReturn(true);
+
+        IssueCertificateRequest req = new IssueCertificateRequest(
+                1L, 1L, CertificateType.TRANSFER_CERTIFICATE, null, null,
+                "TC-CUSTOM-9", LocalDate.of(2025, 12, 20), "Body", null, true);
+
+        ApiException ex = assertThrows(ApiException.class, () -> service.issue(req, "admin"));
+        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+        org.mockito.Mockito.verify(certificateRepository, org.mockito.Mockito.never())
+                .incrementCertificateSequence(anyString());
     }
 
     @Test
@@ -136,5 +203,20 @@ class CertificateServiceTest {
         assertFalse(res.valid());
         assertTrue(res.revoked());
         assertEquals("Typo in name", res.revokedReason());
+        assertEquals("Tanvir Khan", res.studentName());
+        assertEquals("VER-XYZ999", res.verificationCode());
+    }
+
+    @Test
+    void publicVerifyForUnknownCodeReturnsMinimalPayload() {
+        when(certificateRepository.findByVerificationCodeWithInstitution("VER-NOTFOUND"))
+                .thenReturn(Optional.empty());
+
+        PublicVerificationResponse res = service.verifyPublic("ver-notfound");
+        assertFalse(res.found());
+        assertFalse(res.valid());
+        assertEquals("VER-NOTFOUND", res.verificationCode());
+        assertNull(res.studentName());
+        assertNull(res.institutionName());
     }
 }

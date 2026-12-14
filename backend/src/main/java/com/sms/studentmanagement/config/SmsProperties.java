@@ -28,6 +28,12 @@ public class SmsProperties {
     /** প্রতি SMS পার্টের খরচ (ডিফল্ট: ০.২৫ টাকা) */
     private BigDecimal costPerSms = new BigDecimal("0.25");
 
+    /** PERF-01: গেটওয়ে connect করার সময়সীমা (সেকেন্ড) */
+    private int connectTimeoutSeconds = 5;
+
+    /** PERF-01: গেটওয়ে response-এর সময়সীমা (সেকেন্ড) */
+    private int readTimeoutSeconds = 10;
+
     /** স্বয়ংক্রিয় শিডিউলার সক্রিয় কি না */
     private boolean schedulerEnabled = true;
 }

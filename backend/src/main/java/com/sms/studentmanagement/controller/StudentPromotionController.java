@@ -22,7 +22,7 @@ public class StudentPromotionController {
     private final StudentPromotionService promotionService;
 
     @GetMapping("/preview")
-    @PreAuthorize("hasAuthority('PERM_STUDENT_MANAGE') or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('STUDENT_MANAGE') or hasRole('ADMIN')")
     public ResponseEntity<PromotionPreviewResponse> getPreview(
             @RequestParam Long sourceSessionId,
             @RequestParam Long sourceClassId,
@@ -40,7 +40,7 @@ public class StudentPromotionController {
     }
 
     @PostMapping("/execute")
-    @PreAuthorize("hasAuthority('PERM_STUDENT_MANAGE') or hasRole('ADMIN')")
+    @PreAuthorize("hasAuthority('STUDENT_MANAGE') or hasRole('ADMIN')")
     public ResponseEntity<PromotionExecuteResponse> executePromotion(
             @RequestBody PromotionExecuteRequest request) {
 

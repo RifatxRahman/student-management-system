@@ -61,6 +61,8 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
     @Query("""
             update Attendance a set a.finalized = true
             where a.enrollment.section.id = :sectionId and a.attendanceDate = :date
+              and a.finalized = false
+              and a.enrollment.session.locked = false
             """)
     int finalizeBySectionAndDate(
             @Param("sectionId") Long sectionId,

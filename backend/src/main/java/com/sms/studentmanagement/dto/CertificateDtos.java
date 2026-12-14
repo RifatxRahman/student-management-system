@@ -139,13 +139,7 @@ public final class CertificateDtos {
             String verificationCode,
             LocalDate issueDate,
             String studentName,
-            String studentCode,
             String className,
-            String sessionName,
-            Integer rollNumber,
-            String examName,
-            BigDecimal gpa,
-            String grade,
-            boolean duesCleared) {
+            String examName) {
     }
 }

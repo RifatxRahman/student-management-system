@@ -1,0 +1,36 @@
+# ==============================================================================
+# SEC-03: শুধু prod profile-এ লাগু হয় (compose-এ SPRING_PROFILES_ACTIVE=prod)।
+# আগে এই ফাইলটাই ছিল না, তাই prod-এ কোনো hardening কার্যকর হতো না।
+# ==============================================================================
+app:
+  security:
+    # HTTPS চালু থাকায় refresh cookie শুধু TLS-এ যাবে। COOKIE_SECURE=false দিয়ে বন্ধ করা যায়।
+    cookie-secure: ${COOKIE_SECURE:true}
+
+logging:
+  level:
+    root: WARN
+    com.sms.studentmanagement: INFO
+
+spring:
+  jpa:
+    show-sql: false
+
+# SEC-08: prod-এ Swagger UI ও API docs বন্ধ। dev profile-এ আগের মতোই চালু থাকে।
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+management:
+  # SEC-08: actuator আলাদা পোর্টে। এই পোর্ট compose-এ publish হয় না, nginx-ও proxy করে না,
+  # তাই metric শুধু Docker নেটওয়ার্কের ভিতরে থাকে (Prometheus scrape করে)।
+  server:
+    port: ${MANAGEMENT_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        # `metrics` বাদ: শুধু যেটা Prometheus scrape করে।
+        include: health,info,prometheus
+  # SEC-08: metric endpoint শুধু trusted internal network থেকে (SecurityConfig)

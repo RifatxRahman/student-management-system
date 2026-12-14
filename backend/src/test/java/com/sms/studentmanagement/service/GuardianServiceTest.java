@@ -101,12 +101,13 @@ class GuardianServiceTest {
         createdUser.setRole(Role.GUARDIAN);
         createdUser.setStatus(UserStatus.ACTIVE);
         when(adminUserService.create("01712345678", "Md. Rahim", Role.GUARDIAN))
-                .thenReturn(new CreatedUserResponse(UserResponse.from(createdUser), "Temp@1234"));
+                .thenReturn(new CreatedUserResponse(UserResponse.from(createdUser), "token-abc", 120));
         when(userRepo.findById(99L)).thenReturn(Optional.of(createdUser));
 
         GuardianPortalCredentialsResponse creds =
                 service.createPortalAccount(1L, new GuardianPortalAccountRequest(null));
         assertEquals("01712345678", creds.username());
-        assertEquals("Temp@1234", creds.temporaryPassword());
+        assertEquals("token-abc", creds.revealToken());
+        assertEquals(120, creds.expiresInSeconds());
     }
 }

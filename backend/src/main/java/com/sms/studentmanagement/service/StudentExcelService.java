@@ -32,6 +32,8 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -180,16 +182,24 @@ public class StudentExcelService {
                 .orElseThrow(() -> new NotFoundException("শিক্ষাবর্ষ/সেশন পাওয়া যায়নি"));
         SchoolClass schoolClass = classRepository.findById(classId)
                 .orElseThrow(() -> new NotFoundException("শ্রেণি পাওয়া যায়নি"));
+        if (session.isLocked()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "এই শিক্ষাবর্ষ লক করা আছে; ইমপোর্ট করা যাবে না");
+        }
+        if (!schoolClass.isActive()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "নিষ্ক্রিয় শ্রেণিতে শিক্ষার্থী ইমপোর্ট করা যায় না");
+        }
 
         Section defaultSection = null;
         if (defaultSectionId != null) {
             defaultSection = sectionRepository.findById(defaultSectionId)
                     .orElseThrow(() -> new NotFoundException("ডিফল্ট সেকশন পাওয়া যায়নি"));
+            validateSectionForClass(defaultSection, schoolClass);
         }
 
         List<ImportedStudentSummary> importedList = new ArrayList<>();
         List<StudentImportError> errorList = new ArrayList<>();
         Map<Long, Integer> currentMaxRolls = new HashMap<>();
+        Map<Long, Set<Integer>> usedRolls = new HashMap<>();
 
         try (InputStream is = file.getInputStream(); Workbook workbook = WorkbookFactory.create(is)) {
             Sheet sheet = workbook.getSheetAt(0);
@@ -200,6 +210,10 @@ public class StudentExcelService {
             }
 
             LocalDate admissionDate = DhakaTime.today();
+            if (admissionDate.isBefore(session.getStartDate()) || admissionDate.isAfter(session.getEndDate())) {
+                throw new ApiException(HttpStatus.BAD_REQUEST,
+                        "আজকের তারিখ নির্বাচিত শিক্ষাবর্ষের সময়সীমার বাইরে; ভর্তি তারিখ যাচাই করুন");
+            }
             int currentYear = admissionDate.getYear();
 
             for (int i = 1; i <= lastRowNum; i++) {
@@ -264,38 +278,64 @@ public class StudentExcelService {
                 GuardianRelation relation = parseRelation(relationStr);
 
                 // ৬. সেকশন নির্ধারণ
-                Section section = defaultSection;
+                Section section;
                 if (sectionName != null && !sectionName.isBlank()) {
                     section = sectionRepository.findBySchoolClassIdAndNameIgnoreCase(classId, sectionName.trim())
-                            .orElse(defaultSection);
+                            .orElse(null);
+                    if (section == null) {
+                        errorList.add(new StudentImportError(displayRowNum, fullName,
+                                "এই শ্রেণিতে '" + sectionName.trim() + "' নামে কোনো শাখা নেই"));
+                        continue;
+                    }
+                } else {
+                    section = defaultSection;
                 }
                 if (section == null) {
                     errorList.add(new StudentImportError(displayRowNum, fullName, "শ্রেণির জন্য কোনো সেকশন পাওয়া যায়নি"));
                     continue;
                 }
+                try {
+                    validateSectionForClass(section, schoolClass);
+                } catch (ApiException e) {
+                    errorList.add(new StudentImportError(displayRowNum, fullName, e.getMessage()));
+                    continue;
+                }
 
                 // ৭. রোল নম্বর নির্ধারণ
                 Long secId = section.getId();
+                Set<Integer> sectionRolls = usedRolls.computeIfAbsent(secId, id -> new HashSet<>());
                 int nextRoll;
                 if (rollStr != null && !rollStr.isBlank()) {
                     try {
-                        nextRoll = (int) Double.parseDouble(rollStr.trim());
-                        if (enrollmentRepository.existsBySessionIdAndSectionIdAndRollNumberAndStatus(
-                                sessionId, secId, nextRoll, EnrollmentStatus.ACTIVE)) {
-                            errorList.add(new StudentImportError(displayRowNum, fullName,
-                                    section.getName() + " শাখায় রোল " + nextRoll + " ইতিমধ্যে বরাদ্দ রয়েছে"));
-                            continue;
+                        java.math.BigDecimal parsed = new java.math.BigDecimal(rollStr.trim());
+                        nextRoll = parsed.intValueExact();
+                        if (nextRoll < 1) {
+                            throw new ArithmeticException("roll must be positive");
                         }
-                    } catch (Exception e) {
-                        errorList.add(new StudentImportError(displayRowNum, fullName, "রোল নম্বর সংখ্যায় হতে হবে"));
+                    } catch (NumberFormatException | ArithmeticException e) {
+                        errorList.add(new StudentImportError(displayRowNum, fullName,
+                                "রোল নম্বর ধনাত্মক পূর্ণসংখ্যা হতে হবে"));
+                        continue;
+                    }
+                    if (sectionRolls.contains(nextRoll)
+                            || enrollmentRepository.existsBySessionIdAndSectionIdAndRollNumberAndStatus(
+                                    sessionId, secId, nextRoll, EnrollmentStatus.ACTIVE)) {
+                        errorList.add(new StudentImportError(displayRowNum, fullName,
+                                section.getName() + " শাখায় রোল " + nextRoll + " ইতিমধ্যে বরাদ্দ রয়েছে"));
                         continue;
                     }
                 } else {
                     int currentMax = currentMaxRolls.computeIfAbsent(secId,
                             id -> enrollmentRepository.maxRoll(sessionId, id, EnrollmentStatus.ACTIVE));
                     nextRoll = currentMax + 1;
+                    while (sectionRolls.contains(nextRoll)
+                            || enrollmentRepository.existsBySessionIdAndSectionIdAndRollNumberAndStatus(
+                                    sessionId, secId, nextRoll, EnrollmentStatus.ACTIVE)) {
+                        nextRoll++;
+                    }
                     currentMaxRolls.put(secId, nextRoll);
                 }
+                sectionRolls.add(nextRoll);
 
                 // ৮. অভিভাবক তৈরি বা লিঙ্ক
                 Guardian guardian = guardianRepository.findFirstByPhoneOrderByIdAsc(normGuardianPhone)
@@ -372,6 +412,16 @@ public class StudentExcelService {
         } catch (Exception e) {
             log.error("বাল্ক ইমপোর্টে মারাত্মক ত্রুটি", e);
             throw new ApiException(HttpStatus.BAD_REQUEST, "এক্সেল ফাইল রিড করতে সমস্যা হয়েছে: " + e.getMessage());
+        }
+    }
+
+    private void validateSectionForClass(Section section, SchoolClass schoolClass) {
+        if (section.getSchoolClass() == null || section.getSchoolClass().getId() == null
+                || !section.getSchoolClass().getId().equals(schoolClass.getId())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "সেকশনটি নির্বাচিত শ্রেণির অন্তর্ভুক্ত নয়");
+        }
+        if (!section.isActive() || !schoolClass.isActive()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "নিষ্ক্রিয় ক্লাস বা সেকশনে ভর্তি করা যায় না");
         }
     }
 

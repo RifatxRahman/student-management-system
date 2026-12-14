@@ -3,22 +3,34 @@ package com.sms.studentmanagement.service;
 import com.sms.studentmanagement.config.SmsProperties;
 import java.net.URI;
 import java.net.URLEncoder;
+import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
-import lombok.RequiredArgsConstructor;
+import java.time.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 @Component
 @ConditionalOnProperty(prefix = "app.sms", name = "enabled", havingValue = "true")
-@RequiredArgsConstructor
 public class BangladeshSmsSender implements SmsSender {
 
     private static final Logger log = LoggerFactory.getLogger(BangladeshSmsSender.class);
     private final SmsProperties properties;
-    private final RestClient restClient = RestClient.create();
+    private final RestClient restClient;
+
+    public BangladeshSmsSender(SmsProperties properties) {
+        this.properties = properties;
+        // PERF-01: গেটওয়ে ঝুলে গেলে অনন্তকাল অপেক্ষা নয় — নির্দিষ্ট সময়ে ব্যর্থ হবে
+        HttpClient httpClient = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(Math.max(properties.getConnectTimeoutSeconds(), 1)))
+                .build();
+        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
+        requestFactory.setReadTimeout(Duration.ofSeconds(Math.max(properties.getReadTimeoutSeconds(), 1)));
+        this.restClient = RestClient.builder().requestFactory(requestFactory).build();
+    }
 
     @Override
     public void send(String phone, String message) {
