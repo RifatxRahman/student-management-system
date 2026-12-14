@@ -22,7 +22,8 @@ import org.testcontainers.mysql.MySQLContainer;
 /**
  * DB-02: search index ও search আচরণ আসল MySQL-এ।
  *
- * <p>ফোনে মাঝের অংশ দিয়ে খোঁজা চালু রাখা হয়েছে (LIKE '%q%'), তাই ফোনে index ব্যবহার হয় না।
+ * <p>ফোনে মাঝের অংশ দিয়ে খোঁজা চালু রাখা হয়েছে (LIKE '%q%'), তাই ফোনে index ব্যবহার হয় না —
+ * EXPLAIN-এ প্রমাণ পাওয়ার পর ফোনের index দুটো বাদ দেওয়া হয়েছে।
  * student_code ও certificate serial prefix দিয়ে খোঁজা হয়, তাই ওখানে index লাগে।
  */
 @Testcontainers(disabledWithoutDocker = true)
@@ -53,20 +54,6 @@ class StudentSearchIndexIntegrationTest {
     }
 
     @Test
-    void v43IndexesExistInDatabase() {
-        Integer indexes = jdbcTemplate.queryForObject(
-                "SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics "
-                        + "WHERE table_schema = DATABASE() AND index_name IN "
-                        + "('idx_students_phone', 'idx_students_father_phone')",
-                Integer.class);
-        assertEquals(2, indexes);
-
-        Integer migration = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM flyway_schema_history WHERE version = '43' AND success = 1", Integer.class);
-        assertEquals(1, migration);
-    }
-
-    @Test
     void studentCodePrefixSearchUsesTheUniqueIndex() {
         Map<String, Object> plan = explain(
                 "SELECT id FROM students WHERE deleted_at IS NULL AND student_code LIKE 'D02STU%'");
@@ -76,7 +63,7 @@ class StudentSearchIndexIntegrationTest {
     }
 
     @Test
-    void certificateSerialPrefixSearchUsesTheNewIndex() {
+    void certificateSerialPrefixSearchUsesTheUniqueIndex() {
         Map<String, Object> plan = explain(
                 "SELECT id FROM issued_certificates WHERE serial_number LIKE 'TM-2026%'");
 
@@ -87,10 +74,14 @@ class StudentSearchIndexIntegrationTest {
     /** ফোনে মাঝের অংশ দিয়ে খোঁজার সুবিধা রাখা হয়েছে; এতে index ব্যবহার হয় না — এটা জানা সীমা। */
     @Test
     void phoneContainsSearchStillScansTheTable() {
+        // StudentRepository.search()-এর আসল predicate-এর মতো করে EXPLAIN করা হলো।
         Map<String, Object> plan = explain(
-                "SELECT id FROM students WHERE deleted_at IS NULL AND phone LIKE '%112233%'");
+                "SELECT id FROM students WHERE deleted_at IS NULL AND ("
+                        + "LOWER(full_name) LIKE '%112233%' OR student_code LIKE '112233%' "
+                        + "OR phone LIKE '%112233%' OR father_phone LIKE '%112233%')");
 
-        assertEquals("ALL", plan.get("type"));
+        System.out.println("EXPLAIN phone search: " + plan);
+        assertEquals("ALL", plan.get("type"), "ফোনে contains search index ব্যবহার করবে না");
     }
 
     @Test
