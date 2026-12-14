@@ -55,6 +55,35 @@ public class AttendanceCalendar {
         return null;
     }
 
+    /**
+     * PERF-03: [from, to] রেঞ্জের বন্ধ দিনগুলো একবারেই বের করে।
+     * প্রতিদিন আলাদা করে closedReason() ডাকলে দিনে ২টি কুয়েরি লাগে — ড্যাশবোর্ডে সেটাই ছিল বড় খরচ।
+     */
+    public Set<LocalDate> closedDays(LocalDate from, LocalDate to) {
+        Set<LocalDate> closed = new HashSet<>();
+        for (LocalDate day = from; !day.isAfter(to); day = day.plusDays(1)) {
+            if (properties.getWeeklyOffDays().contains(day.getDayOfWeek())) {
+                closed.add(day);
+            }
+        }
+        for (Holiday h : holidayRepository.findByHolidayDateBetweenOrderByHolidayDate(from, to)) {
+            closed.add(h.getHolidayDate());
+        }
+        if (academicEventRepository != null) {
+            for (AcademicEvent event : academicEventRepository.findInRangeWithSession(from, to)) {
+                if (!event.isHoliday()) {
+                    continue;
+                }
+                LocalDate start = event.getStartDate().isBefore(from) ? from : event.getStartDate();
+                LocalDate end = event.getEndDate().isAfter(to) ? to : event.getEndDate();
+                for (LocalDate day = start; !day.isAfter(end); day = day.plusDays(1)) {
+                    closed.add(day);
+                }
+            }
+        }
+        return closed;
+    }
+
     /** [from, to] সময়ে সাপ্তাহিক ছুটি, Admin-এর দেওয়া ছুটি ও ক্যালেন্ডারের ছুটির ইভেন্ট বাদ দিয়ে কত দিন কর্মদিবস। */
     public long workingDays(LocalDate from, LocalDate to) {
         Set<LocalDate> holidays = new HashSet<>();

@@ -1,6 +1,7 @@
 package com.sms.studentmanagement.repository;
 
 import com.sms.studentmanagement.dto.AttendanceCountRow;
+import com.sms.studentmanagement.dto.AttendanceDayCount;
 import com.sms.studentmanagement.entity.Attendance;
 import java.time.LocalDate;
 import java.util.List;
@@ -76,4 +77,16 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
             group by a.status
             """)
     List<AttendanceCountRow> countSchoolWideOnDate(@Param("date") LocalDate date);
+
+    /** PERF-03: পুরো প্রতিষ্ঠানের দিনভিত্তিক হাজিরা এক কুয়েরিতেই (ড্যাশবোর্ডের ট্রেন্ড)। */
+    @Query("""
+            select new com.sms.studentmanagement.dto.AttendanceDayCount(
+                a.attendanceDate, a.status, count(a))
+            from Attendance a
+            where a.attendanceDate between :fromDate and :toDate
+            group by a.attendanceDate, a.status
+            """)
+    List<AttendanceDayCount> countDailyByStatusBetween(
+            @Param("fromDate") LocalDate fromDate,
+            @Param("toDate") LocalDate toDate);
 }

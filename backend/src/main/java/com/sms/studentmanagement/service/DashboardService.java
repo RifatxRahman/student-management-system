@@ -1,6 +1,6 @@
 package com.sms.studentmanagement.service;
 
-import com.sms.studentmanagement.dto.AttendanceCountRow;
+import com.sms.studentmanagement.dto.AttendanceDayCount;
 import com.sms.studentmanagement.dto.DashboardDtos.AttendanceTrendItem;
 import com.sms.studentmanagement.dto.DashboardDtos.DashboardSummaryResponse;
 import com.sms.studentmanagement.dto.DashboardDtos.RecentActivity;
@@ -25,7 +25,10 @@ import java.time.LocalDate;
 import java.time.format.TextStyle;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -57,23 +60,28 @@ public class DashboardService {
                 .map(AcademicSession::getName)
                 .orElse("কোনো সক্রিয় সেশন নেই");
 
-        // আজকের হাজিরা গণনা
-        boolean isHoliday = calendar.closedReason(today) != null;
-        List<AttendanceCountRow> todayCounts = attendanceRepository.countSchoolWideOnDate(today);
-        long todayPresent = 0;
-        long todayLate = 0;
-        long todayAbsent = 0;
-
-        for (int i = 0; i < todayCounts.size(); i++) {
-            AttendanceCountRow row = todayCounts.get(i);
+        // PERF-03: গত ২৬ দিনের হাজিরা এক কুয়েরিতেই, প্রতিদিন আলাদা কুয়েরি নয়;
+        // বন্ধ দিনগুলোও একবারেই বের করা হয়।
+        LocalDate windowStart = today.minusDays(25);
+        Set<LocalDate> closedDays = calendar.closedDays(windowStart, today);
+        Map<LocalDate, long[]> countsByDate = new HashMap<>();
+        for (AttendanceDayCount row : attendanceRepository.countDailyByStatusBetween(windowStart, today)) {
+            long[] counts = countsByDate.computeIfAbsent(row.date(), k -> new long[3]);
             if (row.status() == AttendanceStatus.PRESENT) {
-                todayPresent += row.count();
+                counts[0] += row.count();
             } else if (row.status() == AttendanceStatus.LATE) {
-                todayLate += row.count();
+                counts[1] += row.count();
             } else if (row.status() == AttendanceStatus.ABSENT) {
-                todayAbsent += row.count();
+                counts[2] += row.count();
             }
         }
+
+        // আজকের হাজিরা গণনা
+        boolean isHoliday = closedDays.contains(today);
+        long[] todayCells = countsByDate.getOrDefault(today, new long[3]);
+        long todayPresent = todayCells[0];
+        long todayLate = todayCells[1];
+        long todayAbsent = todayCells[2];
 
         BigDecimal todayPercent = AttendanceMath.percentage(todayPresent, todayLate, todayAbsent);
 
@@ -81,31 +89,18 @@ public class DashboardService {
                 totalStudents, totalTeachers, totalClasses, sessionName,
                 todayPercent, todayPresent, todayAbsent, isHoliday);
 
-        // ২. গত ৭টি কর্মদিবসের হাজিরার ট্রেন্ড
+        // ২. গত ৭টি কর্মদিবসের হাজিরার ট্রেন্ড (উপরের এক কুয়েরির ফল থেকেই)
         List<AttendanceTrendItem> trend = new ArrayList<>();
         LocalDate checkDate = today;
         int collectedDays = 0;
 
-        while (collectedDays < 7 && !checkDate.isBefore(today.minusDays(25))) {
-            if (calendar.closedReason(checkDate) == null) {
-                List<AttendanceCountRow> dayCounts = attendanceRepository.countSchoolWideOnDate(checkDate);
-                long p = 0;
-                long lt = 0;
-                long ab = 0;
-                for (int i = 0; i < dayCounts.size(); i++) {
-                    AttendanceCountRow r = dayCounts.get(i);
-                    if (r.status() == AttendanceStatus.PRESENT) {
-                        p += r.count();
-                    } else if (r.status() == AttendanceStatus.LATE) {
-                        lt += r.count();
-                    } else if (r.status() == AttendanceStatus.ABSENT) {
-                        ab += r.count();
-                    }
-                }
-                BigDecimal pct = AttendanceMath.percentage(p, lt, ab);
+        while (collectedDays < 7 && !checkDate.isBefore(windowStart)) {
+            if (!closedDays.contains(checkDate)) {
+                long[] cells = countsByDate.getOrDefault(checkDate, new long[3]);
+                BigDecimal pct = AttendanceMath.percentage(cells[0], cells[1], cells[2]);
                 String dayName = checkDate.getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.ENGLISH);
 
-                trend.add(new AttendanceTrendItem(checkDate, dayName, p, ab, pct));
+                trend.add(new AttendanceTrendItem(checkDate, dayName, cells[0], cells[2], pct));
                 collectedDays++;
             }
             checkDate = checkDate.minusDays(1);
