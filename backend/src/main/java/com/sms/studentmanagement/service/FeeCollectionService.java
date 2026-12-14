@@ -10,6 +10,7 @@ import com.sms.studentmanagement.dto.FeeCollectionDtos.PaymentCollectionRequest;
 import com.sms.studentmanagement.dto.FeeCollectionDtos.PaymentReceiptResponse;
 import com.sms.studentmanagement.dto.FeeCollectionDtos.StudentWaiverRequest;
 import com.sms.studentmanagement.dto.FeeCollectionDtos.StudentWaiverResponse;
+import com.sms.studentmanagement.dto.PageResponse;
 import com.sms.studentmanagement.entity.AcademicSession;
 import com.sms.studentmanagement.entity.Enrollment;
 import com.sms.studentmanagement.entity.EnrollmentStatus;
@@ -58,6 +59,8 @@ import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.VerticalAlignment;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.http.HttpStatus;
@@ -67,6 +70,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class FeeCollectionService {
+
+    /** PERF-02: এক পাতায় সর্বোচ্চ কত ইনভয়েস পাঠানো যায়। */
+    private static final int MAX_PAGE_SIZE = 200;
 
     private final StudentWaiverRepository waiverRepository;
     private final InvoiceRepository invoiceRepository;
@@ -498,6 +504,25 @@ public class FeeCollectionService {
             responses.add(InvoiceResponse.from(list.get(i)));
         }
         return responses;
+    }
+
+    /**
+     * PERF-02: এক পাতার ইনভয়েস। page ঋণাত্মক হলে ০, size ২০০-র বেশি হলে ২০০ — যাতে
+     * কেউ size=100000 দিয়ে আবার পুরো টেবিল না নামায়।
+     */
+    @Transactional(readOnly = true)
+    public PageResponse<InvoiceResponse> searchInvoicePage(
+            Long sessionId, Long classId, Long sectionId, Long studentId, InvoiceStatus status,
+            String billingMonth, int page, int size) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        Page<Invoice> result = invoiceRepository.searchInvoicePage(sessionId, classId, sectionId,
+                studentId, status, billingMonth, PageRequest.of(safePage, safeSize));
+        List<InvoiceResponse> items = new ArrayList<>();
+        for (Invoice invoice : result.getContent()) {
+            items.add(InvoiceResponse.from(invoice));
+        }
+        return PageResponse.of(result, items);
     }
 
     @Transactional(readOnly = true)

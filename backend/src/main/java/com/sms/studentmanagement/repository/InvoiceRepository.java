@@ -4,6 +4,8 @@ import com.sms.studentmanagement.entity.Invoice;
 import com.sms.studentmanagement.entity.InvoiceStatus;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -48,6 +50,42 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
             @Param("status") InvoiceStatus status,
             @Param("billingMonth") String billingMonth
     );
+
+    /**
+     * PERF-02: GET /api/invoices-এর পেজড ভার্সন। ফিল্টার একই, শুধু ফল পাতা ভাগে আসে।
+     * এখানে শুধু to-one relation JOIN FETCH করা হয় (collection নয়), তাই limit ডেটাবেসেই লাগে।
+     */
+    @Query(value = """
+        SELECT i FROM Invoice i
+        JOIN FETCH i.student s
+        JOIN FETCH i.session sess
+        JOIN FETCH i.schoolClass c
+        JOIN FETCH i.section sec
+        WHERE (:sessionId IS NULL OR i.session.id = :sessionId)
+          AND (:classId IS NULL OR i.schoolClass.id = :classId)
+          AND (:sectionId IS NULL OR i.section.id = :sectionId)
+          AND (:studentId IS NULL OR i.student.id = :studentId)
+          AND (:status IS NULL OR i.status = :status)
+          AND (:billingMonth IS NULL OR i.billingMonth = :billingMonth)
+        ORDER BY i.id DESC
+        """,
+        countQuery = """
+        SELECT count(i) FROM Invoice i
+        WHERE (:sessionId IS NULL OR i.session.id = :sessionId)
+          AND (:classId IS NULL OR i.schoolClass.id = :classId)
+          AND (:sectionId IS NULL OR i.section.id = :sectionId)
+          AND (:studentId IS NULL OR i.student.id = :studentId)
+          AND (:status IS NULL OR i.status = :status)
+          AND (:billingMonth IS NULL OR i.billingMonth = :billingMonth)
+        """)
+    Page<Invoice> searchInvoicePage(
+            @Param("sessionId") Long sessionId,
+            @Param("classId") Long classId,
+            @Param("sectionId") Long sectionId,
+            @Param("studentId") Long studentId,
+            @Param("status") InvoiceStatus status,
+            @Param("billingMonth") String billingMonth,
+            Pageable pageable);
 
     // BIZ-02: মাসিক ক্রমিক নম্বর এক statement-এ বাড়ানো হয় (নতুন সারি হলে ১)।
     // আলাদা INSERT IGNORE + SELECT ... FOR UPDATE করলে দুটি transaction পরস্পরের

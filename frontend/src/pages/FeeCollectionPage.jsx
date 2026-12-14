@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, apiBlob } from '../api/client.js'
 import { useAuth } from '../auth/useAuth.js'
 import { saveBlob } from '../utils/download.js'
 import { BkashPaymentModal } from '../components/BkashPaymentModal.jsx'
-import { FormActions } from '../components/extra.jsx'
+import { FormActions, Pagination } from '../components/extra.jsx'
 import {
   Alert,
   Badge,
@@ -21,6 +21,9 @@ import {
 } from '../components/ui.jsx'
 import { useQuery } from '../hooks/useQuery.js'
 import { plain } from '../utils/format.js'
+
+/** PERF-02: ইনভয়েস তালিকা এক পাতায় কতটি। */
+const INVOICE_PAGE_SIZE = 50
 
 const PAYMENT_METHODS = [
   { value: 'CASH', label: 'নগদ (Cash)' },
@@ -519,16 +522,24 @@ export default function FeeCollectionPage() {
   const [filterClassId, setFilterClassId] = useState('')
   const [filterStatus, setFilterStatus] = useState('')
   const [filterMonth, setFilterMonth] = useState('')
+  const [invoicePage, setInvoicePage] = useState(0)
 
   const effectiveSessionId = filterSessionId || (activeSession?.id ? String(activeSession.id) : '')
 
   const invoiceQueryUrl = effectiveSessionId
-    ? `/api/invoices?sessionId=${effectiveSessionId}${filterClassId ? `&classId=${filterClassId}` : ''}${
-        filterStatus ? `&status=${filterStatus}` : ''
-      }${filterMonth ? `&billingMonth=${filterMonth}` : ''}`
+    ? `/api/invoices?sessionId=${effectiveSessionId}&page=${invoicePage}&size=${INVOICE_PAGE_SIZE}${
+        filterClassId ? `&classId=${filterClassId}` : ''
+      }${filterStatus ? `&status=${filterStatus}` : ''}${filterMonth ? `&billingMonth=${filterMonth}` : ''}`
     : null
 
+  // ফিল্টার বদলালে আগের পাতায় থাকা চলবে না, তাই প্রথম পাতায় ফেরত
+  useEffect(() => {
+    setInvoicePage(0)
+  }, [effectiveSessionId, filterClassId, filterStatus, filterMonth])
+
   const { data: invoices, loading: invLoading, error: invError, reload: reloadInvoices } = useQuery(invoiceQueryUrl)
+  const invoiceItems = invoices?.items ?? []
+  const invoiceTotal = invoices?.totalElements ?? 0
   const { data: waivers, loading: wLoading, reload: reloadWaivers } = useQuery('/api/fee-waivers')
 
   // Modals state
@@ -607,12 +618,11 @@ export default function FeeCollectionPage() {
   let totalBilled = 0
   let totalCollected = 0
   let totalDue = 0
-  if (invoices && invoices.length > 0) {
-    for (let i = 0; i < invoices.length; i++) {
-      totalBilled += Number(invoices[i].netAmount || 0)
-      totalCollected += Number(invoices[i].paidAmount || 0)
-      totalDue += Number(invoices[i].dueAmount || 0)
-    }
+  // হিসাব শুধু এই পাতার ইনভয়েস থেকে — তাই ক্যাপশনে "এই পাতায়" লেখা আছে
+  for (let i = 0; i < invoiceItems.length; i++) {
+    totalBilled += Number(invoiceItems[i].netAmount || 0)
+    totalCollected += Number(invoiceItems[i].paidAmount || 0)
+    totalDue += Number(invoiceItems[i].dueAmount || 0)
   }
 
   return (
@@ -650,7 +660,7 @@ export default function FeeCollectionPage() {
               : 'border-transparent text-muted hover:border-hairline hover:text-primary'
           }`}
         >
-          ইনভয়েস ও ফি আদায় ({invoices?.length || 0})
+          ইনভয়েস ও ফি আদায় ({invoiceTotal})
         </button>
         <button
           type="button"
@@ -767,7 +777,7 @@ export default function FeeCollectionPage() {
             <div className="solid-panel rounded-2xl p-4">
               <p className="text-[11px] font-medium uppercase tracking-wider text-muted">মোট দাবি / বিলিং</p>
               <p className="mt-1 text-2xl font-bold text-primary font-display tabular-nums">৳ {plain(totalBilled)}</p>
-              <p className="mt-1 text-xs text-muted">{invoices?.length || 0} টি ইনভয়েস</p>
+              <p className="mt-1 text-xs text-muted">{invoiceTotal} টি ইনভয়েস · এই পাতায় {invoiceItems.length} টি</p>
             </div>
 
             <div className="solid-panel rounded-2xl p-4">
@@ -778,7 +788,7 @@ export default function FeeCollectionPage() {
                 মোট সংগৃহীত ফি
               </p>
               <p className="mt-1 text-2xl font-bold text-primary font-display tabular-nums">৳ {plain(totalCollected)}</p>
-              <p className="mt-1 text-xs text-muted">ক্যাশ ও ডিজিটাল পেমেন্ট</p>
+              <p className="mt-1 text-xs text-muted">এই পাতার ইনভয়েস অনুযায়ী</p>
             </div>
 
             <div className="solid-panel rounded-2xl p-4">
@@ -789,18 +799,18 @@ export default function FeeCollectionPage() {
                 মোট বকেয়া ফি
               </p>
               <p className="mt-1 text-2xl font-bold text-primary font-display tabular-nums">৳ {plain(totalDue)}</p>
-              <p className="mt-1 text-xs text-muted">আদায়যোগ্য অবশিষ্ট</p>
+              <p className="mt-1 text-xs text-muted">এই পাতার ইনভয়েস অনুযায়ী</p>
             </div>
           </div>
 
           {/* Invoices Table */}
           <Card>
             <LoadState loading={invLoading} error={invError}>
-              {invoices?.length === 0 ? (
+              {invoiceItems.length === 0 ? (
                 <EmptyState>কোনো ইনভয়েস পাওয়া যায়নি। &quot;+ বাল্ক ইনভয়েস তৈরি&quot; ট্যাবে গিয়ে ইনভয়েস জেনারেট করুন।</EmptyState>
               ) : (
                 <Table headers={['ইনভয়েস নং', 'শিক্ষার্থী ও শ্রেণি', 'শিরোনাম ও মাস', 'নিট ফি', 'পরিশোধিত', 'বকেয়া', 'স্ট্যাটাস', 'অ্যাকশন']}>
-                  {invoices?.map((inv) => (
+                  {invoiceItems.map((inv) => (
                     <tr key={inv.id}>
                       <Td className="font-mono text-xs font-semibold text-primary">
                         <button
@@ -864,6 +874,15 @@ export default function FeeCollectionPage() {
                     </tr>
                   ))}
                 </Table>
+              )}
+              {invoices && (
+                <Pagination
+                  page={invoices.page}
+                  totalPages={invoices.totalPages}
+                  totalElements={invoices.totalElements}
+                  unit="টি ইনভয়েস"
+                  onChange={setInvoicePage}
+                />
               )}
             </LoadState>
           </Card>

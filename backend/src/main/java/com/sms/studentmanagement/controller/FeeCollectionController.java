@@ -9,6 +9,7 @@ import com.sms.studentmanagement.dto.FeeCollectionDtos.PaymentCollectionRequest;
 import com.sms.studentmanagement.dto.FeeCollectionDtos.PaymentReceiptResponse;
 import com.sms.studentmanagement.dto.FeeCollectionDtos.StudentWaiverRequest;
 import com.sms.studentmanagement.dto.FeeCollectionDtos.StudentWaiverResponse;
+import com.sms.studentmanagement.dto.PageResponse;
 import com.sms.studentmanagement.entity.InvoiceStatus;
 import com.sms.studentmanagement.service.FeeCollectionService;
 import jakarta.validation.Valid;
@@ -58,15 +59,19 @@ public class FeeCollectionController {
 
     // ==================== 2. Invoices ====================
 
+    /** PERF-02: পাতা ভাগে ফল। ডিফল্ট ৫০টি, সর্বোচ্চ ২০০টি। */
     @GetMapping("/invoices")
-    public List<InvoiceResponse> searchInvoices(
+    public PageResponse<InvoiceResponse> searchInvoices(
             @RequestParam(required = false) Long sessionId,
             @RequestParam(required = false) Long classId,
             @RequestParam(required = false) Long sectionId,
             @RequestParam(required = false) Long studentId,
             @RequestParam(required = false) InvoiceStatus status,
-            @RequestParam(required = false) String billingMonth) {
-        return service.searchInvoices(sessionId, classId, sectionId, studentId, status, billingMonth);
+            @RequestParam(required = false) String billingMonth,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        return service.searchInvoicePage(
+                sessionId, classId, sectionId, studentId, status, billingMonth, page, size);
     }
 
     @GetMapping("/invoices/export")

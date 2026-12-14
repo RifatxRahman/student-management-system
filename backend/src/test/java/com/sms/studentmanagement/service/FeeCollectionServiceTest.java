@@ -13,6 +13,7 @@ import com.sms.studentmanagement.dto.FeeCollectionDtos.BulkInvoiceResponse;
 import com.sms.studentmanagement.dto.FeeCollectionDtos.InvoiceResponse;
 import com.sms.studentmanagement.dto.FeeCollectionDtos.PaymentCollectionRequest;
 import com.sms.studentmanagement.dto.FeeCollectionDtos.PaymentReceiptResponse;
+import com.sms.studentmanagement.dto.PageResponse;
 import com.sms.studentmanagement.entity.AcademicSession;
 import com.sms.studentmanagement.entity.Enrollment;
 import com.sms.studentmanagement.entity.EnrollmentStatus;
@@ -412,5 +413,57 @@ class FeeCollectionServiceTest {
 
         assertNotNull(bytes);
         org.junit.jupiter.api.Assertions.assertTrue(bytes.length > 0);
+    }
+
+    @Test
+    void searchInvoicePage_returnsPageItemsAndTotals() {
+        when(invoiceRepository.searchInvoicePage(any(), any(), any(), any(), any(), any(), any()))
+                .thenAnswer(call -> {
+                    org.springframework.data.domain.Pageable p = call.getArgument(6);
+                    return new org.springframework.data.domain.PageImpl<>(List.of(pagedInvoice(500L)), p, 61);
+                });
+
+        PageResponse<InvoiceResponse> result =
+                service.searchInvoicePage(null, null, null, null, null, null, 0, 50);
+
+        assertEquals(1, result.items().size());
+        assertEquals(61, result.totalElements());
+        assertEquals(2, result.totalPages());
+        assertEquals(0, result.page());
+        assertEquals(50, result.size());
+    }
+
+    @Test
+    void searchInvoicePage_capsSizeAndFixesNegativePage() {
+        when(invoiceRepository.searchInvoicePage(any(), any(), any(), any(), any(), any(), any()))
+                .thenAnswer(call -> {
+                    org.springframework.data.domain.Pageable p = call.getArgument(6);
+                    return new org.springframework.data.domain.PageImpl<>(
+                            new ArrayList<Invoice>(), p, 0);
+                });
+
+        PageResponse<InvoiceResponse> result =
+                service.searchInvoicePage(null, null, null, null, null, null, -3, 5000);
+
+        assertEquals(0, result.page());
+        assertEquals(200, result.size());
+        assertEquals(0, result.items().size());
+    }
+
+    private Invoice pagedInvoice(Long id) {
+        Student s = new Student();
+        s.setId(10L);
+        s.setFullName("Tanvir Ahmed");
+        s.setStudentCode("STD-2026-001");
+
+        Invoice inv = new Invoice();
+        inv.setId(id);
+        inv.setInvoiceNumber("INV-2026-0001");
+        inv.setStudent(s);
+        inv.setNetAmount(new BigDecimal("1000.00"));
+        inv.setPaidAmount(new BigDecimal("0.00"));
+        inv.setDueAmount(new BigDecimal("1000.00"));
+        inv.setStatus(InvoiceStatus.UNPAID);
+        return inv;
     }
 }
