@@ -3,6 +3,7 @@ package com.sms.studentmanagement.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -465,5 +466,16 @@ class FeeCollectionServiceTest {
         inv.setDueAmount(new BigDecimal("1000.00"));
         inv.setStatus(InvoiceStatus.UNPAID);
         return inv;
+    }
+
+    @Test
+    void exportInvoicesToExcelWritesAuditEntry() {
+        when(invoiceRepository.searchInvoices(null, null, null, null, null, null)).thenReturn(List.of());
+
+        byte[] excel = service.exportInvoicesToExcel(null, null, null, null, null, null);
+
+        assertTrue(excel.length > 0, "এক্সেল ফাইল খালি এলো");
+        verify(auditService).log(
+                org.mockito.ArgumentMatchers.eq("INVOICES_EXPORTED"), any(), any(), any());
     }
 }

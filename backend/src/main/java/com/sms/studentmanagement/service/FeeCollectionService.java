@@ -544,6 +544,10 @@ public class FeeCollectionService {
     public byte[] exportInvoicesToExcel(
             Long sessionId, Long classId, Long sectionId, Long studentId, InvoiceStatus status, String billingMonth) {
         List<Invoice> list = invoiceRepository.searchInvoices(sessionId, classId, sectionId, studentId, status, billingMonth);
+        // QUA-04: কে কত সারির ইনভয়েস এক্সপোর্ট করল, সেটা অডিটে থাকে
+        auditService.log("INVOICES_EXPORTED", "INVOICE", null,
+                list.size() + " সারি | session=" + sessionId + ", class=" + classId + ", section=" + sectionId
+                        + ", student=" + studentId + ", status=" + status + ", month=" + billingMonth);
 
         try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Sheet sheet = workbook.createSheet("Invoices");

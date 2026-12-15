@@ -147,6 +147,10 @@ public class ResultService {
             throw conflict("ফল নতুন করে হিসাব করা যায়নি: কিছু মার্কস পাওয়া যাচ্ছে না");
         }
         store(exam, plan);
+        // QUA-04: মার্কস সংশোধনের পর ফলের পুনঃহিসাবও অডিটে থাকবে
+        auditService.log("RESULT_RECALCULATED", "EXAM", exam.getId(),
+                exam.getName() + " | " + exam.getSchoolClass().getName() + " | "
+                        + plan.computed().size() + " জনের ফল নতুন করে হিসাব হয়েছে");
     }
 
     // ---------- প্রকাশিত ফল দেখা ----------

@@ -584,6 +584,9 @@ public class StudentExcelService {
             }
 
             workbook.write(out);
+            // QUA-04: কে কোন শ্রেণি/সেকশনের তালিকা নামাল, সেটা অডিটে থাকে
+            auditService.log("STUDENTS_EXPORTED", "STUDENT", null,
+                    enrollments.size() + " জন | session=" + sessionId + ", class=" + classId + ", section=" + sectionId);
             return out.toByteArray();
         } catch (Exception e) {
             log.error("শিক্ষার্থী এক্সপোর্ট তৈরিতে ত্রুটি", e);
