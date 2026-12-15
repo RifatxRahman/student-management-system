@@ -89,4 +89,32 @@ class AttendanceAccessTest {
 
         assertThrows(ApiException.class, () -> access.requireSection(teacherActor, 7L, day, day));
     }
+
+    @Test
+    void sectionRuleSkipsAdminAndChecksSessionForTeacher() {
+        assertDoesNotThrow(() -> access.requireSection(new Actor(1L, true), 5L, 7L, "denied"));
+        verifyNoInteractions(teacherRepository, assignmentRepository);
+
+        when(teacherRepository.findByUserId(10L)).thenReturn(Optional.of(teacher(true)));
+        when(assignmentRepository.existsByTeacherIdAndSessionIdAndSectionId(1L, 5L, 7L)).thenReturn(false);
+
+        ApiException error = assertThrows(ApiException.class,
+                () -> access.requireSection(teacherActor, 5L, 7L, "denied"));
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
+        assertEquals("denied", error.getMessage());
+    }
+
+    @Test
+    void subjectRuleNeedsSubjectAssignment() {
+        when(teacherRepository.findByUserId(10L)).thenReturn(Optional.of(teacher(true)));
+        when(assignmentRepository.existsByTeacherIdAndSessionIdAndSectionIdAndSubjectId(1L, 5L, 7L, 9L))
+                .thenReturn(false);
+
+        assertThrows(ApiException.class,
+                () -> access.requireSectionSubject(teacherActor, 5L, 7L, 9L, "denied"));
+
+        when(assignmentRepository.existsByTeacherIdAndSessionIdAndSectionIdAndSubjectId(1L, 5L, 7L, 9L))
+                .thenReturn(true);
+        assertDoesNotThrow(() -> access.requireSectionSubject(teacherActor, 5L, 7L, 9L, "denied"));
+    }
 }

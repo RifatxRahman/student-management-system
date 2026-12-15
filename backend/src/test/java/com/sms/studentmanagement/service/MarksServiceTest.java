@@ -141,12 +141,6 @@ class MarksServiceTest {
         when(enrollmentRepository.findInClassAndSession(1L, 5L, EnrollmentStatus.ACTIVE))
                 .thenReturn(List.of(enrollment));
 
-        Teacher teacherProfile = new Teacher();
-        teacherProfile.setId(3L);
-        teacherProfile.setActive(true);
-        when(access.activeTeacher(teacher)).thenReturn(teacherProfile);
-        when(assignmentRepository.existsByTeacherIdAndSessionIdAndSectionIdAndSubjectId(3L, 1L, 10L, 9L))
-                .thenReturn(true);
     }
 
     private MarkEntryRequest entry(String marks) {
@@ -178,8 +172,11 @@ class MarksServiceTest {
 
     @Test
     void teacherWithoutAssignmentIsForbidden() {
-        when(assignmentRepository.existsByTeacherIdAndSessionIdAndSectionIdAndSubjectId(3L, 1L, 10L, 9L))
-                .thenReturn(false);
+        // ARC-03: অনুমতি-যাচাই এখন AttendanceAccess.requireSectionSubject-এ; এখানে সেটা ব্যর্থ ধরা হয়েছে
+        org.mockito.Mockito.doThrow(new ApiException(HttpStatus.FORBIDDEN, "denied"))
+                .when(access).requireSectionSubject(org.mockito.ArgumentMatchers.eq(teacher),
+                        org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.eq(10L),
+                        org.mockito.ArgumentMatchers.eq(9L), org.mockito.ArgumentMatchers.anyString());
 
         ApiException error = assertThrows(ApiException.class, () -> service.save(teacher, request(null, entry("85"))));
         assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
@@ -188,8 +185,10 @@ class MarksServiceTest {
 
     @Test
     void teacherWithoutAssignmentCannotEvenSeeTheSheet() {
-        when(assignmentRepository.existsByTeacherIdAndSessionIdAndSectionIdAndSubjectId(3L, 1L, 10L, 9L))
-                .thenReturn(false);
+        org.mockito.Mockito.doThrow(new ApiException(HttpStatus.FORBIDDEN, "denied"))
+                .when(access).requireSectionSubject(org.mockito.ArgumentMatchers.eq(teacher),
+                        org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.eq(10L),
+                        org.mockito.ArgumentMatchers.eq(9L), org.mockito.ArgumentMatchers.anyString());
 
         ApiException error = assertThrows(ApiException.class, () -> service.sheet(teacher, 7L, 10L, 9L));
         assertEquals(HttpStatus.FORBIDDEN, error.getStatus());

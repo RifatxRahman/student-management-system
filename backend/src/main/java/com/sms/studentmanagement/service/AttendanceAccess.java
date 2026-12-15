@@ -37,4 +37,34 @@ public class AttendanceAccess {
             throw new ApiException(HttpStatus.FORBIDDEN, "এই সেকশনে আপনার হাজিরা নেওয়ার অনুমতি নেই");
         }
     }
+
+    /**
+     * ARC-03: সেশন-সেকশনের যেকোনো বিষয়ে বরাদ্দ থাকলেই অনুমতি (রিপোর্ট, প্রবেশপত্র, মার্কশিট ইত্যাদি)।
+     * Admin হলে ছাড়; শিক্ষক হলে বরাদ্দ না থাকলে 403।
+     */
+    public void requireSection(Actor actor, Long sessionId, Long sectionId, String message) {
+        if (actor.admin()) {
+            return;
+        }
+        Teacher teacher = activeTeacher(actor);
+        if (!assignmentRepository.existsByTeacherIdAndSessionIdAndSectionId(teacher.getId(), sessionId, sectionId)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, message);
+        }
+    }
+
+    /**
+     * ARC-03: মার্কস এন্ট্রি/দেখার জন্য এই সেশন-সেকশনের নির্দিষ্ট বিষয়ে বরাদ্দ থাকতেই হবে।
+     * Admin হলে ছাড়; শিক্ষক হলে বরাদ্দ না থাকলে 403।
+     */
+    public void requireSectionSubject(
+            Actor actor, Long sessionId, Long sectionId, Long subjectId, String message) {
+        if (actor.admin()) {
+            return;
+        }
+        Teacher teacher = activeTeacher(actor);
+        if (!assignmentRepository.existsByTeacherIdAndSessionIdAndSectionIdAndSubjectId(
+                teacher.getId(), sessionId, sectionId, subjectId)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, message);
+        }
+    }
 }

@@ -259,16 +259,11 @@ public class DocumentPrintService {
             Actor actor, Long examId, Long sectionId, Long institutionId, Long templateId, DocumentType docType) {
         Exam exam = examRepository.findById(examId)
                 .orElseThrow(() -> new NotFoundException("পরীক্ষা পাওয়া যায়নি"));
-        if (!actor.admin()) {
-            if (sectionId == null) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, "সেকশন বাছুন");
-            }
-            Teacher teacher = access.activeTeacher(actor);
-            if (!assignmentRepository.existsByTeacherIdAndSessionIdAndSectionId(
-                    teacher.getId(), exam.getSession().getId(), sectionId)) {
-                throw new ApiException(HttpStatus.FORBIDDEN, "এই সেকশনের তথ্য দেখার অনুমতি আপনার নেই");
-            }
+        if (!actor.admin() && sectionId == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "সেকশন বাছুন");
         }
+        // ARC-03: অনুমতি-যাচাই এক জায়গায়
+        access.requireSection(actor, exam.getSession().getId(), sectionId, "এই সেকশনের তথ্য দেখার অনুমতি আপনার নেই");
 
         DocumentType effectiveType = docType == DocumentType.SEAT_PLAN
                 ? DocumentType.SEAT_PLAN
@@ -339,15 +334,10 @@ public class DocumentPrintService {
     public CombinedMarksheetBundleResponse getCombinedMarksheetBundle(
             Actor actor, Long sessionId, Long classId, Long sectionId,
             List<Long> examIds, Long institutionId, Long templateId) {
-        if (!actor.admin()) {
-            if (sectionId == null) {
-                throw new ApiException(HttpStatus.BAD_REQUEST, "সেকশন বাছুন");
-            }
-            Teacher teacher = access.activeTeacher(actor);
-            if (!assignmentRepository.existsByTeacherIdAndSessionIdAndSectionId(teacher.getId(), sessionId, sectionId)) {
-                throw new ApiException(HttpStatus.FORBIDDEN, "এই সেকশনের তথ্য দেখার অনুমতি আপনার নেই");
-            }
+        if (!actor.admin() && sectionId == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "সেকশন বাছুন");
         }
+        access.requireSection(actor, sessionId, sectionId, "এই সেকশনের তথ্য দেখার অনুমতি আপনার নেই");
 
         AcademicSession session = sessionRepository.findById(sessionId)
                 .orElseThrow(() -> new NotFoundException("সেশন পাওয়া যায়নি"));
@@ -1049,15 +1039,11 @@ public class DocumentPrintService {
         if (sessionId == null || classId == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "সেশন ও শ্রেণি বাছুন");
         }
-        if (!actor.admin() && !isStaff) {
-            if (sectionId == null) {
+        if (!isStaff) {
+            if (!actor.admin() && sectionId == null) {
                 throw new ApiException(HttpStatus.BAD_REQUEST, "সেকশন বাছুন");
             }
-            Teacher teacher = access.activeTeacher(actor);
-            if (!assignmentRepository.existsByTeacherIdAndSessionIdAndSectionId(
-                    teacher.getId(), sessionId, sectionId)) {
-                throw new ApiException(HttpStatus.FORBIDDEN, "এই সেকশনের তথ্য দেখার অনুমতি আপনার নেই");
-            }
+            access.requireSection(actor, sessionId, sectionId, "এই সেকশনের তথ্য দেখার অনুমতি আপনার নেই");
         }
 
         AcademicSession session = sessionRepository.findById(sessionId)

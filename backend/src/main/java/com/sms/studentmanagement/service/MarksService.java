@@ -254,14 +254,9 @@ public class MarksService {
 
     // ---------- ভেতরের সাহায্যকারী ----------
     private void requireEntryAccess(Actor actor, Exam exam, Long sectionId, Long subjectId) {
-        if (actor.admin()) {
-            return;
-        }
-        Teacher teacher = access.activeTeacher(actor);
-        if (!assignmentRepository.existsByTeacherIdAndSessionIdAndSectionIdAndSubjectId(
-                teacher.getId(), exam.getSession().getId(), sectionId, subjectId)) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "এই সেকশনের এই বিষয়ে মার্কস দেওয়ার অনুমতি আপনার নেই");
-        }
+        // ARC-03: অনুমতি-যাচাই এখন এক জায়গায় (AttendanceAccess)
+        access.requireSectionSubject(actor, exam.getSession().getId(), sectionId, subjectId,
+                "এই সেকশনের এই বিষয়ে মার্কস দেওয়ার অনুমতি আপনার নেই");
     }
 
     private static void requireSectionInExamClass(Exam exam, Section section) {
