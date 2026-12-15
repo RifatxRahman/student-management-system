@@ -19,11 +19,14 @@ import com.sms.studentmanagement.entity.FeePayment;
 import com.sms.studentmanagement.entity.Guardian;
 import com.sms.studentmanagement.entity.NotificationLog;
 import com.sms.studentmanagement.entity.NotificationStatus;
+import com.sms.studentmanagement.entity.NotificationTemplate;
 import com.sms.studentmanagement.entity.NotificationType;
 import com.sms.studentmanagement.entity.Student;
 import com.sms.studentmanagement.entity.StudentGuardian;
 import com.sms.studentmanagement.exception.ApiException;
+import com.sms.studentmanagement.repository.EnrollmentRepository;
 import com.sms.studentmanagement.repository.NotificationLogRepository;
+import com.sms.studentmanagement.repository.NotificationTemplateRepository;
 import com.sms.studentmanagement.repository.StudentGuardianRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -57,6 +60,12 @@ class NotificationServiceTest {
     AuditService auditService;
 
     @Mock
+    NotificationTemplateRepository templateRepository;
+
+    @Mock
+    EnrollmentRepository enrollmentRepository;
+
+    @Mock
     ApplicationEventPublisher events;
 
     SmsProperties smsProperties = new SmsProperties();
@@ -71,7 +80,7 @@ class NotificationServiceTest {
         institutionProperties.setName("আদর্শ উচ্চ বিদ্যালয়");
         service = new NotificationService(
                 repository, studentGuardianRepository, smsSender, events, auditService,
-                smsProperties, institutionProperties);
+                smsProperties, institutionProperties, templateRepository, enrollmentRepository);
     }
 
     private Student student() {
@@ -293,5 +302,47 @@ class NotificationServiceTest {
         org.junit.jupiter.api.Assertions.assertNull(response.studentId());
         assertEquals("01700000000", response.phone());
         assertEquals(NotificationType.ANNOUNCEMENT, response.type());
+    }
+
+    /** CUS-01: টেমপ্লেট থাকলে absence SMS-এ সেটার body ব্যবহার হয়। */
+    @Test
+    void absenceMessageUsesTemplateWhenPresent() {
+        Student s = student();
+        StudentGuardian link = new StudentGuardian();
+        link.setStudent(s);
+        link.setGuardian(guardian());
+        when(studentGuardianRepository.findAllWithGuardian(100L)).thenReturn(List.of(link));
+        NotificationTemplate template = new NotificationTemplate();
+        template.setCode("ABSENCE_ALERT_BN");
+        template.setActive(true);
+        template.setTemplateBody("টেমপ্লেট বার্তা: {student_name} ({student_code}) — {date}");
+        when(templateRepository.findByCode("ABSENCE_ALERT_BN")).thenReturn(Optional.of(template));
+
+        service.queueAbsence(s, date);
+
+        ArgumentCaptor<NotificationLog> captor = ArgumentCaptor.forClass(NotificationLog.class);
+        verify(repository).save(captor.capture());
+        assertEquals("টেমপ্লেট বার্তা: Rahim Uddin (2026-00001) — " + date, captor.getValue().getMessage());
+    }
+
+    /** CUS-01: টেমপ্লেট নিষ্ক্রিয় হলে আগের কোডে লেখা বার্তাই যায়। */
+    @Test
+    void inactiveTemplateFallsBackToDefaultMessage() {
+        Student s = student();
+        StudentGuardian link = new StudentGuardian();
+        link.setStudent(s);
+        link.setGuardian(guardian());
+        when(studentGuardianRepository.findAllWithGuardian(100L)).thenReturn(List.of(link));
+        NotificationTemplate template = new NotificationTemplate();
+        template.setCode("ABSENCE_ALERT_BN");
+        template.setActive(false);
+        template.setTemplateBody("ব্যবহার হবে না {student_name}");
+        when(templateRepository.findByCode("ABSENCE_ALERT_BN")).thenReturn(Optional.of(template));
+
+        service.queueAbsence(s, date);
+
+        ArgumentCaptor<NotificationLog> captor = ArgumentCaptor.forClass(NotificationLog.class);
+        verify(repository).save(captor.capture());
+        assertTrue(captor.getValue().getMessage().contains("অনুপস্থিত"));
     }
 }

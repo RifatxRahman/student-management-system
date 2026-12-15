@@ -5,22 +5,29 @@ import com.sms.studentmanagement.config.SmsProperties;
 import com.sms.studentmanagement.dto.NotificationDtos.DispatchResult;
 import com.sms.studentmanagement.dto.NotificationDtos.NotificationResponse;
 import com.sms.studentmanagement.dto.PageResponse;
+import com.sms.studentmanagement.entity.Enrollment;
+import com.sms.studentmanagement.entity.EnrollmentStatus;
 import com.sms.studentmanagement.entity.FeePayment;
 import com.sms.studentmanagement.entity.Guardian;
 import com.sms.studentmanagement.entity.NotificationLog;
 import com.sms.studentmanagement.entity.NotificationStatus;
+import com.sms.studentmanagement.entity.NotificationTemplate;
 import com.sms.studentmanagement.entity.NotificationType;
 import com.sms.studentmanagement.entity.Student;
 import com.sms.studentmanagement.entity.StudentGuardian;
 import com.sms.studentmanagement.exception.ApiException;
 import com.sms.studentmanagement.exception.NotFoundException;
+import com.sms.studentmanagement.repository.EnrollmentRepository;
 import com.sms.studentmanagement.repository.NotificationLogRepository;
+import com.sms.studentmanagement.repository.NotificationTemplateRepository;
 import com.sms.studentmanagement.repository.StudentGuardianRepository;
 import com.sms.studentmanagement.util.SmsCalculator;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,6 +57,8 @@ public class NotificationService {
     private final AuditService auditService;
     private final SmsProperties smsProperties;
     private final InstitutionProperties institutionProperties;
+    private final NotificationTemplateRepository templateRepository;
+    private final EnrollmentRepository enrollmentRepository;
 
     // ---------- জমা করা (হাজিরা থেকে ডাকা হয়) ----------
 
@@ -68,7 +77,15 @@ public class NotificationService {
 
         String lang = smsProperties.getDefaultLanguage();
         String schoolName = institutionProperties.getName();
-        String message = buildAbsenceMessage(schoolName, student, date, lang);
+        // CUS-01: আগে বার্তা কোডে লেখা ছিল; এখন টেমপ্লেট থাকলে সেটাই ব্যবহার হয়
+        Map<String, String> values = new LinkedHashMap<>();
+        values.put("school_name", schoolName);
+        values.put("student_name", student.getFullName());
+        values.put("student_code", student.getStudentCode());
+        values.put("class_name", currentClassName(student));
+        values.put("date", String.valueOf(date));
+        String code = "EN".equalsIgnoreCase(lang) ? "ABSENCE_ALERT_EN" : "ABSENCE_ALERT_BN";
+        String message = renderTemplate(code, values, buildAbsenceMessage(schoolName, student, date, lang));
         int parts = SmsCalculator.calculateParts(message);
 
         NotificationLog logEntry = new NotificationLog();
@@ -83,6 +100,33 @@ public class NotificationService {
         logEntry.setStatus(NotificationStatus.PENDING);
         logEntry.setAttempts(0);
         repository.save(logEntry);
+    }
+
+    /**
+     * CUS-01: টেমপ্লেট (`notification_templates`) থাকলে তার body-তে `{placeholder}` বসিয়ে বার্তা বানায়।
+     * টেমপ্লেট না থাকলে বা নিষ্ক্রিয় হলে কোডে লেখা ডিফল্ট বার্তাই ফেরে, তাই কিছু ভাঙে না।
+     */
+    private String renderTemplate(String code, Map<String, String> values, String fallback) {
+        NotificationTemplate template = templateRepository.findByCode(code).orElse(null);
+        if (template == null || !template.isActive()
+                || template.getTemplateBody() == null || template.getTemplateBody().isBlank()) {
+            return fallback;
+        }
+        String body = template.getTemplateBody();
+        for (Map.Entry<String, String> entry : values.entrySet()) {
+            body = body.replace("{" + entry.getKey() + "}", entry.getValue() == null ? "" : entry.getValue());
+        }
+        return body;
+    }
+
+    /** শিক্ষার্থীর চলমান ভর্তি থেকে শ্রেণির নাম; না পেলে খালি স্ট্রিং। */
+    private String currentClassName(Student student) {
+        for (Enrollment e : enrollmentRepository.findAllByStudent(student.getId())) {
+            if (e.getStatus() == EnrollmentStatus.ACTIVE && e.getSchoolClass() != null) {
+                return e.getSchoolClass().getName();
+            }
+        }
+        return "";
     }
 
     private String buildAbsenceMessage(String schoolName, Student student, LocalDate date, String lang) {
@@ -130,7 +174,7 @@ public class NotificationService {
         String cleanDue = remainingDue != null
                 ? remainingDue.stripTrailingZeros().toPlainString() : "0";
 
-        String message = String.format(
+        String defaultMessage = String.format(
                 "[%s] প্রিয় অভিভাবক, আপনার সন্তান %s (%s)-এর ৳%s ফি সফলভাবে গ্রহণ করা হয়েছে। রসিদ নং: %s। অবশিষ্ট বকেয়া: ৳%s। ধন্যবাদ।",
                 schoolName,
                 student.getFullName(),
@@ -139,6 +183,17 @@ public class NotificationService {
                 payment.getReceiptNumber(),
                 cleanDue
         );
+        // CUS-01: PAYMENT_RECEIPT_BN টেমপ্লেট থাকলে সেটাই ব্যবহার হয়
+        Map<String, String> values = new LinkedHashMap<>();
+        values.put("school_name", schoolName);
+        values.put("student_name", student.getFullName());
+        values.put("student_code", student.getStudentCode());
+        values.put("class_name", className);
+        values.put("amount", cleanAmount);
+        values.put("receipt_no", payment.getReceiptNumber());
+        values.put("due_amount", cleanDue);
+        values.put("date", String.valueOf(LocalDate.now()));
+        String message = renderTemplate("PAYMENT_RECEIPT_BN", values, defaultMessage);
 
         int parts = SmsCalculator.calculateParts(message);
         String lang = SmsCalculator.isUnicode(message) ? "BN" : "EN";
