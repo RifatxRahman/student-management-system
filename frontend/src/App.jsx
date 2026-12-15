@@ -40,6 +40,7 @@ const DueListPage = lazy(() => import('./pages/DueListPage.jsx'))
 const FeeReceiptPage = lazy(() => import('./pages/FeeReceiptPage.jsx'))
 const HeadmasterMonitoringPage = lazy(() => import('./pages/HeadmasterMonitoringPage.jsx'))
 const InstitutionSettingsPage = lazy(() => import('./pages/InstitutionSettingsPage.jsx'))
+const SmsSettingsPage = lazy(() => import('./pages/SmsSettingsPage.jsx'))
 const PhotoHealthPage = lazy(() => import('./pages/PhotoHealthPage.jsx'))
 const ReportsPage = lazy(() => import('./pages/ReportsPage.jsx'))
 const ResultSummaryPage = lazy(() => import('./pages/ResultSummaryPage.jsx'))
@@ -467,6 +468,14 @@ export default function App() {
           element={
             <Only roles={ADMIN}>
               <InstitutionSettingsPage />
+            </Only>
+          }
+        />
+        <Route
+          path="settings/sms"
+          element={
+            <Only roles={ADMIN}>
+              <SmsSettingsPage />
             </Only>
           }
         />
