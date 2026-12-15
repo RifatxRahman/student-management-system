@@ -51,6 +51,15 @@ const COLOR_PRESETS = [
   { hex: '#374151', label: 'স্লেট' },
 ]
 
+const APP_THEME_PRESETS = [
+  { hex: '', label: 'ডিফল্ট', note: 'সবুজ' },
+  { hex: '#0C7075', label: 'টিল', note: '#0C7075' },
+  { hex: '#1E3A8A', label: 'নেভি ব্লু', note: '#1E3A8A' },
+  { hex: '#0E3B2E', label: 'বটল গ্রিন', note: '#0E3B2E' },
+  { hex: '#B45309', label: 'গোল্ড', note: '#B45309' },
+  { hex: '#7C2D12', label: 'মেরুন', note: '#7C2D12' },
+]
+
 const SAMPLE_GRADE_SCALE = [
   { fromPercent: 80, toPercent: 100, toInclusive: true, grade: 'A+', gradePoint: 5 },
   { fromPercent: 70, toPercent: 79, toInclusive: true, grade: 'A', gradePoint: 4 },
@@ -189,6 +198,7 @@ function emptyInstForm(inst) {
     defaultShift: inst?.defaultShift ?? 'দিবা',
     headTitleBn: inst?.headTitleBn ?? 'প্রধান শিক্ষক / অধ্যক্ষ',
     headTitleEn: inst?.headTitleEn ?? 'Principal / Headmaster',
+    themeColor: inst?.themeColor ?? '',
     defaultInstitution: inst?.defaultInstitution ?? false,
     active: inst?.active ?? true,
   }
@@ -272,6 +282,16 @@ function InstitutionFormModal({ initial, onSaved, onClose }) {
           <TextField label="ডিফল্ট শিফট (Shift)" value={form.defaultShift} onChange={(e) => set('defaultShift', e.target.value)} />
           <TextField label="প্রতিষ্ঠান প্রধান (বাংলা পদবী)" value={form.headTitleBn} onChange={(e) => set('headTitleBn', e.target.value)} />
           <TextField label="Head Title (English)" value={form.headTitleEn} onChange={(e) => set('headTitleEn', e.target.value)} />
+          <SelectField
+            label="অ্যাপের থিম রঙ (Theme colour)"
+            hint="সেভ করার পর পাতা রিফ্রেশ করলে পুরো অ্যাপে এই রঙ দেখাবে"
+            value={form.themeColor}
+            onChange={(e) => set('themeColor', e.target.value)}
+            options={APP_THEME_PRESETS.map((c) => ({
+              value: c.hex,
+              label: c.hex ? `${c.label} — ${c.hex}` : `${c.label} (${c.note})`,
+            }))}
+          />
         </div>
 
         <label className="flex items-center gap-2 text-sm text-primary pt-1">

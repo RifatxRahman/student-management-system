@@ -5,6 +5,7 @@ import com.sms.studentmanagement.entity.DocumentType;
 import com.sms.studentmanagement.entity.Institution;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public final class InstitutionDtos {
@@ -28,6 +29,8 @@ public final class InstitutionDtos {
             @Size(max = 40) String defaultShift,
             @Size(max = 80) String headTitleBn,
             @Size(max = 80) String headTitleEn,
+            @Pattern(regexp = "^#[0-9A-Fa-f]{6}$", message = "থিম রঙ #RRGGBB ফরম্যাটে দিন")
+            String themeColor,
             boolean defaultInstitution,
             boolean active) {
     }
@@ -49,6 +52,7 @@ public final class InstitutionDtos {
             String defaultShift,
             String headTitleBn,
             String headTitleEn,
+            String themeColor,
             boolean hasLogo,
             boolean hasWatermark,
             boolean hasSignature,
@@ -74,6 +78,7 @@ public final class InstitutionDtos {
                     i.getDefaultShift(),
                     i.getHeadTitleBn(),
                     i.getHeadTitleEn(),
+                    i.getThemeColor(),
                     i.getLogoPath() != null && !i.getLogoPath().isBlank(),
                     i.getWatermarkPath() != null && !i.getWatermarkPath().isBlank(),
                     i.getSignaturePath() != null && !i.getSignaturePath().isBlank(),

@@ -162,6 +162,8 @@ public class InstitutionService {
                 ? req.headTitleBn().trim() : "প্রধান শিক্ষক / অধ্যক্ষ");
         inst.setHeadTitleEn(req.headTitleEn() != null && !req.headTitleEn().isBlank()
                 ? req.headTitleEn().trim() : "Principal / Headmaster");
+        inst.setThemeColor(req.themeColor() == null || req.themeColor().isBlank()
+                ? null : req.themeColor().trim().toUpperCase(Locale.ROOT));
         inst.setDefaultInstitution(req.defaultInstitution());
         inst.setActive(req.active());
     }

@@ -66,6 +66,10 @@ public class Institution extends BaseEntity {
     @Column(name = "head_title_en", nullable = false, length = 80)
     private String headTitleEn = "Principal / Headmaster";
 
+    /** CUS-02: অ্যাপের থিম রঙ (#RRGGBB); খালি হলে সিস্টেমের ডিফল্ট রঙ। */
+    @Column(length = 7)
+    private String themeColor;
+
     @Column(name = "logo_path", length = 255)
     private String logoPath;
 

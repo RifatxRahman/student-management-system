@@ -74,6 +74,7 @@ class InstitutionServiceTest {
                 "প্রভাতী",
                 "প্রধান শিক্ষক",
                 "Headmaster",
+                null,
                 true,
                 true);
 
@@ -88,7 +89,7 @@ class InstitutionServiceTest {
         when(institutionRepository.existsByCodeIgnoreCase("MAIN")).thenReturn(true);
         InstitutionRequest req = new InstitutionRequest(
                 "main", "School", null, null, null, null, null, null, null, null,
-                "SCHOOL", "বাংলা", "দিবা", "প্রধান শিক্ষক", "Principal", false, true);
+                "SCHOOL", "বাংলা", "দিবা", "প্রধান শিক্ষক", "Principal", null, false, true);
 
         assertThrows(ApiException.class, () -> service.create(req));
     }
