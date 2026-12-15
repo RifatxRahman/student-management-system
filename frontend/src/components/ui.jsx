@@ -1,4 +1,7 @@
-import { useEffect, useId } from 'react'
+import { useEffect, useId, useRef } from 'react'
+import { reloadAllQueries } from '../hooks/useQuery.js'
+
+const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
 
 export function Spinner({ size = 'md' }) {
   const sizes = { sm: 'h-4 w-4', md: 'h-5 w-5', lg: 'h-8 w-8' }
@@ -203,10 +206,43 @@ export function SelectField({ label, error, options, children, className = '', .
 }
 
 export function Modal({ title, onClose, dismissible = true, children }) {
+  const dialogRef = useRef(null)
+  const titleId = useId()
+
+  // UX-04: খোলার সময় focus ডায়ালগের ভিতরে যায়, বন্ধ হলে আগের জায়গায় ফেরে
   useEffect(() => {
-    if (!dismissible) return undefined
+    const previous = document.activeElement
+    const node = dialogRef.current
+    const first = node ? node.querySelector(FOCUSABLE) : null
+    if (first) first.focus()
+    return () => {
+      if (previous && typeof previous.focus === 'function') previous.focus()
+    }
+  }, [])
+
+  useEffect(() => {
     const onKey = (event) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape' && dismissible) {
+        onClose()
+        return
+      }
+      // UX-04: Tab চাপলে focus ডায়ালগের ভিতরেই ঘুরতে থাকে
+      if (event.key !== 'Tab') return
+      const node = dialogRef.current
+      if (!node) return
+      const focusables = Array.from(node.querySelectorAll(FOCUSABLE)).filter(
+        (el) => !el.disabled && el.offsetParent !== null,
+      )
+      if (focusables.length === 0) return
+      const first = focusables[0]
+      const last = focusables[focusables.length - 1]
+      if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -218,14 +254,17 @@ export function Modal({ title, onClose, dismissible = true, children }) {
       onMouseDown={dismissible ? onClose : undefined}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-labelledby={titleId}
         className="w-full max-w-md bg-surface border border-hairline rounded-xl p-6 shadow-lg transition-all"
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="pb-3 border-b border-hairline">
-          <h2 className="text-lg font-bold text-primary font-display">{title}</h2>
+          <h2 id={titleId} className="text-lg font-bold text-primary font-display">
+            {title}
+          </h2>
         </div>
         <div className="mt-4">{children}</div>
       </div>
@@ -282,7 +321,17 @@ export function LoadState({ loading, error, children }) {
     )
   }
   if (error) {
-    return <Alert>{error.message}</Alert>
+    // UX-04: ব্যর্থ হলে শুধু লাল লেখা নয় — আবার চেষ্টা করার বোতামও থাকে
+    return (
+      <div className="space-y-3">
+        <Alert>{error.message}</Alert>
+        <div className="flex justify-center">
+          <Button variant="secondary" size="sm" onClick={reloadAllQueries}>
+            আবার চেষ্টা করুন
+          </Button>
+        </div>
+      </div>
+    )
   }
   return children
 }
