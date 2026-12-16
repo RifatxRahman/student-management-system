@@ -86,25 +86,10 @@ public class AttendanceCalendar {
 
     /** [from, to] সময়ে সাপ্তাহিক ছুটি, Admin-এর দেওয়া ছুটি ও ক্যালেন্ডারের ছুটির ইভেন্ট বাদ দিয়ে কত দিন কর্মদিবস। */
     public long workingDays(LocalDate from, LocalDate to) {
-        Set<LocalDate> holidays = new HashSet<>();
-        for (Holiday h : holidayRepository.findByHolidayDateBetweenOrderByHolidayDate(from, to)) {
-            holidays.add(h.getHolidayDate());
-        }
-        if (academicEventRepository != null) {
-            for (AcademicEvent event : academicEventRepository.findInRangeWithSession(from, to)) {
-                if (event.isHoliday()) {
-                    LocalDate start = event.getStartDate().isBefore(from) ? from : event.getStartDate();
-                    LocalDate end = event.getEndDate().isAfter(to) ? to : event.getEndDate();
-                    for (LocalDate d = start; !d.isAfter(end); d = d.plusDays(1)) {
-                        holidays.add(d);
-                    }
-                }
-            }
-        }
+        Set<LocalDate> closed = closedDays(from, to);
         long count = 0;
         for (LocalDate day = from; !day.isAfter(to); day = day.plusDays(1)) {
-            boolean weeklyOff = properties.getWeeklyOffDays().contains(day.getDayOfWeek());
-            if (!weeklyOff && !holidays.contains(day)) {
+            if (!closed.contains(day)) {
                 count++;
             }
         }

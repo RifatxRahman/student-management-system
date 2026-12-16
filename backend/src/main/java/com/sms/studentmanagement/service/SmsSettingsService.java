@@ -8,7 +8,6 @@ import com.sms.studentmanagement.dto.SmsSettingsDtos.TestSendResponse;
 import com.sms.studentmanagement.entity.SmsSetting;
 import com.sms.studentmanagement.exception.ApiException;
 import com.sms.studentmanagement.repository.SmsSettingRepository;
-import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.Locale;

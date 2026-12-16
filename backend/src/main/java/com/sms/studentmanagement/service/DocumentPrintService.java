@@ -73,7 +73,6 @@ import com.sms.studentmanagement.repository.SchoolClassRepository;
 import com.sms.studentmanagement.repository.SectionRepository;
 import com.sms.studentmanagement.repository.StudentGuardianRepository;
 import com.sms.studentmanagement.repository.StudentRepository;
-import com.sms.studentmanagement.repository.TeacherAssignmentRepository;
 import com.sms.studentmanagement.repository.TeacherAttendanceRepository;
 import com.sms.studentmanagement.repository.TeacherRepository;
 import com.sms.studentmanagement.security.Actor;
@@ -127,7 +126,6 @@ public class DocumentPrintService {
     private final EnrollmentRepository enrollmentRepository;
     private final SectionRepository sectionRepository;
     private final AttendanceRepository attendanceRepository;
-    private final TeacherAssignmentRepository assignmentRepository;
     private final InvoiceRepository invoiceRepository;
     private final FeePaymentRepository feePaymentRepository;
     private final TeacherRepository teacherRepository;

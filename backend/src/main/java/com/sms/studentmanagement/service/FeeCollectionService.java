@@ -22,7 +22,6 @@ import com.sms.studentmanagement.entity.Invoice;
 import com.sms.studentmanagement.entity.InvoiceItem;
 import com.sms.studentmanagement.entity.InvoiceStatus;
 import com.sms.studentmanagement.entity.SchoolClass;
-import com.sms.studentmanagement.entity.Section;
 import com.sms.studentmanagement.entity.Student;
 import com.sms.studentmanagement.entity.StudentWaiver;
 import com.sms.studentmanagement.entity.WaiverType;
@@ -49,8 +48,6 @@ import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -58,9 +55,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class FeeCollectionService {
-
-    /** PERF-02: এক পাতায় সর্বোচ্চ কত ইনভয়েস পাঠানো যায়। */
-    private static final int MAX_PAGE_SIZE = 200;
 
     private final StudentWaiverRepository waiverRepository;
     private final InvoiceRepository invoiceRepository;
@@ -102,13 +96,13 @@ public class FeeCollectionService {
 
     // ==================== 1. Student Waiver Operations ====================
 
-    @Transactional(readOnly = true)
     /** PERF-02: ওয়েভার তালিকা পাতা ভাগে। ডিফল্ট ৫০টি, সর্বোচ্চ ২০০টি। */
+    @Transactional(readOnly = true)
     public PageResponse<StudentWaiverResponse> searchWaiverPage(
             Long studentId, Long sessionId, int page, int size) {
         boolean activeOnly = studentId != null && sessionId != null;
-        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE));
-        Page<StudentWaiver> result = waiverRepository.searchPage(studentId, sessionId, activeOnly, pageable);
+        Page<StudentWaiver> result = waiverRepository.searchPage(
+                studentId, sessionId, activeOnly, PageResponse.pageable(page, size));
         return PageResponse.of(result, result.stream().map(StudentWaiverResponse::from).toList());
     }
 
@@ -492,10 +486,8 @@ public class FeeCollectionService {
     public PageResponse<InvoiceResponse> searchInvoicePage(
             Long sessionId, Long classId, Long sectionId, Long studentId, InvoiceStatus status,
             String billingMonth, int page, int size) {
-        int safePage = Math.max(page, 0);
-        int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
         Page<Invoice> result = invoiceRepository.searchInvoicePage(sessionId, classId, sectionId,
-                studentId, status, billingMonth, PageRequest.of(safePage, safeSize));
+                studentId, status, billingMonth, PageResponse.pageable(page, size));
         List<InvoiceResponse> items = new ArrayList<>();
         for (Invoice invoice : result.getContent()) {
             items.add(InvoiceResponse.from(invoice));

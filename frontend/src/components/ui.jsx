@@ -165,9 +165,11 @@ export function TextField({ label, error, hint, className = '', ...props }) {
   )
 }
 
-export function SelectField({ label, error, options, children, className = '', ...props }) {
+export function SelectField({ label, error, hint, options, children, className = '', ...props }) {
   const id = useId()
+  const hintId = `${id}-hint`
   const errorId = `${id}-error`
+  const describedBy = error ? errorId : hint ? hintId : undefined
 
   return (
     <div>
@@ -178,7 +180,7 @@ export function SelectField({ label, error, options, children, className = '', .
       )}
       <select
         id={id}
-        aria-describedby={error ? errorId : undefined}
+        aria-describedby={describedBy}
         aria-invalid={Boolean(error)}
         className={`block w-full min-h-10 rounded-[7px] border bg-surface px-3 py-2 text-sm text-primary outline-none transition duration-150 focus:border-[var(--accent)] focus-ring ${
           error ? 'border-status-bad' : 'border-hairline'
@@ -193,6 +195,11 @@ export function SelectField({ label, error, options, children, className = '', .
             ))
           : children}
       </select>
+      {hint && !error && (
+        <p id={hintId} className="mt-1 text-xs text-muted">
+          {hint}
+        </p>
+      )}
       {error && (
         <p id={errorId} role="alert" className="mt-1.5 flex items-center gap-1 text-xs text-primary font-medium">
           <svg className="h-3.5 w-3.5 shrink-0 text-status-bad" fill="none" viewBox="0 0 24 24" stroke="currentColor">

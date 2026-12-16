@@ -14,7 +14,6 @@ import com.sms.studentmanagement.entity.StudentStatus;
 import com.sms.studentmanagement.service.EnrollmentService;
 import com.sms.studentmanagement.service.StudentService;
 import jakarta.validation.Valid;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;

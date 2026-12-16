@@ -10,7 +10,6 @@ import com.sms.studentmanagement.entity.CertificateType;
 import com.sms.studentmanagement.service.CertificateService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;

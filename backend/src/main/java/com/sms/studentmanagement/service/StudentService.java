@@ -264,11 +264,10 @@ public class StudentService {
         return toDetail(student);
     }
 
-    @Transactional(readOnly = true)
     /** DB-03: শুধু admin-এর জন্য — মোছা শিক্ষার্থীর তালিকা (soft-deleted সারি সহ)। */
+    @Transactional(readOnly = true)
     public PageResponse<StudentSummary> listDeletedForAdmin(int page, int size) {
-        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 200));
-        Page<Student> result = studentRepository.findDeletedPageForAdmin(pageable);
+        Page<Student> result = studentRepository.findDeletedPageForAdmin(PageResponse.pageable(page, size));
         return PageResponse.of(result, result.stream().map(s -> toSummary(s, null, null)).toList());
     }
 

@@ -42,8 +42,6 @@ import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.json.JsonParserFactory;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,8 +54,6 @@ public class CertificateService {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     /** অটো সিরিয়ালের ফরম্যাট, যেমন TM-2026-0007। */
-    /** PERF-02: সনদের রেজিস্ট্রিতে এক পাতায় সর্বোচ্চ কত সারি। */
-    private static final int MAX_PAGE_SIZE = 200;
     private static final Pattern SERIAL_PATTERN = Pattern.compile("^([A-Z]{2}-[0-9]{4})-([0-9]{1,9})$");
 
     private final IssuedCertificateRepository certificateRepository;
@@ -281,8 +277,8 @@ public class CertificateService {
     public PageResponse<CertificateSummary> list(
             Long studentId, CertificateType certType, String q, int page, int size) {
         String query = SearchTerms.clean(q);
-        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE));
-        Page<IssuedCertificate> result = certificateRepository.searchPage(studentId, certType, query, pageable);
+        Page<IssuedCertificate> result = certificateRepository.searchPage(
+                studentId, certType, query, PageResponse.pageable(page, size));
         return PageResponse.of(result, result.stream().map(CertificateSummary::from).toList());
     }
 

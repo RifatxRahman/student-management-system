@@ -4,7 +4,6 @@ import com.sms.studentmanagement.entity.EnrollmentStatus;
 import com.sms.studentmanagement.entity.Gender;
 import com.sms.studentmanagement.entity.Student;
 import com.sms.studentmanagement.entity.StudentStatus;
-import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
