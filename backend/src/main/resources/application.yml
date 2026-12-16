@@ -3,6 +3,9 @@ spring:
     name: studentmanagement
   profiles:
     default: dev
+  config:
+    # লোকাল IDE/dev run-এ repo root-এর `.env` থেকে DB/সিক্রেট পড়া হয় (ফাইল না থাকলে উপেক্ষা করা হয়)।
+    import: optional:file:./.env[.properties],optional:file:../.env[.properties]
   datasource:
     url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:sms_db}?useUnicode=true&characterEncoding=utf8&allowPublicKeyRetrieval=true&useSSL=false
     username: ${DB_USER}
