@@ -10,7 +10,6 @@ import com.sms.studentmanagement.dto.ResultDtos.ResultPreview;
 import com.sms.studentmanagement.dto.ResultDtos.ResultRow;
 import com.sms.studentmanagement.dto.ResultDtos.ResultSubjectRow;
 import com.sms.studentmanagement.dto.ResultDtos.SubjectAnalysisRow;
-import com.sms.studentmanagement.entity.AcademicSession;
 import com.sms.studentmanagement.entity.ClassSubject;
 import com.sms.studentmanagement.entity.Enrollment;
 import com.sms.studentmanagement.entity.EnrollmentStatus;

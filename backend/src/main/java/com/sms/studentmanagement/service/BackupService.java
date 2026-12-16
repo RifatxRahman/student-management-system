@@ -33,6 +33,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.json.JsonParserFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -45,6 +47,8 @@ import tools.jackson.databind.ObjectMapper;
 @Service
 @RequiredArgsConstructor
 public class BackupService {
+
+    private static final Logger log = LoggerFactory.getLogger(BackupService.class);
 
     private final InstitutionRepository institutionRepository;
     private final DocumentTemplateRepository templateRepository;
@@ -273,7 +277,8 @@ public class BackupService {
         try {
             temp = plainCopy(file);
         } catch (IOException ex) {
-            return new RestoreResponse(false, dryRun, ex.getMessage(), 0, 0, null);
+            log.warn("Backup restore upload could not be read", ex);
+            return new RestoreResponse(false, dryRun, "আপলোড করা ফাইলটি পড়া যায়নি", 0, 0, null);
         }
 
         try {
