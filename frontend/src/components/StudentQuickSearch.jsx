@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router'
 import { useDebounce } from '../hooks/useDebounce.js'
@@ -9,12 +9,22 @@ import { Button, Modal } from './ui.jsx'
 export default function StudentQuickSearch({ onClose }) {
   const navigate = useNavigate()
   const [term, setTerm] = useState('')
-  const q = useDebounce(term.trim(), 250)
+  const [active, setActive] = useState(-1)
+  const text = term.trim()
+  const q = useDebounce(text, 250)
+  const settled = text === q
   const { data, error, loading } = useQuery(
     q ? `/api/students?size=8&q=${encodeURIComponent(q)}` : null,
   )
-  const items = data?.items ?? []
-  const total = data?.totalElements ?? 0
+  // debounce শেষ হওয়ার আগের পুরনো ফল দেখানো বা খোলা হয় না
+  const ready = settled && !loading
+  const items = ready ? (data?.items ?? []) : []
+  const total = ready ? (data?.totalElements ?? 0) : 0
+  const busy = Boolean(text) && (!settled || loading)
+
+  useEffect(() => {
+    setActive(-1)
+  }, [q])
 
   function openStudent(id) {
     onClose()
@@ -22,18 +32,32 @@ export default function StudentQuickSearch({ onClose }) {
   }
 
   function openAll() {
-    const text = term.trim()
     onClose()
     navigate(text ? `/students?q=${encodeURIComponent(text)}` : '/students')
   }
 
+  function onKeyDown(event) {
+    if (!items.length) return
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      setActive((i) => (i + 1) % items.length)
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      setActive((i) => (i <= 0 ? items.length - 1 : i - 1))
+    }
+  }
+
   function onSubmit(event) {
     event.preventDefault()
+    if (active >= 0 && items[active]) {
+      openStudent(items[active].id)
+      return
+    }
     if (items.length === 1) {
       openStudent(items[0].id)
       return
     }
-    if (term.trim()) openAll()
+    if (text) openAll()
   }
 
   return createPortal(
@@ -44,6 +68,7 @@ export default function StudentQuickSearch({ onClose }) {
           type="search"
           value={term}
           onChange={(event) => setTerm(event.target.value)}
+          onKeyDown={onKeyDown}
           placeholder="নাম, আইডি, রোল বা মোবাইল নম্বর লিখুন..."
           aria-label="শিক্ষার্থী খুঁজুন"
           className="block w-full min-h-10 rounded-[7px] border border-hairline px-3 py-2 text-sm bg-surface text-primary placeholder:text-muted outline-none transition duration-150 focus:border-[var(--accent)] focus-ring"
@@ -51,28 +76,36 @@ export default function StudentQuickSearch({ onClose }) {
       </form>
 
       <p className="mt-1.5 text-xs text-muted">
-        নাম, শিক্ষার্থী আইডি, আইডি নম্বর, রোল নম্বর অথবা নিজের/অভিভাবকের মোবাইল নম্বর দিয়ে খুঁজুন।
+        নাম, শিক্ষার্থী আইডি, রোল নম্বর অথবা নিজের/অভিভাবকের মোবাইল নম্বর — যেকোনো একটি লিখুন।
       </p>
 
-      {q && (
-        <div className="mt-3 max-h-72 overflow-y-auto">
-          {loading && <p className="py-3 text-sm text-muted">খোঁজা হচ্ছে...</p>}
-          {error && (
+      {text && (
+        <div className="mt-3 max-h-72 overflow-y-auto" aria-live="polite">
+          {busy && <p className="py-3 text-sm text-muted">খোঁজা হচ্ছে...</p>}
+          {!busy && error && (
             <p role="alert" className="py-3 text-sm text-primary">
               {error.message || 'খোঁজা যায়নি'}
             </p>
           )}
-          {!loading && !error && items.length === 0 && (
+          {!busy && !error && ready && items.length === 0 && (
             <p className="py-3 text-sm text-muted">কোনো শিক্ষার্থী পাওয়া যায়নি।</p>
           )}
-          {!loading && !error && items.length > 0 && (
+          {ready && !error && items.length > 0 && (
             <ul className="divide-y divide-hairline border-y border-hairline">
-              {items.map((s) => (
+              {items.map((s, index) => (
                 <li key={s.id}>
                   <button
                     type="button"
+                    ref={
+                      index === active
+                        ? (el) => el?.scrollIntoView({ block: 'nearest' })
+                        : undefined
+                    }
+                    onMouseEnter={() => setActive(index)}
                     onClick={() => openStudent(s.id)}
-                    className="w-full px-1 py-2 text-left hover:bg-[var(--surface-hover)] focus-ring rounded-[7px]"
+                    className={`w-full px-2 py-2 text-left rounded-[7px] focus-ring transition-colors ${
+                      index === active ? 'bg-[var(--surface-hover)]' : 'hover:bg-[var(--surface-hover)]'
+                    }`}
                   >
                     <span className="block text-sm font-semibold text-primary">{s.fullName}</span>
                     <span className="block text-xs text-muted mt-0.5">
@@ -91,10 +124,12 @@ export default function StudentQuickSearch({ onClose }) {
 
       <div className="mt-4 flex items-center justify-between gap-2">
         <span className="text-xs text-muted">
-          {q && data ? `মোট ${total} জন` : 'Enter চাপলে সব ফলাফল দেখাবে'}
+          {items.length > 0
+            ? `মোট ${total} জন${total > items.length ? ` · প্রথম ${items.length} জন দেখানো হচ্ছে` : ''}`
+            : '↑↓ দিয়ে বেছে Enter চাপুন'}
         </span>
         <Button type="button" variant="secondary" onClick={openAll}>
-          সব ফলাফল দেখুন
+          {text ? 'সব ফলাফল দেখুন' : 'সব শিক্ষার্থী দেখুন'}
         </Button>
       </div>
     </Modal>,

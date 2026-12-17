@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api, apiBlob } from '../api/client.js'
 import ClassSectionFields from '../components/ClassSectionFields.jsx'
 import StudentBulkImportModal from '../components/StudentBulkImportModal.jsx'
@@ -17,10 +17,12 @@ const EMPTY_FILTERS = { q: '', status: '', gender: '', sessionId: '', classId: '
 
 export default function StudentsPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const [searchParams] = useSearchParams()
+  const urlQ = searchParams.get('q') || ''
   const [filters, setFilters] = useState(() => ({
     ...EMPTY_FILTERS,
-    q: searchParams.get('q') || '',
+    q: urlQ,
   }))
   const [page, setPage] = useState(0)
   const [selectedIds, setSelectedIds] = useState([])
@@ -29,6 +31,12 @@ export default function StudentsPage() {
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [actionErr, setActionErr] = useState('')
   const q = useDebounce(filters.q.trim())
+
+  // একই পাতায় থাকা অবস্থায় quick search থেকে নতুন ?q= এলে ইনপুট সেই মান নেয়
+  useEffect(() => {
+    setFilters((current) => (current.q === urlQ ? current : { ...current, q: urlQ }))
+    setPage(0)
+  }, [urlQ, location.key])
 
   const sessions = useQuery('/api/sessions')
   const activeSession = (sessions.data ?? []).find((s) => s.active)

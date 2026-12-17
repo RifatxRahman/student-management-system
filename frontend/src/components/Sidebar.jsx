@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { NavLink, useNavigate } from 'react-router'
+import { NavLink } from 'react-router'
 import { useAuth } from '../auth/useAuth.js'
 import { useInstitutionName } from '../hooks/useInstitution.js'
 import { useTheme } from '../hooks/useTheme.js'
@@ -408,7 +408,6 @@ export default function Sidebar({ open, onClose, collapsed = false, onToggleColl
   const { user, logout } = useAuth()
   const institutionName = useInstitutionName()
   const { theme, toggleTheme } = useTheme()
-  const navigate = useNavigate()
   const [quickSearchOpen, setQuickSearchOpen] = useState(false)
 
   // সার্বজনীন শর্টকাট: যেকোনো পাতায় Ctrl/Cmd+K চাপলে শিক্ষার্থী খোঁজার বাক্স খোলে

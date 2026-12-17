@@ -80,7 +80,7 @@ public class StudentService {
                 Sort.by("fullName").and(Sort.by("id")));
 
         Page<Student> result = studentRepository.search(
-                status, gender, term, enrolledFilter, effectiveSessionId, classId, sectionId,
+                status, gender, term, phoneTerm(term), enrolledFilter, effectiveSessionId, classId, sectionId,
                 EnrollmentStatus.ACTIVE, pageable);
 
         // পুরো পাতার শিক্ষার্থীদের ভর্তি একসাথে আনা হয় (প্রতিজনের জন্য আলাদা প্রশ্ন নয়)
@@ -102,6 +102,34 @@ public class StudentService {
                 .map(s -> toSummary(s, currentByStudent.get(s.getId()), primaryGuardianByStudent.get(s.getId())))
                 .toList();
         return PageResponse.of(result, items);
+    }
+
+    // "+8801712345678", "017-1234-5678", "৮৮০১৭..." দিলেও সংরক্ষিত "01712345678"-এর সাথে মেলে।
+    // শব্দটা ফোন নম্বরের রূপ না হলে null — তখন শুধু নাম/আইডি/রোল দিয়ে খোঁজা হয়।
+    private static String phoneTerm(String term) {
+        if (term == null) {
+            return null;
+        }
+        StringBuilder digits = new StringBuilder();
+        for (int i = 0; i < term.length(); i++) {
+            char c = term.charAt(i);
+            int d = Character.digit(c, 10);
+            if (d >= 0) {
+                digits.append((char) ('0' + d));
+            } else if (c != '+' && c != ' ' && c != '-' && c != '(' && c != ')') {
+                return null;
+            }
+        }
+        String number = digits.toString();
+        if (number.isEmpty()) {
+            return null;
+        }
+        if (number.startsWith("880")) {
+            number = "0" + number.substring(3);
+        } else if (number.length() == 10 && number.startsWith("1")) {
+            number = "0" + number;
+        }
+        return number;
     }
 
     @Transactional(readOnly = true)

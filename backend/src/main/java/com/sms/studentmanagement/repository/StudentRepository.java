@@ -26,14 +26,14 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
                    or lower(s.fullNameEn) like lower(concat('%', :q, '%'))
                    or s.studentCode like concat(:q, '%')
                    or str(s.id) = :q
-                   or s.phone like concat('%', :q, '%')
-                   or s.fatherPhone like concat('%', :q, '%')
-                   or s.motherPhone like concat('%', :q, '%')
+                   or s.phone like concat('%', :phoneQ, '%')
+                   or s.fatherPhone like concat('%', :phoneQ, '%')
+                   or s.motherPhone like concat('%', :phoneQ, '%')
                    or exists (
                         select 1 from StudentGuardian sg
                         where sg.student = s
-                          and (sg.guardian.phone like concat('%', :q, '%')
-                               or sg.guardian.altPhone like concat('%', :q, '%')))
+                          and (sg.guardian.phone like concat('%', :phoneQ, '%')
+                               or sg.guardian.altPhone like concat('%', :phoneQ, '%')))
                    or exists (
                         select 1 from Enrollment e
                         where e.student = s
@@ -52,6 +52,7 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
             @Param("status") StudentStatus status,
             @Param("gender") Gender gender,
             @Param("q") String q,
+            @Param("phoneQ") String phoneQ,
             @Param("enrolledFilter") boolean enrolledFilter,
             @Param("sessionId") Long sessionId,
             @Param("classId") Long classId,
