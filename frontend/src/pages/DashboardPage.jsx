@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import { useAuth } from '../auth/useAuth.js'
 import { Badge, Card, LoadState, PageHeader } from '../components/ui.jsx'
 import { useQuery } from '../hooks/useQuery.js'
-import { formatDate } from '../utils/format.js'
+import { formatDate, formatInstantDate } from '../utils/format.js'
 import ParentPortalPage from './ParentPortalPage.jsx'
 
 function StatCard({ title, value, subtitle, icon, to }) {
@@ -331,7 +331,7 @@ function StaffDashboard({ user }) {
                       <li key={act.id} className="py-3">
                         <div className="flex items-center justify-between">
                           <Badge tone="gray">{act.action}</Badge>
-                          <span className="text-xs text-muted font-mono">{formatDate(act.createdAt)}</span>
+                          <span className="text-xs text-muted font-mono">{formatInstantDate(act.createdAt)}</span>
                         </div>
                         <p className="mt-1.5 text-xs text-muted line-clamp-2 leading-relaxed">
                           {act.details}
