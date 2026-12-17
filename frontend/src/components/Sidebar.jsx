@@ -457,7 +457,7 @@ export default function Sidebar({ open, onClose, collapsed = false, onToggleColl
       />
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex flex-col bg-sidebar border-r border-hairline text-primary transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform lg:translate-x-0 print:hidden ${
+        className={`fixed inset-y-0 left-0 z-40 flex flex-col bg-sidebar border-r border-hairline text-primary transition-[translate,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform lg:translate-x-0 print:hidden ${
           collapsed ? 'w-[68px]' : 'w-[256px]'
         } ${open ? 'translate-x-0' : '-translate-x-full'}`}
       >
