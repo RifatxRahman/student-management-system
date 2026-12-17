@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 
 const KEY = "sms-theme";
 
@@ -26,10 +25,12 @@ export function useTheme() {
   const toggleTheme = useCallback((event) => {
     const root = document.documentElement;
     const nextTheme = theme === "light" ? "dark" : "light";
+    // DOM class সঙ্গে সঙ্গে বদলাই — snapshot নেওয়ার আগেই নতুন থিম ধরা পড়ে।
+    // React state পরে render হয় (class টগল idempotent, তাই কিছু বদলায় না)।
     const apply = () => {
       root.classList.toggle("dark", nextTheme === "dark");
-      flushSync(() => setTheme(nextTheme));
       try { localStorage.setItem(KEY, nextTheme); } catch { /* ignore */ }
+      setTheme(nextTheme);
     };
 
     const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;

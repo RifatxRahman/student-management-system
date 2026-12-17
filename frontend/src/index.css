@@ -343,6 +343,7 @@ select option {
 
 /* Theme toggle: new theme opens as a soft circle from the toggle button (View Transitions).
    পুরনো পাতা স্থির থাকে; নতুন পাতার উপরের animation JS চালায় (useTheme.js)। */
+::view-transition-group(root),
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
