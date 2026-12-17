@@ -12,7 +12,7 @@ import { saveBlob } from '../utils/download.js'
 import { GENDER_OPTIONS, STUDENT_STATUS_OPTIONS, studentStatusInfo } from '../utils/format.js'
 
 const STATUS_FILTER = [{ value: '', label: 'সব অবস্থা' }, ...STUDENT_STATUS_OPTIONS]
-const GENDER_FILTER = [{ value: '', label: 'সব লিঙ্গ' }, ...GENDER_OPTIONS]
+const GENDER_FILTER = [{ value: '', label: 'সব লিঙ্গ' }, ...GENDER_OPTIONS.filter((option) => option.value)]
 const EMPTY_FILTERS = { q: '', status: '', gender: '', sessionId: '', classId: '', sectionId: '' }
 
 export default function StudentsPage() {

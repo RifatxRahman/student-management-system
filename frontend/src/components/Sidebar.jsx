@@ -450,7 +450,7 @@ export default function Sidebar({ open, onClose, collapsed = false, onToggleColl
     <>
       <div
         aria-hidden={!open}
-        className={`fixed inset-0 z-30 bg-black/40 backdrop-blur-[2px] lg:hidden transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`fixed inset-0 z-30 bg-black/40 lg:hidden transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           open ? 'opacity-100' : 'pointer-events-none opacity-0'
         }`}
         onClick={onClose}

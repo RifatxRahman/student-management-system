@@ -364,6 +364,10 @@ select option {
   isolation: isolate;
 }
 
+::view-transition-new(root) {
+  will-change: clip-path;
+}
+
 /* Fallback for browsers without View Transitions: animated color cross-fade */
 html.theme-anim,
 html.theme-anim *,

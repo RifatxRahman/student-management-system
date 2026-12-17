@@ -274,7 +274,7 @@ export function Modal({ title, onClose, dismissible = true, children }) {
 
   return (
     <div
-      className={`${closing ? 'sms-overlay-leave' : 'sms-overlay-enter'} fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-[2px] p-4`}
+      className={`${closing ? 'sms-overlay-leave' : 'sms-overlay-enter'} fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4`}
       onMouseDown={dismissible ? requestClose : undefined}
     >
       <div
