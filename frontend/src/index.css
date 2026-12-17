@@ -317,6 +317,43 @@ select option {
   will-change: transform, opacity;
 }
 
+@keyframes sms-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes sms-pop-out {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.98); }
+}
+
+@utility sms-overlay-leave {
+  animation: sms-fade-out 0.18s cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
+
+@utility sms-modal-leave {
+  animation: sms-pop-out 0.18s cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
+
+@utility sms-page-enter {
+  animation: sms-rise-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Theme toggle: briefly cross-fade all colors */
+html.theme-anim,
+html.theme-anim *,
+html.theme-anim *::before,
+html.theme-anim *::after {
+  transition: background-color 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    fill 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    stroke 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.32s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
@@ -335,6 +372,7 @@ select option {
 .sidebar-scroll::-webkit-scrollbar-thumb {
   background: var(--border-hairline);
   border-radius: 9999px;
+  transition: background-color 0.2s ease;
 }
 .sidebar-scroll:hover::-webkit-scrollbar-thumb {
   background: var(--border-strong);

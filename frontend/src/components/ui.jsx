@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { reloadAllQueries } from '../hooks/useQuery.js'
 
 const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
@@ -215,6 +215,23 @@ export function SelectField({ label, error, hint, options, children, className =
 export function Modal({ title, onClose, dismissible = true, children }) {
   const dialogRef = useRef(null)
   const titleId = useId()
+  const [closing, setClosing] = useState(false)
+  const closingRef = useRef(false)
+  const closeTimer = useRef(null)
+  const onCloseRef = useRef(onClose)
+  useEffect(() => {
+    onCloseRef.current = onClose
+  })
+
+  // বন্ধ হওয়ার আগে ছোট exit animation চালাই, তারপর আসল onClose
+  const requestClose = useCallback(() => {
+    if (closingRef.current) return
+    closingRef.current = true
+    setClosing(true)
+    closeTimer.current = window.setTimeout(() => onCloseRef.current?.(), 180)
+  }, [])
+
+  useEffect(() => () => window.clearTimeout(closeTimer.current), [])
 
   // UX-04: খোলার সময় focus ডায়ালগের ভিতরে যায়, বন্ধ হলে আগের জায়গায় ফেরে
   useEffect(() => {
@@ -230,7 +247,7 @@ export function Modal({ title, onClose, dismissible = true, children }) {
   useEffect(() => {
     const onKey = (event) => {
       if (event.key === 'Escape' && dismissible) {
-        onClose()
+        requestClose()
         return
       }
       // UX-04: Tab চাপলে focus ডায়ালগের ভিতরেই ঘুরতে থাকে
@@ -253,19 +270,19 @@ export function Modal({ title, onClose, dismissible = true, children }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [dismissible, onClose])
+  }, [dismissible, requestClose])
 
   return (
     <div
-      className="sms-overlay-enter fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-[2px] p-4"
-      onMouseDown={dismissible ? onClose : undefined}
+      className={`${closing ? 'sms-overlay-leave' : 'sms-overlay-enter'} fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-[2px] p-4`}
+      onMouseDown={dismissible ? requestClose : undefined}
     >
       <div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="sms-modal-enter w-full max-w-md bg-surface border border-hairline rounded-xl p-6 shadow-lg"
+        className={`${closing ? 'sms-modal-leave' : 'sms-modal-enter'} w-full max-w-md bg-surface border border-hairline rounded-xl p-6 shadow-lg`}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="pb-3 border-b border-hairline">

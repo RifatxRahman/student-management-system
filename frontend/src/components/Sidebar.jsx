@@ -448,15 +448,16 @@ export default function Sidebar({ open, onClose, collapsed = false, onToggleColl
 
   return (
     <>
-      {open && (
-        <div
-          className="sms-overlay-enter fixed inset-0 z-30 bg-black/40 backdrop-blur-[2px] lg:hidden"
-          onClick={onClose}
-        />
-      )}
+      <div
+        aria-hidden={!open}
+        className={`fixed inset-0 z-30 bg-black/40 backdrop-blur-[2px] lg:hidden transition-opacity duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          open ? 'opacity-100' : 'pointer-events-none opacity-0'
+        }`}
+        onClick={onClose}
+      />
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex flex-col bg-sidebar border-r border-hairline text-primary transition-[transform,width] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform lg:translate-x-0 print:hidden ${
+        className={`fixed inset-y-0 left-0 z-40 flex flex-col bg-sidebar border-r border-hairline text-primary transition-[transform,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform lg:translate-x-0 print:hidden ${
           collapsed ? 'w-[68px]' : 'w-[256px]'
         } ${open ? 'translate-x-0' : '-translate-x-full'}`}
       >
