@@ -75,7 +75,7 @@ function AttendanceChart({ data }) {
                 {hasData ? (
                   <div
                     style={{ height: `${heightPercent}%` }}
-                    className={`w-full rounded-t transition-all duration-300 ${
+                    className={`w-full rounded-t transition-[height] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                       isGood ? 'bg-primary' : 'bg-primary/40'
                     }`}
                   />

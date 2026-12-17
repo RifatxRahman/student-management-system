@@ -450,13 +450,13 @@ export default function Sidebar({ open, onClose, collapsed = false, onToggleColl
     <>
       {open && (
         <div
-          className="fixed inset-0 z-30 bg-black/40 backdrop-blur-[2px] lg:hidden transition-opacity"
+          className="sms-overlay-enter fixed inset-0 z-30 bg-black/40 backdrop-blur-[2px] lg:hidden"
           onClick={onClose}
         />
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex flex-col bg-sidebar border-r border-hairline text-primary transition-all duration-200 lg:translate-x-0 print:hidden ${
+        className={`fixed inset-y-0 left-0 z-40 flex flex-col bg-sidebar border-r border-hairline text-primary transition-[transform,width] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform lg:translate-x-0 print:hidden ${
           collapsed ? 'w-[68px]' : 'w-[256px]'
         } ${open ? 'translate-x-0' : '-translate-x-full'}`}
       >
@@ -537,7 +537,7 @@ export default function Sidebar({ open, onClose, collapsed = false, onToggleColl
                     onClick={onClose}
                     title={collapsed ? item.label : undefined}
                     className={({ isActive }) =>
-                      `${group.title && !collapsed ? 'tree-item' : 'rounded-[7px] border border-transparent'} group flex min-h-9 items-center gap-2.5 px-2.5 py-1.5 transition-colors duration-150 focus-ring ${
+                      `${group.title && !collapsed ? 'tree-item' : 'rounded-[7px] border border-transparent'} group flex min-h-9 items-center gap-2.5 px-2.5 py-1.5 transition-colors duration-200 focus-ring ${
                         collapsed ? 'justify-center px-0' : ''
                       } ${
                         isActive

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router'
 import { useDebounce } from '../hooks/useDebounce.js'
@@ -22,9 +22,10 @@ export default function StudentQuickSearch({ onClose }) {
   const total = ready ? (data?.totalElements ?? 0) : 0
   const busy = Boolean(text) && (!settled || loading)
 
-  useEffect(() => {
+  function onTermChange(value) {
+    setTerm(value)
     setActive(-1)
-  }, [q])
+  }
 
   function openStudent(id) {
     onClose()
@@ -67,11 +68,11 @@ export default function StudentQuickSearch({ onClose }) {
           autoFocus
           type="search"
           value={term}
-          onChange={(event) => setTerm(event.target.value)}
+          onChange={(event) => onTermChange(event.target.value)}
           onKeyDown={onKeyDown}
           placeholder="নাম, আইডি, রোল বা মোবাইল নম্বর লিখুন..."
           aria-label="শিক্ষার্থী খুঁজুন"
-          className="block w-full min-h-10 rounded-[7px] border border-hairline px-3 py-2 text-sm bg-surface text-primary placeholder:text-muted outline-none transition duration-150 focus:border-[var(--accent)] focus-ring"
+          className="block w-full min-h-10 rounded-[7px] border border-hairline px-3 py-2 text-sm bg-surface text-primary placeholder:text-muted outline-none transition duration-200 focus:border-[var(--accent)] focus-ring"
         />
       </form>
 
@@ -91,7 +92,7 @@ export default function StudentQuickSearch({ onClose }) {
             <p className="py-3 text-sm text-muted">কোনো শিক্ষার্থী পাওয়া যায়নি।</p>
           )}
           {ready && !error && items.length > 0 && (
-            <ul className="divide-y divide-hairline border-y border-hairline">
+            <ul className="sms-list-enter divide-y divide-hairline border-y border-hairline">
               {items.map((s, index) => (
                 <li key={s.id}>
                   <button

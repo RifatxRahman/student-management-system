@@ -9,7 +9,7 @@ export function Spinner({ size = 'md' }) {
     <div
       role="status"
       aria-label="লোড হচ্ছে"
-      className={`animate-spin rounded-full border-2 border-hairline border-t-primary ${sizes[size]}`}
+      className={`animate-spin rounded-full border-2 border-hairline border-t-primary will-change-transform ${sizes[size]}`}
     />
   )
 }
@@ -42,7 +42,7 @@ export function Button({ variant = 'primary', size = 'md', className = '', type 
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center transition-colors duration-150 outline-none disabled:cursor-not-allowed disabled:opacity-40 ${BUTTON_VARIANTS[variant]} ${BUTTON_SIZES[size]} ${className}`}
+      className={`inline-flex items-center justify-center transition-[background-color,border-color,color,opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] enabled:active:scale-[0.98] outline-none disabled:cursor-not-allowed disabled:opacity-40 ${BUTTON_VARIANTS[variant]} ${BUTTON_SIZES[size]} ${className}`}
       {...props}
     >
       {variant === 'danger' && (
@@ -257,7 +257,7 @@ export function Modal({ title, onClose, dismissible = true, children }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-[2px] p-4 transition-opacity duration-200"
+      className="sms-overlay-enter fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-[2px] p-4"
       onMouseDown={dismissible ? onClose : undefined}
     >
       <div
@@ -265,7 +265,7 @@ export function Modal({ title, onClose, dismissible = true, children }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="w-full max-w-md bg-surface border border-hairline rounded-xl p-6 shadow-lg transition-all"
+        className="sms-modal-enter w-full max-w-md bg-surface border border-hairline rounded-xl p-6 shadow-lg"
         onMouseDown={(event) => event.stopPropagation()}
       >
         <div className="pb-3 border-b border-hairline">

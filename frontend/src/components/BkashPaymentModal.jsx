@@ -101,7 +101,7 @@ export function BkashPaymentModal({ invoice, onDone, onClose }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-fade-in">
-      <div className="relative w-full max-w-md overflow-hidden rounded-2xl bg-[var(--surface)] border border-[var(--border-hairline)] shadow-2xl transition-all">
+      <div className="sms-modal-enter relative w-full max-w-md overflow-hidden rounded-2xl bg-[var(--surface)] border border-[var(--border-hairline)] shadow-2xl">
         {/* bKash Header */}
         <div className="bg-[#e2136e] px-6 py-4 text-white">
           <div className="flex items-center justify-between">

@@ -16,6 +16,10 @@
   --font-display: "Noto Serif Bengali", "Inter", serif;
   --font-sans: "Noto Serif Bengali", "Inter", serif;
   --font-num: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  /* Smooth motion: soft deceleration curve for every transition/animation */
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --default-transition-duration: 200ms;
+  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Register the tokens as utilities: bg-canvas, bg-surface, bg-subtle, text-muted, border-hairline, bg-accent, text-status-bad ... */
@@ -279,6 +283,40 @@ select option {
   }
 }
 
+/* Smooth motion: GPU-friendly enter animations for modals, lists and overlays */
+@keyframes sms-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes sms-pop-in {
+  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.97); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes sms-rise-in {
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@utility animate-fade-in {
+  animation: sms-fade-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@utility sms-overlay-enter {
+  animation: sms-fade-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@utility sms-modal-enter {
+  animation: sms-pop-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+@utility sms-list-enter {
+  animation: sms-rise-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
@@ -310,6 +348,7 @@ select option {
   display: inline-flex;
   white-space: nowrap;
   animation: sms-marquee 28s linear infinite;
+  will-change: transform;
 }
 .sms-marquee-wrap:hover .sms-marquee-track {
   animation-play-state: paused;
@@ -334,7 +373,7 @@ select option {
   color: var(--ink-secondary);
   border: 1px solid transparent;
   border-radius: 7px;
-  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  transition: background-color 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tree-item::before {
@@ -373,7 +412,7 @@ select option {
   align-items: center;
   gap: 7px;
   cursor: pointer;
-  transition: color 0.15s ease;
+  transition: color 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .u-tab:hover {
@@ -385,7 +424,7 @@ select option {
   font-weight: 600;
 }
 
-.u-tab.active::after {
+.u-tab::after {
   content: "";
   position: absolute;
   left: 0;
@@ -393,6 +432,13 @@ select option {
   bottom: -1px;
   height: 2px;
   background-color: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.u-tab.active::after {
+  transform: scaleX(1);
 }
 
 .pill-due {

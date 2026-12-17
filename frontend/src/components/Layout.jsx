@@ -17,7 +17,7 @@ export default function Layout() {
         onToggleCollapse={() => setCollapsed((c) => !c)}
       />
 
-      <div className={collapsed ? 'lg:pl-[68px] transition-all duration-200' : 'lg:pl-[256px] transition-all duration-200'}>
+      <div className={`${collapsed ? 'lg:pl-[68px]' : 'lg:pl-[256px]'} transition-[padding-left] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)]`}>
         <header className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-surface border-b border-hairline px-4 py-3 lg:hidden print:hidden">
           <div className="flex items-center gap-3">
             <button
