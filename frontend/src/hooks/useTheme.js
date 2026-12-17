@@ -21,9 +21,9 @@ export function useTheme() {
 
   const timer = useRef(null);
 
-  // থিম বদল: সম্ভব হলে পুরো পাতার নরম cross-fade (View Transitions),
-  // না হলে সব রঙের transition (theme-anim class) দিয়ে।
-  const toggleTheme = useCallback(() => {
+  // থিম বদল: সম্ভব হলে বাটনের জায়গা থেকে নতুন থিম গোল হয়ে ছড়িয়ে পড়ে (View Transitions),
+  // না হলে সব রঙের transition (theme-anim class) দিয়ে নরম cross-fade হয়।
+  const toggleTheme = useCallback((event) => {
     const root = document.documentElement;
     const nextTheme = theme === "light" ? "dark" : "light";
     const apply = () => {
@@ -41,14 +41,37 @@ export function useTheme() {
     if (canViewTransition) {
       root.classList.remove("theme-anim");
       window.clearTimeout(timer.current);
-      document.startViewTransition(() => apply());
+
+      // বাটনের মাঝবিন্দু — এখান থেকেই নতুন থিম ছড়াবে
+      const rect = event?.currentTarget?.getBoundingClientRect?.();
+      const x = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+      const y = rect ? rect.top + rect.height / 2 : window.innerHeight / 2;
+      const radius = Math.hypot(
+        Math.max(x, window.innerWidth - x),
+        Math.max(y, window.innerHeight - y),
+      );
+
+      const transition = document.startViewTransition(() => apply());
+      transition.ready
+        .then(() => {
+          root.animate(
+            { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+            {
+              duration: 560,
+              easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+              fill: "both",
+              pseudoElement: "::view-transition-new(root)",
+            },
+          );
+        })
+        .catch(() => { /* transition skipped — theme already applied */ });
       return;
     }
 
     // Fallback: সব রঙের property একসাথে নরমভাবে cross-fade
     root.classList.add("theme-anim");
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => root.classList.remove("theme-anim"), 480);
+    timer.current = window.setTimeout(() => root.classList.remove("theme-anim"), 520);
     apply();
   }, [theme]);
 

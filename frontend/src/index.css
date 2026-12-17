@@ -341,14 +341,15 @@ select option {
   animation: sms-rise-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Theme toggle: whole-page dissolve (View Transitions API).
-   পুরনো পাতা স্থির থাকে, নতুন পাতা তার ওপরে নরমভাবে fade-in হয় — মাঝপথে রং ধূসর হয় না। */
-::view-transition-old(root) {
+/* Theme toggle: new theme opens as a soft circle from the toggle button (View Transitions).
+   পুরনো পাতা স্থির থাকে; নতুন পাতার উপরের animation JS চালায় (useTheme.js)। */
+::view-transition-old(root),
+::view-transition-new(root) {
   animation: none;
 }
 
-::view-transition-new(root) {
-  animation: sms-fade-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+::view-transition-image-pair(root) {
+  isolation: isolate;
 }
 
 /* Fallback for browsers without View Transitions: animated color cross-fade */
@@ -359,7 +360,7 @@ html.theme-anim *::after {
   transition-property: background-color, border-color, color, fill, stroke, box-shadow,
     outline-color, text-decoration-color, caret-color, accent-color, column-rule-color,
     -webkit-text-fill-color, -webkit-text-stroke-color !important;
-  transition-duration: 0.42s !important;
+  transition-duration: 0.45s !important;
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
