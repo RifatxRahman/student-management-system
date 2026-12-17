@@ -10,7 +10,7 @@ function StatCard({ title, value, subtitle, icon, to }) {
   const isStatusText = typeof value === 'string' && (value.includes('নেওয়া হয়নি') || value.includes('আজ ছুটি'))
 
   const content = (
-    <Card className="relative overflow-hidden p-5 transition duration-150 hover:shadow-md focus-ring">
+    <Card className="relative overflow-hidden p-5 transition-[box-shadow,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:shadow-md focus-ring">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-[13px] font-medium text-muted">{title}</p>
@@ -145,7 +145,7 @@ function StaffDashboard({ user }) {
             </div>
           </div>
           {user.role === 'ADMIN' && (
-            <Link to="/notices" className="shrink-0 text-[11px] font-semibold text-muted hover:text-primary">
+            <Link to="/notices" className="shrink-0 text-[11px] font-semibold text-muted hover:text-primary transition-colors">
               পরিচালনা →
             </Link>
           )}

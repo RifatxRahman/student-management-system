@@ -18,6 +18,7 @@
   --font-num: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
   /* Smooth motion: soft deceleration curve for every transition/animation */
   --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-smooth-io: cubic-bezier(0.65, 0, 0.35, 1);
   --default-transition-duration: 200ms;
   --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -299,16 +300,21 @@ select option {
   to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
+@keyframes sms-page-in {
+  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
 @utility animate-fade-in {
   animation: sms-fade-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @utility sms-overlay-enter {
-  animation: sms-fade-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: sms-fade-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @utility sms-modal-enter {
-  animation: sms-pop-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: sms-pop-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
@@ -328,17 +334,22 @@ select option {
 }
 
 @utility sms-overlay-leave {
-  animation: sms-fade-out 0.18s cubic-bezier(0.4, 0, 1, 1) both;
+  animation: sms-fade-out 0.2s cubic-bezier(0.4, 0, 1, 1) both;
   pointer-events: none;
 }
 
 @utility sms-modal-leave {
-  animation: sms-pop-out 0.18s cubic-bezier(0.4, 0, 1, 1) both;
+  animation: sms-pop-out 0.2s cubic-bezier(0.4, 0, 1, 1) both;
   pointer-events: none;
 }
 
 @utility sms-page-enter {
-  animation: sms-rise-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: sms-page-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Quick search results: each row rises in one after another */
+.sms-list-stagger > li {
+  animation: sms-rise-in 0.28s var(--ease-smooth) both;
 }
 
 /* Theme toggle: new theme opens as a soft circle from the toggle button (View Transitions).
@@ -361,8 +372,8 @@ html.theme-anim *::after {
   transition-property: background-color, border-color, color, fill, stroke, box-shadow,
     outline-color, text-decoration-color, caret-color, accent-color, column-rule-color,
     -webkit-text-fill-color, -webkit-text-stroke-color !important;
-  transition-duration: 0.45s !important;
-  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1) !important;
+  transition-duration: 0.5s !important;
+  transition-timing-function: cubic-bezier(0.45, 0, 0.25, 1) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

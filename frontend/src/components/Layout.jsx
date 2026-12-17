@@ -24,7 +24,7 @@ export default function Layout() {
             <button
               type="button"
               aria-label="মেনু খুলুন"
-              className="rounded-[7px] border border-hairline px-2.5 py-1 text-lg text-primary hover:bg-subtle focus-ring"
+              className="rounded-[7px] border border-hairline px-2.5 py-1 text-lg text-primary transition-colors duration-200 hover:bg-subtle focus-ring"
               onClick={() => setOpen(true)}
             >
               ☰

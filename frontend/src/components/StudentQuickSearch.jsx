@@ -92,9 +92,9 @@ export default function StudentQuickSearch({ onClose }) {
             <p className="py-3 text-sm text-muted">কোনো শিক্ষার্থী পাওয়া যায়নি।</p>
           )}
           {ready && !error && items.length > 0 && (
-            <ul className="sms-list-enter divide-y divide-hairline border-y border-hairline">
+            <ul className="sms-list-stagger divide-y divide-hairline border-y border-hairline">
               {items.map((s, index) => (
-                <li key={s.id}>
+                <li key={s.id} style={{ animationDelay: `${Math.min(index, 8) * 26}ms` }}>
                   <button
                     type="button"
                     ref={

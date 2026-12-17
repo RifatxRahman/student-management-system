@@ -228,7 +228,7 @@ export function Modal({ title, onClose, dismissible = true, children }) {
     if (closingRef.current) return
     closingRef.current = true
     setClosing(true)
-    closeTimer.current = window.setTimeout(() => onCloseRef.current?.(), 180)
+    closeTimer.current = window.setTimeout(() => onCloseRef.current?.(), 200)
   }, [])
 
   useEffect(() => () => window.clearTimeout(closeTimer.current), [])

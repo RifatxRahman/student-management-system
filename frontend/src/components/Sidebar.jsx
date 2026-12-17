@@ -538,7 +538,7 @@ export default function Sidebar({ open, onClose, collapsed = false, onToggleColl
                     onClick={onClose}
                     title={collapsed ? item.label : undefined}
                     className={({ isActive }) =>
-                      `${group.title && !collapsed ? 'tree-item' : 'rounded-[7px] border border-transparent'} group flex min-h-9 items-center gap-2.5 px-2.5 py-1.5 transition-colors duration-200 focus-ring ${
+                      `${group.title && !collapsed ? 'tree-item' : 'rounded-[7px] border border-transparent'} group flex min-h-9 items-center ${collapsed ? 'gap-0' : 'gap-2.5'} px-2.5 py-1.5 transition-colors duration-200 focus-ring ${
                         collapsed ? 'justify-center px-0' : ''
                       } ${
                         isActive
@@ -554,7 +554,13 @@ export default function Sidebar({ open, onClose, collapsed = false, onToggleColl
                         <span className={`shrink-0 transition-colors ${isActive ? 'text-[var(--accent)]' : 'text-muted group-hover:text-primary'}`}>
                           {item.icon}
                         </span>
-                        {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
+                        <span
+                          className={`overflow-hidden whitespace-nowrap transition-[max-width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                            collapsed ? 'max-w-0 opacity-0' : 'min-w-0 max-w-[220px] flex-1 truncate opacity-100'
+                          }`}
+                        >
+                          {item.label}
+                        </span>
                       </>
                     )}
                   </NavLink>

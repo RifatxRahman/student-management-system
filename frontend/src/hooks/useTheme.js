@@ -58,8 +58,8 @@ export function useTheme() {
           root.animate(
             { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
             {
-              duration: 560,
-              easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+              duration: 650,
+              easing: "cubic-bezier(0.65, 0, 0.35, 1)",
               fill: "both",
               pseudoElement: "::view-transition-new(root)",
             },
@@ -72,7 +72,7 @@ export function useTheme() {
     // Fallback: সব রঙের property একসাথে নরমভাবে cross-fade
     root.classList.add("theme-anim");
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => root.classList.remove("theme-anim"), 520);
+    timer.current = window.setTimeout(() => root.classList.remove("theme-anim"), 560);
     apply();
   }, [theme]);
 
