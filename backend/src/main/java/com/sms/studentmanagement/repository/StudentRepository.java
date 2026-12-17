@@ -15,15 +15,31 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
 
     // DB-02: নাম ও ফোনে মাঝের অংশও খোঁজা হয় (LIKE '%q%'), তাই ওখানে index ব্যবহার হয় না।
     // studentCode শুরু থেকে লেখা হয়, তাই prefix match — uk_students_code index কাজে লাগে।
+    // সার্বজনীন খোঁজ: নাম (বাংলা/ইংরেজি), শিক্ষার্থী আইডি/কোড, শিক্ষার্থীর আইডি নম্বর,
+    // সক্রিয় সেশনের রোল নম্বর, নিজের/বাবা-মায়ের/অভিভাবকের মোবাইল নম্বর।
     @Query("""
             select s from Student s
             where (:status is null or s.status = :status)
               and (:gender is null or s.gender = :gender)
               and (:q is null
                    or lower(s.fullName) like lower(concat('%', :q, '%'))
+                   or lower(s.fullNameEn) like lower(concat('%', :q, '%'))
                    or s.studentCode like concat(:q, '%')
+                   or str(s.id) = :q
                    or s.phone like concat('%', :q, '%')
-                   or s.fatherPhone like concat('%', :q, '%'))
+                   or s.fatherPhone like concat('%', :q, '%')
+                   or s.motherPhone like concat('%', :q, '%')
+                   or exists (
+                        select 1 from StudentGuardian sg
+                        where sg.student = s
+                          and (sg.guardian.phone like concat('%', :q, '%')
+                               or sg.guardian.altPhone like concat('%', :q, '%')))
+                   or exists (
+                        select 1 from Enrollment e
+                        where e.student = s
+                          and e.status = :activeStatus
+                          and e.session.id = :sessionId
+                          and str(e.rollNumber) = :q))
               and (:enrolledFilter = false or exists (
                     select 1 from Enrollment e
                     where e.student = s

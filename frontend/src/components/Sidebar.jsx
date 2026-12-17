@@ -1,8 +1,10 @@
+import { useEffect, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router'
 import { useAuth } from '../auth/useAuth.js'
 import { useInstitutionName } from '../hooks/useInstitution.js'
 import { useTheme } from '../hooks/useTheme.js'
 import { roleLabel } from '../utils/format.js'
+import StudentQuickSearch from './StudentQuickSearch.jsx'
 import { Badge, Button } from './ui.jsx'
 
 const GROUPS = [
@@ -407,6 +409,20 @@ export default function Sidebar({ open, onClose, collapsed = false, onToggleColl
   const institutionName = useInstitutionName()
   const { theme, toggleTheme } = useTheme()
   const navigate = useNavigate()
+  const [quickSearchOpen, setQuickSearchOpen] = useState(false)
+
+  // সার্বজনীন শর্টকাট: যেকোনো পাতায় Ctrl/Cmd+K চাপলে শিক্ষার্থী খোঁজার বাক্স খোলে
+  useEffect(() => {
+    if (user.role !== 'ADMIN') return undefined
+    function onKey(event) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setQuickSearchOpen(true)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [user.role])
 
   const visibleGroups = user.role === 'GUARDIAN'
     ? [
@@ -488,8 +504,9 @@ export default function Sidebar({ open, onClose, collapsed = false, onToggleColl
               type="button"
               onClick={() => {
                 onClose()
-                navigate('/students')
+                setQuickSearchOpen(true)
               }}
+              aria-label="শিক্ষার্থী খুঁজুন (নাম, আইডি, রোল বা মোবাইল নম্বর)"
               className="w-full rounded-[7px] border border-hairline bg-surface px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs text-muted hover:border-line transition-colors focus-ring"
             >
               <span className="inline-flex items-center gap-2 truncate">
@@ -598,6 +615,8 @@ export default function Sidebar({ open, onClose, collapsed = false, onToggleColl
           )}
         </div>
       </aside>
+
+      {quickSearchOpen && <StudentQuickSearch onClose={() => setQuickSearchOpen(false)} />}
     </>
   )
 }

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { api, apiBlob } from '../api/client.js'
 import ClassSectionFields from '../components/ClassSectionFields.jsx'
 import StudentBulkImportModal from '../components/StudentBulkImportModal.jsx'
@@ -17,26 +17,18 @@ const EMPTY_FILTERS = { q: '', status: '', gender: '', sessionId: '', classId: '
 
 export default function StudentsPage() {
   const navigate = useNavigate()
-  const [filters, setFilters] = useState(EMPTY_FILTERS)
+  const [searchParams] = useSearchParams()
+  const [filters, setFilters] = useState(() => ({
+    ...EMPTY_FILTERS,
+    q: searchParams.get('q') || '',
+  }))
   const [page, setPage] = useState(0)
   const [selectedIds, setSelectedIds] = useState([])
   const [showImportModal, setShowImportModal] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [actionErr, setActionErr] = useState('')
-  const searchInputRef = useRef(null)
   const q = useDebounce(filters.q.trim())
-
-  useEffect(() => {
-    function onKey(e) {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        searchInputRef.current?.focus()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
 
   const sessions = useQuery('/api/sessions')
   const activeSession = (sessions.data ?? []).find((s) => s.active)
@@ -117,7 +109,7 @@ export default function StudentsPage() {
     <>
       <PageHeader
         title="শিক্ষার্থী তালিকা ও ব্যবস্থাপনা"
-        subtitle="নাম, আইডি বা মোবাইল নম্বর দিয়ে খুঁজুন এবং সেশন, শ্রেণি, লিঙ্গ ও অবস্থা অনুযায়ী ফিল্টার করুন"
+        subtitle="নাম, আইডি, রোল বা মোবাইল নম্বর দিয়ে খুঁজুন এবং সেশন, শ্রেণি, লিঙ্গ ও অবস্থা অনুযায়ী ফিল্টার করুন"
         action={
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={handleExport} disabled={exporting}>
@@ -171,9 +163,8 @@ export default function StudentsPage() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
           <div className="lg:col-span-2">
             <TextField
-              ref={searchInputRef}
               label="খুঁজুন (⌘K)"
-              hint="নাম, শিক্ষার্থী আইডি বা মোবাইল নম্বর"
+              hint="নাম, শিক্ষার্থী আইডি, রোল বা মোবাইল নম্বর"
               value={filters.q}
               onChange={(event) => update({ q: event.target.value })}
             />
