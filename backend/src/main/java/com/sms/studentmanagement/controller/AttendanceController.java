@@ -68,7 +68,7 @@ public class AttendanceController {
             @RequestParam Long sectionId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         service.finalizeAttendance(Actor.from(authentication), sectionId, date);
-        return ResponseEntity.ok().build();
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/reports/monthly")
