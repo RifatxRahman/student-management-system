@@ -10,12 +10,14 @@ import com.sms.studentmanagement.service.MarksService;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Admin ও Teacher ঢুকতে পারেন। কোন সেকশন-বিষয়ে পারবেন, সেটা Service যাচাই করে। */
@@ -52,11 +54,13 @@ public class MarksController {
     }
 
     @PostMapping("/submit")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public void submit(Authentication authentication, @Valid @RequestBody MarksActionRequest request) {
         service.submit(Actor.from(authentication), request);
     }
 
     @PostMapping("/reopen")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public void reopen(Authentication authentication, @Valid @RequestBody MarksActionRequest request) {
         service.reopen(Actor.from(authentication), request);
     }
