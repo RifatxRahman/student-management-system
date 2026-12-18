@@ -151,7 +151,7 @@ function SheetEditor({ sheet, onSaved }) {
   }
 
   async function finalize() {
-    if (!window.confirm('আপনি কি নিশ্চিত যে এই দিনের হাজিরা ফাইনাল ও লক করতে চান? একবার লক করলে সাধারণ শিক্ষকরা আর পরিবর্তন করতে পারবেন না।')) {
+    if (!window.confirm('আপনি কি নিশ্চিত যে এই দিনের হাজিরা জমা দিতে চান? জমা দিলে (ফাইনাল ও লক) সাধারণ শিক্ষকরা আর পরিবর্তন করতে পারবেন না।')) {
       return
     }
     setBusy(true)
@@ -262,7 +262,7 @@ function SheetEditor({ sheet, onSaved }) {
                 <div>
                   {sheet.alreadyMarked && !sheet.finalized && (
                     <Button variant="danger" size="sm" disabled={busy} onClick={finalize}>
-                      ফাইনাল ও লক করুন
+                      জমা দিন (ফাইনাল ও লক)
                     </Button>
                   )}
                 </div>

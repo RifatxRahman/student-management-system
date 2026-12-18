@@ -14,6 +14,8 @@ import com.sms.studentmanagement.entity.ExamStatus;
 import com.sms.studentmanagement.entity.ExamSubject;
 import com.sms.studentmanagement.entity.SchoolClass;
 import com.sms.studentmanagement.entity.Subject;
+import com.sms.studentmanagement.entity.Teacher;
+import com.sms.studentmanagement.entity.TeacherAssignment;
 import com.sms.studentmanagement.exception.ApiException;
 import com.sms.studentmanagement.exception.NotFoundException;
 import com.sms.studentmanagement.repository.AcademicSessionRepository;
@@ -23,6 +25,8 @@ import com.sms.studentmanagement.repository.ExamSubjectRepository;
 import com.sms.studentmanagement.repository.MarkRepository;
 import com.sms.studentmanagement.repository.SchoolClassRepository;
 import com.sms.studentmanagement.repository.SubjectRepository;
+import com.sms.studentmanagement.repository.TeacherAssignmentRepository;
+import com.sms.studentmanagement.security.Actor;
 import com.sms.studentmanagement.util.Changes;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -48,14 +52,36 @@ public class ExamService {
     private final ClassSubjectRepository classSubjectRepository;
     private final AuditService auditService;
     private final MarkRepository markRepository;
+    private final AttendanceAccess access;
+    private final TeacherAssignmentRepository assignmentRepository;
 
     // ---------- দেখা ----------
     @Transactional(readOnly = true)
     public List<ExamResponse> list(Long sessionId, Long classId) {
+        return list(null, sessionId, classId);
+    }
+
+    /** শিক্ষক শুধু নিজের বরাদ্দ ক্লাসের পরীক্ষাগুলো দেখেন। */
+    @Transactional(readOnly = true)
+    public List<ExamResponse> list(Actor actor, Long sessionId, Long classId) {
         List<Exam> exams = examRepository.search(sessionId, classId);
+        java.util.Set<String> allowed = null;
+        if (actor != null && !actor.admin()) {
+            Teacher teacher = access.activeTeacher(actor);
+            allowed = new java.util.HashSet<>();
+            List<TeacherAssignment> assignments = assignmentRepository.findAllForTeacher(teacher.getId(), null);
+            for (int i = 0; i < assignments.size(); i++) {
+                TeacherAssignment ta = assignments.get(i);
+                allowed.add(ta.getSession().getId() + ":" + ta.getSection().getSchoolClass().getId());
+            }
+        }
         List<ExamResponse> list = new java.util.ArrayList<>();
         for (int i = 0; i < exams.size(); i++) {
-            list.add(ExamResponse.from(exams.get(i)));
+            Exam exam = exams.get(i);
+            if (allowed != null && !allowed.contains(exam.getSession().getId() + ":" + exam.getSchoolClass().getId())) {
+                continue;
+            }
+            list.add(ExamResponse.from(exam));
         }
         return list;
     }

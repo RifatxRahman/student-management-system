@@ -25,6 +25,7 @@ import com.sms.studentmanagement.repository.EnrollmentRepository;
 import com.sms.studentmanagement.repository.ExamRepository;
 import com.sms.studentmanagement.repository.ExamSubjectRepository;
 import com.sms.studentmanagement.repository.MarkRepository;
+import com.sms.studentmanagement.repository.MarkSubmissionRepository;
 import com.sms.studentmanagement.repository.SectionRepository;
 import com.sms.studentmanagement.repository.TeacherAssignmentRepository;
 import com.sms.studentmanagement.security.Actor;
@@ -78,6 +79,9 @@ class AcademicAndGradingIntegrationTest {
     @Mock
     AuditService auditService;
 
+    @Mock
+    MarkSubmissionRepository submissionRepository;
+
     MarksService marksService;
 
     Exam exam;
@@ -99,7 +103,8 @@ class AcademicAndGradingIntegrationTest {
                 markRepository,
                 access,
                 resultService,
-                auditService
+                auditService,
+                submissionRepository
         );
 
         adminActor = new Actor(1L, true);

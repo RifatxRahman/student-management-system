@@ -8,6 +8,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 
 public final class MarkDtos {
@@ -54,7 +55,8 @@ public final class MarkDtos {
             Long subjectId, String subjectName, BigDecimal fullMarks, BigDecimal passMarks, boolean optional,
             boolean hasComponents, BigDecimal mcqFull, BigDecimal cqFull,
             BigDecimal caFull, BigDecimal practicalFull,
-            boolean editable, String lockReason, boolean requiresReason, List<MarkRow> rows) {
+            boolean editable, String lockReason, boolean requiresReason, List<MarkRow> rows,
+            boolean submitted, Instant submittedAt) {
 
         public MarkSheet(
                 Long examId, String examName, ExamStatus examStatus,
@@ -64,8 +66,28 @@ public final class MarkDtos {
             this(examId, examName, examStatus, sectionId, sectionName, className,
                     subjectId, subjectName, fullMarks, passMarks, optional,
                     false, null, null, null, null,
-                    editable, lockReason, requiresReason, rows);
+                    editable, lockReason, requiresReason, rows, false, null);
         }
+
+        public MarkSheet(
+                Long examId, String examName, ExamStatus examStatus,
+                Long sectionId, String sectionName, String className,
+                Long subjectId, String subjectName, BigDecimal fullMarks, BigDecimal passMarks, boolean optional,
+                boolean hasComponents, BigDecimal mcqFull, BigDecimal cqFull,
+                BigDecimal caFull, BigDecimal practicalFull,
+                boolean editable, String lockReason, boolean requiresReason, List<MarkRow> rows) {
+            this(examId, examName, examStatus, sectionId, sectionName, className,
+                    subjectId, subjectName, fullMarks, passMarks, optional,
+                    hasComponents, mcqFull, cqFull, caFull, practicalFull,
+                    editable, lockReason, requiresReason, rows, false, null);
+        }
+    }
+
+    /** মার্কস জমা (submit) বা Admin-এর পুনরায় খোলা (reopen)-এর অনুরোধ। */
+    public record MarksActionRequest(
+            @NotNull Long examId,
+            @NotNull Long sectionId,
+            @NotNull Long subjectId) {
     }
 
     public record MarkEntryRequest(

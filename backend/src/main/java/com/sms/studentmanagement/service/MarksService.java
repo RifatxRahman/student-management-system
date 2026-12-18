@@ -4,6 +4,7 @@ import com.sms.studentmanagement.dto.MarkDtos.MarkEntryRequest;
 import com.sms.studentmanagement.dto.MarkDtos.MarkRow;
 import com.sms.studentmanagement.dto.MarkDtos.MarkSheet;
 import com.sms.studentmanagement.dto.MarkDtos.MarkTarget;
+import com.sms.studentmanagement.dto.MarkDtos.MarksActionRequest;
 import com.sms.studentmanagement.dto.MarkDtos.SaveMarksRequest;
 import com.sms.studentmanagement.dto.MarkDtos.SaveMarksResult;
 import com.sms.studentmanagement.entity.Enrollment;
@@ -12,6 +13,7 @@ import com.sms.studentmanagement.entity.Exam;
 import com.sms.studentmanagement.entity.ExamStatus;
 import com.sms.studentmanagement.entity.ExamSubject;
 import com.sms.studentmanagement.entity.Mark;
+import com.sms.studentmanagement.entity.MarkSubmission;
 import com.sms.studentmanagement.entity.Section;
 import com.sms.studentmanagement.entity.Teacher;
 import com.sms.studentmanagement.entity.TeacherAssignment;
@@ -21,11 +23,13 @@ import com.sms.studentmanagement.repository.EnrollmentRepository;
 import com.sms.studentmanagement.repository.ExamRepository;
 import com.sms.studentmanagement.repository.ExamSubjectRepository;
 import com.sms.studentmanagement.repository.MarkRepository;
+import com.sms.studentmanagement.repository.MarkSubmissionRepository;
 import com.sms.studentmanagement.repository.SectionRepository;
 import com.sms.studentmanagement.repository.TeacherAssignmentRepository;
 import com.sms.studentmanagement.security.Actor;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -53,6 +57,7 @@ public class MarksService {
     private final AttendanceAccess access;
     private final ResultService resultService;
     private final AuditService auditService;
+    private final MarkSubmissionRepository submissionRepository;
 
     // ---------- কোন সেকশন-বিষয়ে মার্কস দেওয়া যাবে ----------
     @Transactional(readOnly = true)
@@ -123,7 +128,10 @@ public class MarksService {
         boolean sessionLocked = exam.getSession().isLocked();
         boolean examLocked = exam.isLocked();
         boolean published = exam.getStatus() == ExamStatus.PUBLISHED;
-        boolean editable = !sessionLocked && !examLocked && (!published || actor.admin());
+        MarkSubmission submission = submissionRepository
+                .findByExamSubjectIdAndSectionId(es.getId(), section.getId()).orElse(null);
+        boolean submitted = submission != null && submission.getReopenedAt() == null;
+        boolean editable = !sessionLocked && !examLocked && (!published || actor.admin()) && !submitted;
         String lock = null;
         if (sessionLocked) {
             lock = "এই শিক্ষাবর্ষ লক করা আছে; মার্কস পরিবর্তন করা যাবে না।";
@@ -131,13 +139,16 @@ public class MarksService {
             lock = "পরীক্ষাটি সম্পূর্ণ লক করা আছে। মার্কস পরিবর্তন করতে আগে আনলক করুন।";
         } else if (published && !actor.admin()) {
             lock = "ফল প্রকাশিত হয়ে গেছে। মার্কস বদলাতে Admin-কে বলুন।";
+        } else if (submitted) {
+            lock = "মার্কস জমা দেওয়া হয়েছে। বদলাতে Admin আগে পুনরায় খুলুন।";
         }
         return new MarkSheet(
                 exam.getId(), exam.getName(), exam.getStatus(),
                 section.getId(), section.getName(), section.getSchoolClass().getName(),
                 es.getSubject().getId(), es.getSubject().getName(), es.getFullMarks(), es.getPassMarks(), es.isOptional(),
                 es.isHasComponents(), es.getMcqFull(), es.getCqFull(), es.getCaFull(), es.getPracticalFull(),
-                editable, lock, published, rows);
+                editable, lock, published, rows,
+                submitted, submitted ? submission.getSubmittedAt() : null);
     }
 
     // ---------- মার্কস সেভ ও সংশোধন ----------
@@ -164,6 +175,14 @@ public class MarksService {
         boolean published = exam.getStatus() == ExamStatus.PUBLISHED;
         if (published && !actor.admin()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "ফল প্রকাশিত হয়ে গেছে। মার্কস বদলাতে Admin-কে বলুন");
+        }
+
+        // (২ক) জমা দেওয়া মার্কস বদলানো যাবে না; Admin আগে reopen করবেন
+        MarkSubmission submission = submissionRepository
+                .findByExamSubjectIdAndSectionId(es.getId(), section.getId()).orElse(null);
+        if (submission != null && submission.getReopenedAt() == null) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    "মার্কস জমা দেওয়া হয়েছে। বদলাতে Admin আগে পুনরায় খুলুন");
         }
 
         // (৩) যাদের মার্কস পাঠানো হলো তারা কি সত্যিই এই সেকশনের চলমান শিক্ষার্থী? নম্বর কি ঠিক?
@@ -249,6 +268,89 @@ public class MarksService {
             resultService.recalculate(exam);
         }
         return new SaveMarksResult(toCreate.size(), changed, unchanged);
+    }
+
+    // ---------- মার্কস জমা (Submit) ও Admin-এর reopen ----------
+    @Transactional
+    public void submit(Actor actor, MarksActionRequest request) {
+        Exam exam = findExam(request.examId());
+        ExamSubject es = findExamSubject(exam.getId(), request.subjectId());
+        Section section = findSection(request.sectionId());
+        requireSectionInExamClass(exam, section);
+        requireEntryAccess(actor, exam, section.getId(), request.subjectId());
+
+        if (exam.getSession().isLocked()) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    "এই শিক্ষাবর্ষ লক করা আছে; মার্কস জমা দেওয়া যাবে না");
+        }
+        if (exam.isLocked()) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    "পরীক্ষাটি সম্পূর্ণ লক করা আছে; মার্কস জমা দেওয়া যাবে না");
+        }
+        if (exam.getStatus() == ExamStatus.PUBLISHED && !actor.admin()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "ফল প্রকাশিত হয়ে গেছে। মার্কস জমা দেওয়া যাবে না");
+        }
+
+        MarkSubmission existing = submissionRepository
+                .findByExamSubjectIdAndSectionId(es.getId(), section.getId()).orElse(null);
+        if (existing != null && existing.getReopenedAt() == null) {
+            throw new ApiException(HttpStatus.CONFLICT, "এই বিষয়ের মার্কস ইতিমধ্যে জমা দেওয়া হয়েছে");
+        }
+
+        List<Enrollment> roster = sectionRoster(exam, section.getId());
+        if (roster.isEmpty()) {
+            throw bad("এই সেকশনে কোনো চলমান শিক্ষার্থী নেই, তাই জমা দেওয়া যাবে না");
+        }
+        Map<Long, Mark> saved = savedByEnrollment(es.getId(), section.getId());
+        int pending = 0;
+        for (int i = 0; i < roster.size(); i++) {
+            if (!saved.containsKey(roster.get(i).getId())) {
+                pending++;
+            }
+        }
+        if (pending > 0) {
+            throw bad("সব শিক্ষার্থীর নম্বর দেওয়া হয়নি; আরও " + pending
+                    + " জনের নম্বর বা অনুপস্থিতি দিতে হবে");
+        }
+
+        MarkSubmission submission = existing != null ? existing : new MarkSubmission();
+        if (submission.getExamSubject() == null) {
+            submission.setExamSubject(es);
+            submission.setSection(section);
+        }
+        submission.setSubmittedBy(actor.userId());
+        submission.setSubmittedAt(Instant.now());
+        submission.setReopenedBy(null);
+        submission.setReopenedAt(null);
+        submissionRepository.save(submission);
+
+        auditService.log("MARKS_SUBMITTED", "EXAM", exam.getId(),
+                exam.getName() + " | " + section.getSchoolClass().getName() + " " + section.getName()
+                        + " | " + es.getSubject().getName() + " | " + roster.size() + " জনের মার্কস জমা");
+    }
+
+    @Transactional
+    public void reopen(Actor actor, MarksActionRequest request) {
+        if (actor == null || !actor.admin()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "মার্কস পুনরায় খোলা শুধু Admin পারবেন");
+        }
+        Exam exam = findExam(request.examId());
+        ExamSubject es = findExamSubject(exam.getId(), request.subjectId());
+        Section section = findSection(request.sectionId());
+        requireSectionInExamClass(exam, section);
+
+        MarkSubmission submission = submissionRepository
+                .findByExamSubjectIdAndSectionId(es.getId(), section.getId()).orElse(null);
+        if (submission == null || submission.getReopenedAt() != null) {
+            throw bad("এই বিষয়ের মার্কস জমা করা নেই");
+        }
+        submission.setReopenedBy(actor.userId());
+        submission.setReopenedAt(Instant.now());
+        submissionRepository.save(submission);
+
+        auditService.log("MARKS_REOPENED", "EXAM", exam.getId(),
+                exam.getName() + " | " + section.getSchoolClass().getName() + " " + section.getName()
+                        + " | " + es.getSubject().getName() + " | Admin পুনরায় খুলেছেন");
     }
 
     // ---------- ভেতরের সাহায্যকারী ----------
@@ -397,10 +499,21 @@ public class MarksService {
 
     // ---------- মার্কস এন্ট্রি অগ্রগতি (Progress / Status) ----------
     @Transactional(readOnly = true)
-    public com.sms.studentmanagement.dto.MarkDtos.ExamMarksProgressResponse progress(Long examId) {
+    public com.sms.studentmanagement.dto.MarkDtos.ExamMarksProgressResponse progress(Actor actor, Long examId) {
         Exam exam = findExam(examId);
         List<ExamSubject> examSubjects = examSubjectRepository.findAllWithSubject(exam.getId());
         List<Section> sections = sectionRepository.findBySchoolClassIdOrderByName(exam.getSchoolClass().getId());
+
+        // শিক্ষক শুধু নিজের বরাদ্দ সেকশন-বিষয়ের অগ্রগতি দেখেন
+        Set<String> allowed = null;
+        if (actor != null && !actor.admin()) {
+            allowed = new HashSet<>();
+            List<MarkTarget> myTargets = targets(actor, examId);
+            for (int i = 0; i < myTargets.size(); i++) {
+                MarkTarget t = myTargets.get(i);
+                allowed.add(t.sectionId() + ":" + t.subjectId());
+            }
+        }
 
         List<com.sms.studentmanagement.dto.MarkDtos.SubjectMarksProgress> progressList = new ArrayList<>();
         int totalSheets = 0;
@@ -419,6 +532,9 @@ public class MarksService {
 
             for (int j = 0; j < examSubjects.size(); j++) {
                 ExamSubject es = examSubjects.get(j);
+                if (allowed != null && !allowed.contains(section.getId() + ":" + es.getSubject().getId())) {
+                    continue;
+                }
                 totalSheets++;
 
                 Map<Long, Mark> saved = savedByEnrollment(es.getId(), section.getId());

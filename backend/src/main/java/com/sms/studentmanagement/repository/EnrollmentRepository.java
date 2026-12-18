@@ -110,4 +110,16 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
             @Param("sessionId") Long sessionId,
             @Param("classId") Long classId,
             @Param("status") EnrollmentStatus status);
+
+    /** বরাদ্দ সেকশনগুলোর চলমান শিক্ষার্থীর সংখ্যা (শিক্ষকের ড্যাশবোর্ডের জন্য)। */
+    @Query("""
+            select count(e) from Enrollment e
+            where e.session.id = :sessionId
+              and e.section.id in :sectionIds
+              and e.status = :status
+            """)
+    long countActiveInSections(
+            @Param("sessionId") Long sessionId,
+            @Param("sectionIds") Collection<Long> sectionIds,
+            @Param("status") EnrollmentStatus status);
 }

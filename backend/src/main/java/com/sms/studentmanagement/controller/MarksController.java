@@ -2,6 +2,7 @@ package com.sms.studentmanagement.controller;
 
 import com.sms.studentmanagement.dto.MarkDtos.MarkSheet;
 import com.sms.studentmanagement.dto.MarkDtos.MarkTarget;
+import com.sms.studentmanagement.dto.MarkDtos.MarksActionRequest;
 import com.sms.studentmanagement.dto.MarkDtos.SaveMarksRequest;
 import com.sms.studentmanagement.dto.MarkDtos.SaveMarksResult;
 import com.sms.studentmanagement.security.Actor;
@@ -31,8 +32,9 @@ public class MarksController {
     }
 
     @GetMapping("/progress")
-    public com.sms.studentmanagement.dto.MarkDtos.ExamMarksProgressResponse progress(@RequestParam Long examId) {
-        return service.progress(examId);
+    public com.sms.studentmanagement.dto.MarkDtos.ExamMarksProgressResponse progress(
+            Authentication authentication, @RequestParam Long examId) {
+        return service.progress(Actor.from(authentication), examId);
     }
 
     @GetMapping("/sheet")
@@ -47,5 +49,15 @@ public class MarksController {
     @PostMapping("/save")
     public SaveMarksResult save(Authentication authentication, @Valid @RequestBody SaveMarksRequest request) {
         return service.save(Actor.from(authentication), request);
+    }
+
+    @PostMapping("/submit")
+    public void submit(Authentication authentication, @Valid @RequestBody MarksActionRequest request) {
+        service.submit(Actor.from(authentication), request);
+    }
+
+    @PostMapping("/reopen")
+    public void reopen(Authentication authentication, @Valid @RequestBody MarksActionRequest request) {
+        service.reopen(Actor.from(authentication), request);
     }
 }

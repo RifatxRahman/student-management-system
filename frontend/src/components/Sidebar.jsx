@@ -7,6 +7,20 @@ import { roleLabel } from '../utils/format.js'
 import StudentQuickSearch from './StudentQuickSearch.jsx'
 import { Badge, Button } from './ui.jsx'
 
+// শিক্ষক শুধু নিজের বরাদ্দ ক্লাসের কাজের পাতাগুলোই দেখবেন
+const TEACHER_PATHS = new Set([
+  '/',
+  '/attendance',
+  '/attendance/report',
+  '/routine',
+  '/calendar',
+  '/exams',
+  '/exams/marks',
+  '/exams/results',
+  '/teacher-attendance',
+  '/leaves',
+])
+
 const GROUPS = [
   {
     title: null,
@@ -443,7 +457,11 @@ export default function Sidebar({ open, onClose, collapsed = false, onToggleColl
       ]
     : GROUPS.map((g) => ({
         ...g,
-        items: g.items.filter((link) => !link.roles || link.roles.includes(user.role)),
+        items: g.items.filter(
+          (link) =>
+            (!link.roles || link.roles.includes(user.role)) &&
+            (user.role !== 'TEACHER' || TEACHER_PATHS.has(link.to)),
+        ),
       })).filter((g) => g.items.length > 0)
 
   return (

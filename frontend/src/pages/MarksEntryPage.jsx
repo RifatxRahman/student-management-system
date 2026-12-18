@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { api } from '../api/client.js'
+import { useAuth } from '../auth/useAuth.js'
 import { Alert, Badge, Button, Card, EmptyState, LoadState, PageHeader, SelectField, TextField } from '../components/ui.jsx'
 import { useExamPicker } from '../hooks/useExamPicker.js'
 import { useQuery } from '../hooks/useQuery.js'
-import { examStatusInfo, plain } from '../utils/format.js'
+import { examStatusInfo, formatInstantDate, plain } from '../utils/format.js'
 
 const MIN_REASON = 5
 const NUMBER_FORMAT = /^\d+(\.\d{1,2})?$/
@@ -17,7 +18,7 @@ function fmtInitial(val) {
   return val === null || val === undefined ? '' : String(Number(val))
 }
 
-function MarksEditor({ sheet, onSaved }) {
+function MarksEditor({ sheet, onSaved, onReload, isAdmin }) {
   const [baselineRows, setBaselineRows] = useState(() => sheet.rows)
   const rows = baselineRows
   const full = Number(sheet.fullMarks)
@@ -69,6 +70,7 @@ function MarksEditor({ sheet, onSaved }) {
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [autoSaveState, setAutoSaveState] = useState('idle') // 'idle' | 'saving' | 'saved' | 'error'
+  const [submitBusy, setSubmitBusy] = useState(false)
   const [error, setError] = useState('')
   const savingRef = useRef(false)
 
@@ -322,8 +324,66 @@ function MarksEditor({ sheet, onSaved }) {
     await commitSave({ silent: false })
   }
 
+  const canSubmit =
+    !locked &&
+    !sheet.submitted &&
+    !sheet.requiresReason &&
+    rows.length > 0 &&
+    entered === rows.length &&
+    problemCount === 0 &&
+    changedRows.length === 0 &&
+    !busy &&
+    !submitBusy
+
+  async function submitMarks() {
+    if (!canSubmit) return
+    if (!window.confirm('জমা দিলে এই বিষয়ের মার্কস আর বদলানো যাবে না। Admin পুনরায় না খুললে বদলানো যাবে না। আপনি কি নিশ্চিত?')) {
+      return
+    }
+    setSubmitBusy(true)
+    setError('')
+    try {
+      await api('/api/marks/submit', {
+        method: 'POST',
+        body: { examId: sheet.examId, sectionId: sheet.sectionId, subjectId: sheet.subjectId },
+      })
+      onReload()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSubmitBusy(false)
+    }
+  }
+
+  async function reopenMarks() {
+    if (!window.confirm('মার্কস পুনরায় খুলে দিলে শিক্ষক আবার বদলাতে পারবেন। আপনি কি নিশ্চিত?')) {
+      return
+    }
+    setSubmitBusy(true)
+    setError('')
+    try {
+      await api('/api/marks/reopen', {
+        method: 'POST',
+        body: { examId: sheet.examId, sectionId: sheet.sectionId, subjectId: sheet.subjectId },
+      })
+      onReload()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSubmitBusy(false)
+    }
+  }
+
   return (
     <div className="space-y-4">
+      {sheet.submitted && (
+        <Alert type="success">
+          মার্কস জমা দেওয়া হয়েছে{sheet.submittedAt ? ` (${formatInstantDate(sheet.submittedAt)})` : ''}।
+          {isAdmin
+            ? ' বদলাতে হলে আগে পুনরায় খুলুন।'
+            : ' এখন বদলানো যাবে না; Admin পুনরায় খুললে বদলানো যাবে।'}
+        </Alert>
+      )}
       {locked && <Alert type="info">{sheet.lockReason}</Alert>}
       {restoredFromCache && !locked && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-subtle px-4 py-2.5 text-xs text-primary">
@@ -381,6 +441,12 @@ function MarksEditor({ sheet, onSaved }) {
                             ? 'Auto-Saved ✓'
                             : 'সর্বশেষ সংরক্ষিত'}
                   </Badge>
+                )}
+                {sheet.submitted && <Badge tone="green">জমা দেওয়া হয়েছে</Badge>}
+                {isAdmin && sheet.submitted && (
+                  <Button variant="secondary" size="sm" disabled={submitBusy} onClick={reopenMarks}>
+                    {submitBusy ? 'অপেক্ষা করুন...' : 'পুনরায় খুলুন (Reopen)'}
+                  </Button>
                 )}
                 <Badge tone={entered === rows.length ? 'green' : 'amber'}>
                   {entered}/{rows.length} জনের এন্ট্রি হয়েছে
@@ -525,7 +591,7 @@ function MarksEditor({ sheet, onSaved }) {
               {problemCount > 0 && (
                 <p className="text-xs text-primary font-medium">{problemCount}টা সারিতে সমস্যা আছে, ঠিক না করলে সেভ হবে না।</p>
               )}
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-xs text-[var(--ink-secondary)]">
                   {changedRows.length > 0 ? `${changedRows.length} জনের নতুন বা বদলানো নম্বর সেভ হবে।` : 'সেভ করার মতো কোনো বদল নেই।'}
                 </p>
@@ -533,6 +599,20 @@ function MarksEditor({ sheet, onSaved }) {
                   {busy ? 'অপেক্ষা করুন...' : 'মার্কস সংরক্ষণ করুন'}
                 </Button>
               </div>
+              {!sheet.submitted && (
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-3">
+                  <p className="text-xs text-[var(--ink-secondary)]">
+                    {entered < rows.length
+                      ? `সবার নম্বর বা অনুপস্থিতি দিলে জমা দেওয়া যাবে। বাকি ${rows.length - entered} জন।`
+                      : changedRows.length > 0 || busy
+                        ? 'আগে নম্বর সংরক্ষণ সম্পন্ন হতে দিন, তারপর জমা দিন।'
+                        : 'সব শিক্ষার্থীর নম্বর দেওয়া হয়েছে। জমা দিলে আর বদলানো যাবে না।'}
+                  </p>
+                  <Button variant="danger" disabled={!canSubmit} onClick={submitMarks}>
+                    {submitBusy ? 'অপেক্ষা করুন...' : 'জমা দিন'}
+                  </Button>
+                </div>
+              )}
             </Card>
           )}
         </>
@@ -543,6 +623,8 @@ function MarksEditor({ sheet, onSaved }) {
 
 export default function MarksEntryPage() {
   const { examId: paramExamId } = useParams()
+  const { user } = useAuth()
+  const isAdmin = user?.role === 'ADMIN'
   const { examId, exams, selectedExamId, setSelectedExamId, examsLoading, hasParam } = useExamPicker(paramExamId)
   const [params, setParams] = useSearchParams()
   const urlSection = params.get('sectionId') ?? ''
@@ -673,9 +755,11 @@ export default function MarksEntryPage() {
         <LoadState loading={sheet.loading} error={sheet.error}>
           {sheet.data && (
             <MarksEditor
-              key={`${sheet.data.examId}-${sheet.data.sectionId}-${sheet.data.subjectId}-${sheet.data.editable ? 1 : 0}`}
+              key={`${sheet.data.examId}-${sheet.data.sectionId}-${sheet.data.subjectId}-${sheet.data.editable ? 1 : 0}-${sheet.data.submitted ? 1 : 0}`}
               sheet={sheet.data}
               onSaved={saved}
+              onReload={sheet.reload}
+              isAdmin={isAdmin}
             />
           )}
         </LoadState>

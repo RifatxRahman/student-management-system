@@ -33,6 +33,7 @@ import com.sms.studentmanagement.repository.EnrollmentRepository;
 import com.sms.studentmanagement.repository.ExamRepository;
 import com.sms.studentmanagement.repository.ExamSubjectRepository;
 import com.sms.studentmanagement.repository.MarkRepository;
+import com.sms.studentmanagement.repository.MarkSubmissionRepository;
 import com.sms.studentmanagement.repository.SectionRepository;
 import com.sms.studentmanagement.repository.TeacherAssignmentRepository;
 import com.sms.studentmanagement.security.Actor;
@@ -80,6 +81,9 @@ class MarksServiceTest {
     @Mock
     AuditService auditService;
 
+    @Mock
+    MarkSubmissionRepository submissionRepository;
+
     MarksService service;
 
     Exam exam;
@@ -95,7 +99,8 @@ class MarksServiceTest {
     void setUp() {
         service = new MarksService(
                 examRepository, examSubjectRepository, sectionRepository, assignmentRepository,
-                enrollmentRepository, markRepository, access, resultService, auditService);
+                enrollmentRepository, markRepository, access, resultService, auditService,
+                submissionRepository);
 
         AcademicSession session = new AcademicSession();
         session.setId(1L);
@@ -329,7 +334,7 @@ class MarksServiceTest {
         when(assignmentRepository.findBySessionIdAndSectionIdAndSubjectId(any(), any(), any()))
                 .thenReturn(Optional.empty());
 
-        com.sms.studentmanagement.dto.MarkDtos.ExamMarksProgressResponse res = service.progress(7L);
+        com.sms.studentmanagement.dto.MarkDtos.ExamMarksProgressResponse res = service.progress(admin, 7L);
 
         assertEquals(1, res.totalSheets());
         assertEquals(1, res.completedSheets());

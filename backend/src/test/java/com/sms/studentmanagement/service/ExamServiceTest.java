@@ -27,6 +27,7 @@ import com.sms.studentmanagement.repository.ExamRepository;
 import com.sms.studentmanagement.repository.ExamSubjectRepository;
 import com.sms.studentmanagement.repository.SchoolClassRepository;
 import com.sms.studentmanagement.repository.SubjectRepository;
+import com.sms.studentmanagement.repository.TeacherAssignmentRepository;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
@@ -68,6 +69,12 @@ class ExamServiceTest {
     @Mock
     MarkRepository markRepository;
 
+    @Mock
+    AttendanceAccess attendanceAccess;
+
+    @Mock
+    TeacherAssignmentRepository teacherAssignmentRepository;
+
     ExamService service;
 
     AcademicSession session;
@@ -77,7 +84,8 @@ class ExamServiceTest {
     void setUp() {
         service = new ExamService(
                 examRepository, examSubjectRepository, sessionRepository, classRepository,
-                subjectRepository, classSubjectRepository, auditService, markRepository);
+                subjectRepository, classSubjectRepository, auditService, markRepository,
+                attendanceAccess, teacherAssignmentRepository);
 
         session = new AcademicSession();
         session.setId(1L);

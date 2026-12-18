@@ -7,8 +7,10 @@ import com.sms.studentmanagement.dto.ExamDtos.ExamSubjectOrderRequest;
 import com.sms.studentmanagement.dto.ExamDtos.ExamSubjectRequest;
 import com.sms.studentmanagement.dto.ExamDtos.ExamSubjectUpdateRequest;
 import com.sms.studentmanagement.dto.ExamDtos.ExamUpdateRequest;
+import com.sms.studentmanagement.security.Actor;
 import com.sms.studentmanagement.service.ExamService;
 import jakarta.validation.Valid;
+import org.springframework.security.core.Authentication;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -33,8 +35,9 @@ public class ExamController {
     // দেখা: লগইন করা যে কেউ (শিক্ষককেও মার্কস দিতে পরীক্ষার তালিকা দেখতে হবে)
     @GetMapping
     public List<ExamResponse> list(
+            Authentication authentication,
             @RequestParam(required = false) Long sessionId, @RequestParam(required = false) Long classId) {
-        return service.list(sessionId, classId);
+        return service.list(Actor.from(authentication), sessionId, classId);
     }
 
     @GetMapping("/{id}")

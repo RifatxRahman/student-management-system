@@ -44,4 +44,6 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
             Pageable pageable);
 
     List<AuditLog> findTop5ByOrderByCreatedAtDesc();
+
+    List<AuditLog> findTop5ByActorUserIdOrderByCreatedAtDesc(Long actorUserId);
 }

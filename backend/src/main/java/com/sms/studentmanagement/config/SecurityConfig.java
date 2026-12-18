@@ -96,6 +96,8 @@ public class SecurityConfig {
                         // ৪) SEC-05: হাজিরা — permission-ভিত্তিক (কোন সেকশন, সেটা Service যাচাই করে)
                         .requestMatchers("/api/attendance/**")
                         .hasAnyAuthority("ROLE_ADMIN", ATTENDANCE_MANAGE)
+                        // ৪ক) মার্কস জমা করা খুলে দেওয়া (reopen) শুধু Admin
+                        .requestMatchers("/api/marks/reopen").hasRole("ADMIN")
                         // ৪ক) মার্কস এন্ট্রি — permission-ভিত্তিক (কোন সেকশন-বিষয়, Service যাচাই করে)
                         .requestMatchers("/api/marks/**")
                         .hasAnyAuthority("ROLE_ADMIN", EXAM_MANAGE)

@@ -9,13 +9,18 @@ import com.sms.studentmanagement.dto.DashboardDtos.UpcomingHolidayItem;
 import com.sms.studentmanagement.entity.AcademicSession;
 import com.sms.studentmanagement.entity.AttendanceStatus;
 import com.sms.studentmanagement.entity.AuditLog;
+import com.sms.studentmanagement.entity.EnrollmentStatus;
 import com.sms.studentmanagement.entity.Holiday;
+import com.sms.studentmanagement.entity.Teacher;
+import com.sms.studentmanagement.entity.TeacherAssignment;
 import com.sms.studentmanagement.repository.AcademicSessionRepository;
 import com.sms.studentmanagement.repository.AttendanceRepository;
 import com.sms.studentmanagement.repository.AuditLogRepository;
+import com.sms.studentmanagement.repository.EnrollmentRepository;
 import com.sms.studentmanagement.repository.HolidayRepository;
 import com.sms.studentmanagement.repository.SchoolClassRepository;
 import com.sms.studentmanagement.repository.StudentRepository;
+import com.sms.studentmanagement.repository.TeacherAssignmentRepository;
 import com.sms.studentmanagement.repository.TeacherRepository;
 import com.sms.studentmanagement.security.Actor;
 import com.sms.studentmanagement.util.AttendanceMath;
@@ -26,6 +31,7 @@ import java.time.format.TextStyle;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -46,34 +52,69 @@ public class DashboardService {
     private final HolidayRepository holidayRepository;
     private final AuditLogRepository auditLogRepository;
     private final AttendanceCalendar calendar;
+    private final AttendanceAccess access;
+    private final TeacherAssignmentRepository assignmentRepository;
+    private final EnrollmentRepository enrollmentRepository;
 
     @Transactional(readOnly = true)
     public DashboardSummaryResponse getSummary(Actor actor) {
         LocalDate today = DhakaTime.today();
-
-        // ১. মূল পরিসংখ্যান
-        long totalStudents = studentRepository.count();
-        long totalTeachers = teacherRepository.count();
-        long totalClasses = schoolClassRepository.count();
-
-        String sessionName = academicSessionRepository.findByActiveTrue()
-                .map(AcademicSession::getName)
-                .orElse("কোনো সক্রিয় সেশন নেই");
-
-        // PERF-03: গত ২৬ দিনের হাজিরা এক কুয়েরিতেই, প্রতিদিন আলাদা কুয়েরি নয়;
-        // বন্ধ দিনগুলোও একবারেই বের করা হয়।
         LocalDate windowStart = today.minusDays(25);
-        Set<LocalDate> closedDays = calendar.closedDays(windowStart, today);
+        boolean teacherScope = actor != null && !actor.admin();
+
+        long totalStudents;
+        long totalTeachers;
+        long totalClasses;
+        String sessionName;
         Map<LocalDate, long[]> countsByDate = new HashMap<>();
-        for (AttendanceDayCount row : attendanceRepository.countDailyByStatusBetween(windowStart, today)) {
-            long[] counts = countsByDate.computeIfAbsent(row.date(), k -> new long[3]);
-            if (row.status() == AttendanceStatus.PRESENT) {
-                counts[0] += row.count();
-            } else if (row.status() == AttendanceStatus.LATE) {
-                counts[1] += row.count();
-            } else if (row.status() == AttendanceStatus.ABSENT) {
-                counts[2] += row.count();
+        List<AuditLog> auditList;
+        Set<LocalDate> closedDays = calendar.closedDays(windowStart, today);
+
+        if (teacherScope) {
+            // শিক্ষক শুধু নিজের বরাদ্দ সেকশনের তথ্যই দেখেন
+            Teacher teacher = access.activeTeacher(actor);
+            java.util.Optional<AcademicSession> activeSession = academicSessionRepository.findByActiveTrue();
+            sessionName = activeSession.map(AcademicSession::getName)
+                    .orElse("কোনো সক্রিয় সেশন নেই");
+            List<TeacherAssignment> assignments = activeSession
+                    .map(s -> assignmentRepository.findAllForTeacher(teacher.getId(), s.getId()))
+                    .orElse(List.of());
+            LinkedHashSet<Long> sectionSet = new LinkedHashSet<>();
+            for (int i = 0; i < assignments.size(); i++) {
+                sectionSet.add(assignments.get(i).getSection().getId());
             }
+            List<Long> mySectionIds = new ArrayList<>(sectionSet);
+            totalClasses = mySectionIds.size();
+            totalTeachers = 0L;
+            totalStudents = (activeSession.isPresent() && !mySectionIds.isEmpty())
+                    ? enrollmentRepository.countActiveInSections(
+                            activeSession.get().getId(), mySectionIds, EnrollmentStatus.ACTIVE)
+                    : 0L;
+            List<AttendanceDayCount> scopedCounts = mySectionIds.isEmpty()
+                    ? List.of()
+                    : attendanceRepository.countDailyByStatusBetweenForSections(
+                            windowStart, today, mySectionIds);
+            for (int i = 0; i < scopedCounts.size(); i++) {
+                AttendanceDayCount row = scopedCounts.get(i);
+                long[] counts = countsByDate.computeIfAbsent(row.date(), k -> new long[3]);
+                addStatusCount(counts, row);
+            }
+            auditList = auditLogRepository.findTop5ByActorUserIdOrderByCreatedAtDesc(actor.userId());
+        } else {
+            // PERF-03: গত ২৬ দিনের হাজিরা এক কুয়েরিতেই, প্রতিদিন আলাদা কুয়েরি নয়।
+            totalStudents = studentRepository.count();
+            totalTeachers = teacherRepository.count();
+            totalClasses = schoolClassRepository.count();
+            sessionName = academicSessionRepository.findByActiveTrue()
+                    .map(AcademicSession::getName)
+                    .orElse("কোনো সক্রিয় সেশন নেই");
+            List<AttendanceDayCount> allCounts = attendanceRepository.countDailyByStatusBetween(windowStart, today);
+            for (int i = 0; i < allCounts.size(); i++) {
+                AttendanceDayCount row = allCounts.get(i);
+                long[] counts = countsByDate.computeIfAbsent(row.date(), k -> new long[3]);
+                addStatusCount(counts, row);
+            }
+            auditList = auditLogRepository.findTop5ByOrderByCreatedAtDesc();
         }
 
         // আজকের হাজিরা গণনা
@@ -107,8 +148,7 @@ public class DashboardService {
         }
         Collections.reverse(trend); // তারিখের ক্রমানুসারে সাজানো
 
-        // ৩. সাম্প্রতিক অডিট কার্যক্রম (শেষ ৫টি)
-        List<AuditLog> auditList = auditLogRepository.findTop5ByOrderByCreatedAtDesc();
+        // ৩. সাম্প্রতিক অডিট কার্যক্রম (শেষ ৫টি; শিক্ষকের জন্য শুধু নিজের)
         List<RecentActivity> activities = new ArrayList<>();
         for (int i = 0; i < auditList.size(); i++) {
             AuditLog a = auditList.get(i);
@@ -127,5 +167,15 @@ public class DashboardService {
         }
 
         return new DashboardSummaryResponse(stats, trend, activities, upcoming);
+    }
+
+    private static void addStatusCount(long[] counts, AttendanceDayCount row) {
+        if (row.status() == AttendanceStatus.PRESENT) {
+            counts[0] += row.count();
+        } else if (row.status() == AttendanceStatus.LATE) {
+            counts[1] += row.count();
+        } else if (row.status() == AttendanceStatus.ABSENT) {
+            counts[2] += row.count();
+        }
     }
 }

@@ -89,4 +89,18 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
     List<AttendanceDayCount> countDailyByStatusBetween(
             @Param("fromDate") LocalDate fromDate,
             @Param("toDate") LocalDate toDate);
+
+    /** শিক্ষকের বরাদ্দ সেকশনগুলোর দিনভিত্তিক হাজিরা (ড্যাশবোর্ডের ট্রেন্ড)। */
+    @Query("""
+            select new com.sms.studentmanagement.dto.AttendanceDayCount(
+                a.attendanceDate, a.status, count(a))
+            from Attendance a
+            where a.enrollment.section.id in :sectionIds
+              and a.attendanceDate between :fromDate and :toDate
+            group by a.attendanceDate, a.status
+            """)
+    List<AttendanceDayCount> countDailyByStatusBetweenForSections(
+            @Param("fromDate") LocalDate fromDate,
+            @Param("toDate") LocalDate toDate,
+            @Param("sectionIds") java.util.Collection<Long> sectionIds);
 }
