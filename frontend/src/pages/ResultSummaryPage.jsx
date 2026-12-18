@@ -15,7 +15,7 @@ const DEFAULT_CFG = {
 }
 
 export default function ResultSummaryPage() {
-  const sessions = useQuery('/api/sessions')
+  const sessions = useQuery('/api/lookups/sessions')
   const institutions = useQuery('/api/institutions')
 
   const [sessionId, setSessionId] = useState('')

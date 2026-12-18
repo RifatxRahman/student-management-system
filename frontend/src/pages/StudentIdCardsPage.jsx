@@ -16,9 +16,9 @@ export default function StudentIdCardsPage() {
   const [selectedTemplateId, setSelectedTemplateId] = useState('')
   const [cardsPerPage, setCardsPerPage] = useState(8)
 
-  const sessions = useQuery('/api/sessions')
-  const classes = useQuery('/api/classes')
-  const sections = useQuery(classId ? `/api/sections?classId=${classId}` : null)
+  const sessions = useQuery('/api/lookups/sessions')
+  const classes = useQuery('/api/lookups/classes')
+  const sections = useQuery(classId ? `/api/lookups/classes/${classId}/sections` : null)
   const institutions = useQuery('/api/institutions')
 
   const effectiveSessionId = studentId ? sessionId : sessionId || (sessions.data?.[0]?.id ? String(sessions.data[0].id) : '')

@@ -19,8 +19,8 @@ const DEFAULT_CFG = {
 }
 
 export default function DueListPage() {
-  const sessions = useQuery('/api/sessions')
-  const classes = useQuery('/api/classes')
+  const sessions = useQuery('/api/lookups/sessions')
+  const classes = useQuery('/api/lookups/classes')
   const institutions = useQuery('/api/institutions')
 
   const [sessionId, setSessionId] = useState('')
@@ -33,7 +33,7 @@ export default function DueListPage() {
 
   const activeSessionId = sessionId || String(sessions.data?.find((s) => s.active)?.id || '')
   const activeClassId = classId || String(classes.data?.find((c) => c.active)?.id || '')
-  const sections = useQuery(activeClassId ? `/api/classes/${activeClassId}/sections` : null)
+  const sections = useQuery(activeClassId ? `/api/lookups/classes/${activeClassId}/sections` : null)
 
   const q = new URLSearchParams()
   if (activeSessionId) q.set('sessionId', activeSessionId)
