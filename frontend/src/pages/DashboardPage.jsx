@@ -108,10 +108,74 @@ function AttendanceChart({ data }) {
   )
 }
 
+const STAFF_LINKS = {
+  STAFF: [
+    { to: '/documents/due-list', title: 'বকেয়া তালিকা (Due List)', desc: 'শ্রেণি ও সেশন অনুযায়ী বকেয়া দেখুন ও প্রিন্ট করুন' },
+    { to: '/documents/id-cards', title: 'শিক্ষার্থী আইডি কার্ড', desc: 'শিক্ষার্থীদের আইডি কার্ড প্রিন্ট করুন' },
+    { to: '/certificates', title: 'সার্টিফিকেট ও প্রশংসাপত্র', desc: 'সার্টিফিকেট তৈরি ও প্রিন্ট করুন' },
+  ],
+  ACCOUNTANT: [
+    { to: '/documents/due-list', title: 'বকেয়া তালিকা (Due List)', desc: 'শ্রেণি ও সেশন অনুযায়ী বকেয়া দেখুন ও প্রিন্ট করুন' },
+  ],
+}
+
+function StaffHome({ user }) {
+  const notices = useQuery('/api/notices/active')
+  const sessions = useQuery('/api/lookups/sessions')
+  const activeNotices = notices.data ?? []
+  const activeSession = (sessions.data ?? []).find((s) => s.active)
+  const links = STAFF_LINKS[user.role] ?? []
+  const roleLabel = user.role === 'ACCOUNTANT' ? 'হিসাবরক্ষক' : 'অফিস সহকারী'
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={`স্বাগতম, ${user.fullName}`}
+        subtitle={`${roleLabel} · সেশন: ${activeSession?.name ?? (sessions.loading ? '...' : 'কোনো সক্রিয় সেশন নেই')}`}
+      />
+
+      {activeNotices.length > 0 && (
+        <div className="flex items-center gap-3 overflow-hidden rounded-xl border border-hairline bg-surface px-3 py-2 text-xs">
+          <span className="shrink-0 rounded-md bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-contrast">
+            নোটিশ
+          </span>
+          <div className="sms-marquee-wrap min-w-0 flex-1 overflow-hidden">
+            <div className="sms-marquee-track notice-content gap-12 text-primary font-medium">
+              <span>{activeNotices.map((n) => n.title).join('   ★   ')}</span>
+              <span aria-hidden="true">{activeNotices.map((n) => n.title).join('   ★   ')}</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <Card className="p-6">
+        <h3 className="border-b border-hairline pb-4 text-base font-bold text-primary font-display">
+          কুইক অ্যাকশন
+        </h3>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {links.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              className="rounded-xl border border-hairline bg-subtle px-4 py-3.5 transition-colors hover:bg-surface-hover focus-ring"
+            >
+              <p className="text-sm font-semibold text-primary">{item.title}</p>
+              <p className="mt-1 text-xs text-muted">{item.desc}</p>
+            </Link>
+          ))}
+        </div>
+      </Card>
+    </div>
+  )
+}
+
 export default function DashboardPage() {
   const { user } = useAuth()
   if (user?.role === 'GUARDIAN') {
     return <ParentPortalPage />
+  }
+  if (user?.role === 'STAFF' || user?.role === 'ACCOUNTANT') {
+    return <StaffHome user={user} />
   }
   return <StaffDashboard user={user} />
 }
