@@ -1,5 +1,8 @@
 package com.sms.studentmanagement.controller;
 
+import com.sms.studentmanagement.dto.AcademicDtos.ClassResponse;
+import com.sms.studentmanagement.dto.AcademicDtos.SectionResponse;
+import com.sms.studentmanagement.dto.AcademicDtos.SessionResponse;
 import com.sms.studentmanagement.dto.PeopleDtos.AssignmentRequest;
 import com.sms.studentmanagement.dto.PeopleDtos.AssignmentResponse;
 import com.sms.studentmanagement.dto.PeopleDtos.TeacherRequest;
@@ -44,6 +47,28 @@ public class TeacherController {
     public List<AssignmentResponse> myAssignments(
             @AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) Long sessionId) {
         return service.myAssignments(Long.valueOf(jwt.getSubject()), sessionId);
+    }
+
+    // নিজের বরাদ্দ থেকে স্কোপ করা ড্রপডাউন-তথ্য (সেশন, ক্লাস, সেকশন)
+    @GetMapping("/me/sessions")
+    public List<SessionResponse> mySessions(@AuthenticationPrincipal Jwt jwt) {
+        return service.mySessions(Long.valueOf(jwt.getSubject()));
+    }
+
+    @GetMapping("/me/active-session")
+    public SessionResponse myActiveSession(@AuthenticationPrincipal Jwt jwt) {
+        return service.myActiveSession(Long.valueOf(jwt.getSubject()));
+    }
+
+    @GetMapping("/me/classes")
+    public List<ClassResponse> myClasses(@AuthenticationPrincipal Jwt jwt) {
+        return service.myClasses(Long.valueOf(jwt.getSubject()));
+    }
+
+    @GetMapping("/me/classes/{classId}/sections")
+    public List<SectionResponse> mySectionsInClass(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable Long classId) {
+        return service.mySectionsInClass(Long.valueOf(jwt.getSubject()), classId);
     }
 
     // ---------- Admin-এর জন্য ----------

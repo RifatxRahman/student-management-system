@@ -1,10 +1,19 @@
+import { useAuth } from '../auth/useAuth.js'
 import { useQuery } from '../hooks/useQuery.js'
 import { SelectField } from './ui.jsx'
 
 // allowAll = true হলে "সব" বিকল্প থাকে (ছাঁকার জন্য)। classId ও sectionId লেখা (string)।
 export default function ClassSectionFields({ classId, sectionId, onChange, allowAll = false, required = false }) {
-  const classes = useQuery('/api/classes')
-  const sections = useQuery(classId ? `/api/classes/${classId}/sections` : null)
+  const { user } = useAuth()
+  const isAdmin = user.role === 'ADMIN'
+  const classes = useQuery(isAdmin ? '/api/classes' : '/api/teachers/me/classes')
+  const sections = useQuery(
+    classId
+      ? isAdmin
+        ? `/api/classes/${classId}/sections`
+        : `/api/teachers/me/classes/${classId}/sections`
+      : null,
+  )
   const emptyLabel = allowAll ? 'সব' : 'বাছুন'
 
   const classOptions = [

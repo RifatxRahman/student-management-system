@@ -10,8 +10,16 @@ import static org.mockito.Mockito.when;
 
 import com.sms.studentmanagement.dto.PeopleDtos.TeacherRequest;
 import com.sms.studentmanagement.dto.PeopleDtos.TeacherResponse;
+import com.sms.studentmanagement.entity.AcademicSession;
+import com.sms.studentmanagement.entity.SchoolClass;
+import com.sms.studentmanagement.entity.Section;
 import com.sms.studentmanagement.entity.Teacher;
+import com.sms.studentmanagement.entity.TeacherAssignment;
+import com.sms.studentmanagement.dto.AcademicDtos.ClassResponse;
+import com.sms.studentmanagement.dto.AcademicDtos.SectionResponse;
+import com.sms.studentmanagement.dto.AcademicDtos.SessionResponse;
 import com.sms.studentmanagement.exception.ApiException;
+import com.sms.studentmanagement.exception.NotFoundException;
 import com.sms.studentmanagement.repository.AcademicSessionRepository;
 import com.sms.studentmanagement.repository.ClassSubjectRepository;
 import com.sms.studentmanagement.repository.SectionRepository;
@@ -139,6 +147,81 @@ class TeacherServiceTest {
 
         ApiException ex = assertThrows(ApiException.class, () -> service.update(10L, request));
         assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+    }
+
+    @Test
+    void myLookupData_isScopedToOwnAssignments() {
+        Teacher teacher = new Teacher();
+        teacher.setId(4L);
+        when(teacherRepository.findByUserId(9L)).thenReturn(Optional.of(teacher));
+
+        AcademicSession s1 = new AcademicSession();
+        s1.setId(1L);
+        s1.setName("২০২৬");
+        s1.setStartDate(LocalDate.of(2026, 1, 1));
+        s1.setEndDate(LocalDate.of(2026, 12, 31));
+        s1.setActive(true);
+        AcademicSession s2 = new AcademicSession();
+        s2.setId(2L);
+        s2.setName("২০২৫");
+        s2.setStartDate(LocalDate.of(2025, 1, 1));
+        s2.setEndDate(LocalDate.of(2025, 12, 31));
+
+        SchoolClass cls9 = new SchoolClass();
+        cls9.setId(9L);
+        cls9.setName("নবম");
+        cls9.setDisplayOrder(2);
+        SchoolClass cls5 = new SchoolClass();
+        cls5.setId(5L);
+        cls5.setName("পঞ্চম");
+        cls5.setDisplayOrder(1);
+
+        Section sec13 = new Section();
+        sec13.setId(13L);
+        sec13.setName("ক");
+        sec13.setSchoolClass(cls9);
+        Section sec14 = new Section();
+        sec14.setId(14L);
+        sec14.setName("খ");
+        sec14.setSchoolClass(cls9);
+        Section sec15 = new Section();
+        sec15.setId(15L);
+        sec15.setName("ক");
+        sec15.setSchoolClass(cls5);
+
+        List<TeacherAssignment> rows = List.of(
+                assignment(s1, sec13),
+                assignment(s1, sec13),
+                assignment(s2, sec14),
+                assignment(s1, sec15));
+        when(assignmentRepository.findAllForTeacher(4L, null)).thenReturn(rows);
+
+        List<SessionResponse> sessions = service.mySessions(9L);
+        assertEquals(List.of(1L, 2L), sessions.stream().map(SessionResponse::id).toList());
+
+        List<ClassResponse> classes = service.myClasses(9L);
+        assertEquals(List.of(5L, 9L), classes.stream().map(ClassResponse::id).toList());
+
+        List<SectionResponse> sections = service.mySectionsInClass(9L, 9L);
+        assertEquals(List.of(13L, 14L), sections.stream().map(SectionResponse::id).toList());
+        assertEquals(0, service.mySectionsInClass(9L, 99L).size());
+    }
+
+    @Test
+    void myActiveSession_returnsActiveOrThrows() {
+        Teacher teacher = new Teacher();
+        teacher.setId(4L);
+        when(teacherRepository.findByUserId(9L)).thenReturn(Optional.of(teacher));
+        when(sessionRepository.findByActiveTrue()).thenReturn(Optional.empty());
+
+        assertThrows(NotFoundException.class, () -> service.myActiveSession(9L));
+    }
+
+    private static TeacherAssignment assignment(AcademicSession session, Section section) {
+        TeacherAssignment row = new TeacherAssignment();
+        row.setSession(session);
+        row.setSection(section);
+        return row;
     }
 
     @Test

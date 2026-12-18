@@ -144,7 +144,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/notification-templates/**", "/api/notification-campaigns/**").authenticated()
                         .requestMatchers("/api/notification-templates/**", "/api/notification-campaigns/**")
                         .hasAnyAuthority("ROLE_ADMIN", SMS_BROADCAST)
-                        // ৬) সাধারণ তথ্য পড়া (সেশন, ক্লাস, বিষয়, ছুটি): লগইন করা যে কেউ
+                        // ৫ঘ) সেশন, ক্লাস, সেকশন, বিষয়, ছুটি ও গ্রেড স্কেলের পড়া শুধু Admin; শিক্ষকের ড্রপডাউন-তথ্য /api/teachers/me/** থেকে
+                        .requestMatchers(HttpMethod.GET, "/api/sessions/**", "/api/classes/**", "/api/sections/**",
+                                "/api/subjects/**", "/api/holidays/**", "/api/grade-scale/**").hasRole("ADMIN")
+                        // ৬) সাধারণ তথ্য পড়া: লগইন করা যে কেউ
                         .requestMatchers(HttpMethod.GET, "/api/**").authenticated()
                         // ৭) বাকি সব (বদলানো, যেমন ছুটি যোগ/মোছা): ডিফল্টভাবে শুধু Admin
                         .anyRequest().hasRole("ADMIN"))

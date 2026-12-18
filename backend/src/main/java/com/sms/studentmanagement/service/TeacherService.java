@@ -1,5 +1,8 @@
 package com.sms.studentmanagement.service;
 
+import com.sms.studentmanagement.dto.AcademicDtos.ClassResponse;
+import com.sms.studentmanagement.dto.AcademicDtos.SectionResponse;
+import com.sms.studentmanagement.dto.AcademicDtos.SessionResponse;
 import com.sms.studentmanagement.dto.PeopleDtos.AssignmentRequest;
 import com.sms.studentmanagement.dto.PeopleDtos.AssignmentResponse;
 import com.sms.studentmanagement.dto.PeopleDtos.TeacherRequest;
@@ -7,6 +10,7 @@ import com.sms.studentmanagement.dto.PeopleDtos.TeacherResponse;
 import com.sms.studentmanagement.entity.AcademicSession;
 import com.sms.studentmanagement.entity.ClassSubject;
 import com.sms.studentmanagement.entity.Role;
+import com.sms.studentmanagement.entity.SchoolClass;
 import com.sms.studentmanagement.entity.Section;
 import com.sms.studentmanagement.entity.Subject;
 import com.sms.studentmanagement.entity.Teacher;
@@ -24,7 +28,10 @@ import com.sms.studentmanagement.repository.UserRepository;
 import com.sms.studentmanagement.util.Changes;
 import com.sms.studentmanagement.util.PhoneNumbers;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -160,6 +167,66 @@ public class TeacherService {
             responses.add(AssignmentResponse.from(list.get(i)));
         }
         return responses;
+    }
+
+    // ---------- শিক্ষকের পেজের ড্রপডাউনের জন্য স্কোপড তথ্য ----------
+    @Transactional(readOnly = true)
+    public List<SessionResponse> mySessions(Long userId) {
+        List<TeacherAssignment> list = myAssignmentRows(userId);
+        Map<Long, AcademicSession> sessions = new LinkedHashMap<>();
+        for (int i = 0; i < list.size(); i++) {
+            AcademicSession session = list.get(i).getSession();
+            sessions.putIfAbsent(session.getId(), session);
+        }
+        return sessions.values().stream()
+                .sorted(Comparator.comparing(AcademicSession::getStartDate).reversed()
+                        .thenComparing(AcademicSession::getId))
+                .map(SessionResponse::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public SessionResponse myActiveSession(Long userId) {
+        findByUser(userId);
+        return sessionRepository.findByActiveTrue()
+                .map(SessionResponse::from)
+                .orElseThrow(() -> new NotFoundException("কোনো সক্রিয় সেশন নেই"));
+    }
+
+    @Transactional(readOnly = true)
+    public List<ClassResponse> myClasses(Long userId) {
+        List<TeacherAssignment> list = myAssignmentRows(userId);
+        Map<Long, SchoolClass> classes = new LinkedHashMap<>();
+        for (int i = 0; i < list.size(); i++) {
+            SchoolClass schoolClass = list.get(i).getSection().getSchoolClass();
+            classes.putIfAbsent(schoolClass.getId(), schoolClass);
+        }
+        return classes.values().stream()
+                .sorted(Comparator.comparingInt(SchoolClass::getDisplayOrder)
+                        .thenComparing(SchoolClass::getId))
+                .map(ClassResponse::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<SectionResponse> mySectionsInClass(Long userId, Long classId) {
+        List<TeacherAssignment> list = myAssignmentRows(userId);
+        Map<Long, Section> sections = new LinkedHashMap<>();
+        for (int i = 0; i < list.size(); i++) {
+            Section section = list.get(i).getSection();
+            if (classId != null && classId.equals(section.getSchoolClass().getId())) {
+                sections.putIfAbsent(section.getId(), section);
+            }
+        }
+        return sections.values().stream()
+                .sorted(Comparator.comparing(Section::getName).thenComparing(Section::getId))
+                .map(SectionResponse::from)
+                .toList();
+    }
+
+    private List<TeacherAssignment> myAssignmentRows(Long userId) {
+        Teacher teacher = findByUser(userId);
+        return assignmentRepository.findAllForTeacher(teacher.getId(), null);
     }
 
     @Transactional

@@ -12,8 +12,8 @@ export default function ExamsPage() {
   const focusAction = searchParams.get('focus') || ''
   const { user } = useAuth()
   const isAdmin = user.role === 'ADMIN'
-  const sessions = useQuery('/api/sessions')
-  const classes = useQuery('/api/classes')
+  const sessions = useQuery(isAdmin ? '/api/sessions' : '/api/teachers/me/sessions')
+  const classes = useQuery(isAdmin ? '/api/classes' : '/api/teachers/me/classes')
   const [sessionFilter, setSessionFilter] = useState('') // '' = সক্রিয় সেশন, 'all' = সব সেশন
   const [classFilter, setClassFilter] = useState('')
   const [creating, setCreating] = useState(false)

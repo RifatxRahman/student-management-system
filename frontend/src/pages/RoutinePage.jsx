@@ -15,7 +15,7 @@ export default function RoutinePage() {
   const [teacherId, setTeacherId] = useState('')
   const [cell, setCell] = useState(null) // { day, slot, entry? }
 
-  const session = useQuery('/api/sessions/active')
+  const session = useQuery(isAdmin ? '/api/sessions/active' : '/api/teachers/me/active-session')
   const slots = useQuery('/api/time-slots')
   const teachers = useQuery(isAdmin && mode === 'teacher' ? '/api/teachers' : null)
 
