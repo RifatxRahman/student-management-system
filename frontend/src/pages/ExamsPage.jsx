@@ -121,20 +121,24 @@ export default function ExamsPage() {
                         <Link to={`/exams/${exam.id}`} className="text-primary hover:underline">
                           বিস্তারিত
                         </Link>
-                        <span className="text-muted">·</span>
-                        <Link
-                          to={`/exams/${exam.id}/admit-cards`}
-                          className={focusAction === 'admit-cards' ? 'font-semibold text-accent underline' : 'text-secondary hover:text-primary hover:underline'}
-                        >
-                          প্রবেশপত্র
-                        </Link>
-                        <span className="text-muted">·</span>
-                        <Link
-                          to={`/exams/${exam.id}/seat-plans`}
-                          className={focusAction === 'seat-plans' ? 'font-semibold text-accent underline' : 'text-secondary hover:text-primary hover:underline'}
-                        >
-                          সিট প্ল্যান
-                        </Link>
+                        {isAdmin && (
+                          <>
+                            <span className="text-muted">·</span>
+                            <Link
+                              to={`/exams/${exam.id}/admit-cards`}
+                              className={focusAction === 'admit-cards' ? 'font-semibold text-accent underline' : 'text-secondary hover:text-primary hover:underline'}
+                            >
+                              প্রবেশপত্র
+                            </Link>
+                            <span className="text-muted">·</span>
+                            <Link
+                              to={`/exams/${exam.id}/seat-plans`}
+                              className={focusAction === 'seat-plans' ? 'font-semibold text-accent underline' : 'text-secondary hover:text-primary hover:underline'}
+                            >
+                              সিট প্ল্যান
+                            </Link>
+                          </>
+                        )}
                         <span className="text-muted">·</span>
                         <Link
                           to={`/exams/${exam.id}/marks`}

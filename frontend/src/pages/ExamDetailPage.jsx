@@ -113,20 +113,24 @@ export default function ExamDetailPage() {
                       মুছুন
                     </Button>
                   )}
-                  <Button
-                    variant="secondary"
-                    onClick={() => navigate(`/exams/${id}/admit-cards`)}
-                    title="পরীক্ষার্থীদের প্রবেশপত্র প্রিন্ট করুন"
-                  >
-                    প্রবেশপত্র প্রিন্ট
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    onClick={() => navigate(`/exams/${id}/seat-plans`)}
-                    title="পরীক্ষার আসন বিন্যাস (সিট প্ল্যান) প্রিন্ট করুন"
-                  >
-                    সিট প্ল্যান প্রিন্ট
-                  </Button>
+                  {isAdmin && (
+                    <>
+                      <Button
+                        variant="secondary"
+                        onClick={() => navigate(`/exams/${id}/admit-cards`)}
+                        title="পরীক্ষার্থীদের প্রবেশপত্র প্রিন্ট করুন"
+                      >
+                        প্রবেশপত্র প্রিন্ট
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        onClick={() => navigate(`/exams/${id}/seat-plans`)}
+                        title="পরীক্ষার আসন বিন্যাস (সিট প্ল্যান) প্রিন্ট করুন"
+                      >
+                        সিট প্ল্যান প্রিন্ট
+                      </Button>
+                    </>
+                  )}
                   {canEdit && (
                     <Button onClick={() => navigate(`/exams/${id}/publish`)}>প্রিভিউ ও প্রকাশ</Button>
                   )}

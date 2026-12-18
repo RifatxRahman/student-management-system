@@ -107,7 +107,7 @@ export default function App() {
       <Route
         path="/exams/admit-cards"
         element={
-          <Only roles={ATTENDANCE_ROLES}>
+          <Only roles={ADMIN}>
             <AdmitCardPage />
           </Only>
         }
@@ -115,7 +115,7 @@ export default function App() {
       <Route
         path="/exams/seat-plans"
         element={
-          <Only roles={ATTENDANCE_ROLES}>
+          <Only roles={ADMIN}>
             <SeatPlanPage />
           </Only>
         }
@@ -131,7 +131,7 @@ export default function App() {
       <Route
         path="/exams/:examId/admit-cards"
         element={
-          <Only roles={ATTENDANCE_ROLES}>
+          <Only roles={ADMIN}>
             <AdmitCardPage />
           </Only>
         }
@@ -139,7 +139,7 @@ export default function App() {
       <Route
         path="/exams/:examId/seat-plans"
         element={
-          <Only roles={ATTENDANCE_ROLES}>
+          <Only roles={ADMIN}>
             <SeatPlanPage />
           </Only>
         }

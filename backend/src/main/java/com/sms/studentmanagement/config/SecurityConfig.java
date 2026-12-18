@@ -105,6 +105,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/exams/*/preview", "/api/exams/*/publish")
                         .hasAnyAuthority("ROLE_ADMIN", RESULT_PUBLISH)
                         .requestMatchers("/api/exams/*/results", "/api/exams/*/analysis").hasAnyRole("ADMIN", "TEACHER")
+                        // সিট প্ল্যান ও প্রবেশপত্র প্রিন্ট শুধু Admin-এর কাজ
+                        .requestMatchers("/api/exams/*/seat-plan", "/api/exams/*/seat-plan/**").hasRole("ADMIN")
+                        .requestMatchers("/api/documents/exams/*/admit-bundle").hasRole("ADMIN")
                         .requestMatchers("/api/documents/students/*/photo").authenticated()
                         .requestMatchers("/api/documents/due-list", "/api/documents/invoices/*/receipt-bundle")
                         .hasAnyRole("ADMIN", "ACCOUNTANT", "STAFF")
