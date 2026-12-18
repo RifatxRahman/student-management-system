@@ -117,6 +117,15 @@ public class SecurityConfig {
                         .requestMatchers("/api/documents/teacher-attendance-report").hasRole("ADMIN")
                         .requestMatchers("/api/documents/**")
                         .hasAnyRole("ADMIN", "TEACHER")
+                        // ৪খ) পরীক্ষা, রুটিন, ক্যালেন্ডার ও ক্লাস রুম-পিরিয়ড: Admin ও Teacher
+                        .requestMatchers(HttpMethod.GET, "/api/exams", "/api/exams/*")
+                        .hasAnyRole("ADMIN", "TEACHER")
+                        .requestMatchers(HttpMethod.GET, "/api/timetable/**", "/api/time-slots/**",
+                                "/api/calendar/**", "/api/academic-events/**")
+                        .hasAnyRole("ADMIN", "TEACHER")
+                        .requestMatchers(HttpMethod.GET, "/api/rooms/**").hasRole("ADMIN")
+                        // নোটিশের পূর্ণ তালিকা শুধু Admin; সক্রিয় নোটিশ সবার জন্য খোলা
+                        .requestMatchers(HttpMethod.GET, "/api/notices").hasRole("ADMIN")
                         // ৪গ) প্রতিষ্ঠান প্রোফাইল ও ডকুমেন্ট টেমপ্লেট: পড়া সবাই (লগইন), বদলানো শুধু Admin
                         .requestMatchers(HttpMethod.GET, "/api/institutions/**", "/api/document-templates/**").authenticated()
                         .requestMatchers("/api/institutions/**", "/api/document-templates/**").hasRole("ADMIN")

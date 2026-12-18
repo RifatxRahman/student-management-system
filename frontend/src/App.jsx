@@ -258,8 +258,22 @@ export default function App() {
             </Only>
           }
         />
-        <Route path="routine" element={<RoutinePage />} />
-        <Route path="calendar" element={<AcademicCalendarPage />} />
+        <Route
+          path="routine"
+          element={
+            <Only roles={ATTENDANCE_ROLES}>
+              <RoutinePage />
+            </Only>
+          }
+        />
+        <Route
+          path="calendar"
+          element={
+            <Only roles={ATTENDANCE_ROLES}>
+              <AcademicCalendarPage />
+            </Only>
+          }
+        />
         <Route
           path="routine/setup"
           element={
@@ -268,7 +282,14 @@ export default function App() {
             </Only>
           }
         />
-        <Route path="exams" element={<ExamsPage />} />
+        <Route
+          path="exams"
+          element={
+            <Only roles={ATTENDANCE_ROLES}>
+              <ExamsPage />
+            </Only>
+          }
+        />
         <Route
           path="exams/marks"
           element={
@@ -285,7 +306,14 @@ export default function App() {
             </Only>
           }
         />
-        <Route path="exams/:id" element={<ExamDetailPage />} />
+        <Route
+          path="exams/:id"
+          element={
+            <Only roles={ATTENDANCE_ROLES}>
+              <ExamDetailPage />
+            </Only>
+          }
+        />
         <Route
           path="exams/:examId/marks"
           element={
