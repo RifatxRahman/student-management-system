@@ -88,7 +88,15 @@ public class ExamService {
 
     @Transactional(readOnly = true)
     public ExamDetail get(Long id) {
-        return detail(findExam(id));
+        return get(null, id);
+    }
+
+    /** Admin সব পরীক্ষা দেখেন; শিক্ষক শুধু নিজের বরাদ্দ ক্লাস-সেশনের পরীক্ষা দেখেন। */
+    @Transactional(readOnly = true)
+    public ExamDetail get(Actor actor, Long id) {
+        Exam exam = findExam(id);
+        requireExamAccess(actor, exam);
+        return detail(exam);
     }
 
     @Transactional
@@ -324,6 +332,26 @@ public class ExamService {
     }
 
     // ---------- ভেতরের সাহায্যকারী ----------
+    private void requireExamAccess(Actor actor, Exam exam) {
+        if (actor == null || actor.admin()) {
+            return;
+        }
+        Teacher teacher = access.activeTeacher(actor);
+        List<TeacherAssignment> assignments =
+                assignmentRepository.findAllForTeacher(teacher.getId(), exam.getSession().getId());
+        boolean allowed = false;
+        for (int i = 0; i < assignments.size(); i++) {
+            TeacherAssignment ta = assignments.get(i);
+            if (ta.getSection().getSchoolClass().getId().equals(exam.getSchoolClass().getId())) {
+                allowed = true;
+                break;
+            }
+        }
+        if (!allowed) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "এই পরীক্ষা দেখার অনুমতি নেই");
+        }
+    }
+
     private ExamDetail detail(Exam exam) {
         List<ExamSubject> list = examSubjectRepository.findAllWithSubject(exam.getId());
         List<ExamSubjectResponse> subjects = new java.util.ArrayList<>();

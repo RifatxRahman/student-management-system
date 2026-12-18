@@ -17,6 +17,7 @@ import com.sms.studentmanagement.dto.MarkDtos.MarkEntryRequest;
 import com.sms.studentmanagement.dto.MarkDtos.MarkSheet;
 import com.sms.studentmanagement.dto.MarkDtos.MarksActionRequest;
 import com.sms.studentmanagement.dto.MarkDtos.SaveMarksRequest;
+import com.sms.studentmanagement.dto.ExamDtos.ExamDetail;
 import com.sms.studentmanagement.dto.ExamDtos.ExamResponse;
 import com.sms.studentmanagement.dto.DashboardDtos.DashboardSummaryResponse;
 import com.sms.studentmanagement.entity.AcademicSession;
@@ -347,6 +348,36 @@ class TeacherScopeIntegrationTest {
         assertEquals(1, res.progressList().size());
         assertEquals(10L, res.progressList().get(0).sectionId());
         assertEquals(20L, res.progressList().get(0).subjectId());
+    }
+
+    @Test
+    void examDetailShowsWhenTeacherTeachesThatClass() {
+        when(examSubjectRepository.findAllWithSubject(30L)).thenReturn(List.of(mathSubject));
+        when(assignmentRepository.findAllForTeacher(7L, 1L))
+                .thenReturn(List.of(assignment(sectionA, math)));
+
+        ExamDetail detail = examService.get(teacherActor, 30L);
+
+        assertEquals(30L, detail.exam().id());
+        assertEquals(1, detail.subjects().size());
+    }
+
+    @Test
+    void examDetailOfOtherClassIsForbiddenForTeacher() {
+        Exam otherExam = new Exam();
+        otherExam.setId(31L);
+        otherExam.setName("Class 7 Test");
+        otherExam.setSession(session);
+        otherExam.setSchoolClass(class6);
+        otherExam.setStatus(ExamStatus.DRAFT);
+        when(examRepository.findWithRefs(31L)).thenReturn(Optional.of(otherExam));
+        when(assignmentRepository.findAllForTeacher(7L, 1L))
+                .thenReturn(List.of(assignment(sectionA, math)));
+
+        ApiException ex = assertThrows(ApiException.class, () -> examService.get(teacherActor, 31L));
+
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatus());
+        verify(examSubjectRepository, never()).findAllWithSubject(31L);
     }
 
     // ---------- পরীক্ষার তালিকা শিক্ষক-সীমিত ----------

@@ -29,6 +29,7 @@ import com.sms.studentmanagement.repository.TeacherAssignmentRepository;
 import com.sms.studentmanagement.repository.TeacherRepository;
 import com.sms.studentmanagement.repository.TimeSlotRepository;
 import com.sms.studentmanagement.repository.TimetableRepository;
+import com.sms.studentmanagement.security.Actor;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.Optional;
@@ -258,6 +259,65 @@ class TimetableServiceTest {
         ApiException error = assertThrows(ApiException.class,
                 () -> service.update(500L, new TimetableUpdateRequest(9L, 3L, 30L)));
         assertEquals(HttpStatus.CONFLICT, error.getStatus());
+    }
+
+    @Test
+    void teacherCannotReadRoutineOfUnassignedSection() {
+        Actor teacherActor = new Actor(10L, false);
+        when(access.activeTeacher(teacherActor)).thenReturn(teacher);
+        when(assignmentRepository.existsByTeacherIdAndSessionIdAndSectionId(3L, 1L, 10L)).thenReturn(false);
+
+        ApiException error = assertThrows(ApiException.class,
+                () -> service.sectionRoutine(teacherActor, 10L, 1L));
+
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
+        verify(timetableRepository, never()).findForSection(anyLong(), anyLong());
+    }
+
+    @Test
+    void teacherCanReadRoutineOfAssignedSection() {
+        Actor teacherActor = new Actor(10L, false);
+        when(access.activeTeacher(teacherActor)).thenReturn(teacher);
+        when(assignmentRepository.existsByTeacherIdAndSessionIdAndSectionId(3L, 1L, 10L)).thenReturn(true);
+        when(timetableRepository.findForSection(1L, 10L)).thenReturn(List.of());
+
+        assertTrue(service.sectionRoutine(teacherActor, 10L, 1L).isEmpty());
+    }
+
+    @Test
+    void teacherCannotReadOtherTeachersRoutine() {
+        Actor teacherActor = new Actor(10L, false);
+        when(access.activeTeacher(teacherActor)).thenReturn(teacher);
+
+        ApiException error = assertThrows(ApiException.class,
+                () -> service.teacherRoutine(teacherActor, 99L, 1L));
+
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
+        verify(timetableRepository, never()).findForTeacher(anyLong(), anyLong());
+    }
+
+    @Test
+    void teacherCannotReadOptionsOfUnassignedSection() {
+        Actor teacherActor = new Actor(10L, false);
+        when(access.activeTeacher(teacherActor)).thenReturn(teacher);
+        when(assignmentRepository.existsByTeacherIdAndSessionIdAndSectionId(3L, 1L, 10L)).thenReturn(false);
+
+        ApiException error = assertThrows(ApiException.class,
+                () -> service.options(teacherActor, 10L, 1L));
+
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
+        verify(assignmentRepository, never()).findForSectionAndSession(anyLong(), anyLong());
+    }
+
+    @Test
+    void teacherCannotReadWorkload() {
+        Actor teacherActor = new Actor(10L, false);
+
+        ApiException error = assertThrows(ApiException.class,
+                () -> service.teacherWorkload(teacherActor, 1L));
+
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
+        verify(timetableRepository, never()).findAllForSession(anyLong());
     }
 
     @Test

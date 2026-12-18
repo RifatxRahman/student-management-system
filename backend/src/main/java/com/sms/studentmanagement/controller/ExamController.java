@@ -41,8 +41,8 @@ public class ExamController {
     }
 
     @GetMapping("/{id}")
-    public ExamDetail get(@PathVariable Long id) {
-        return service.get(id);
+    public ExamDetail get(Authentication authentication, @PathVariable Long id) {
+        return service.get(Actor.from(authentication), id);
     }
 
     // নিচের সবগুলো শুধু Admin (SecurityConfig-এর "বাকি সব" নিয়মে)

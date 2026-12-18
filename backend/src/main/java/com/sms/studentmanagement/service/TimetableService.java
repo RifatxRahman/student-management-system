@@ -62,7 +62,14 @@ public class TimetableService {
     /** sessionId না দিলে সক্রিয় সেশনের। */
     @Transactional(readOnly = true)
     public List<TimetableResponse> sectionRoutine(Long sectionId, Long sessionId) {
+        return sectionRoutine(null, sectionId, sessionId);
+    }
+
+    /** Admin যেকোনো সেকশনের রুটিন দেখেন; শিক্ষক শুধু নিজের বরাদ্দ সেকশনের রুটিন দেখেন। */
+    @Transactional(readOnly = true)
+    public List<TimetableResponse> sectionRoutine(Actor actor, Long sectionId, Long sessionId) {
         Long session = resolveSession(sessionId);
+        requireSectionAccess(actor, session, sectionId);
         return sorted(timetableRepository.findForSection(session, sectionId));
     }
 
@@ -72,6 +79,18 @@ public class TimetableService {
         return sorted(timetableRepository.findForTeacher(session, teacherId));
     }
 
+    /** Admin যেকোনো শিক্ষকের রুটিন দেখেন; শিক্ষক শুধু নিজের রুটিন দেখেন। */
+    @Transactional(readOnly = true)
+    public List<TimetableResponse> teacherRoutine(Actor actor, Long teacherId, Long sessionId) {
+        if (actor != null && !actor.admin()) {
+            Teacher self = access.activeTeacher(actor);
+            if (!self.getId().equals(teacherId)) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "অন্য শিক্ষকের রুটিন দেখার অনুমতি নেই");
+            }
+        }
+        return teacherRoutine(teacherId, sessionId);
+    }
+
     /** লগইন করা শিক্ষকের নিজের রুটিন। */
     @Transactional(readOnly = true)
     public List<TimetableResponse> myRoutine(Actor actor, Long sessionId) {
@@ -79,7 +98,15 @@ public class TimetableService {
         return teacherRoutine(teacher.getId(), sessionId);
     }
 
-    /** শিক্ষকের সাপ্তাহিক কাজের চাপ (Workload) বিশ্লেষণ ও পিরিয়ড বণ্টন */
+    /** শিক্ষকের সাপ্তাহিক কাজের চাপ (Workload) বিশ্লেষণ ও পিরিয়ড বণ্টন — শুধু Admin */
+    @Transactional(readOnly = true)
+    public com.sms.studentmanagement.dto.RoutineDtos.TeacherWorkloadResponse teacherWorkload(Actor actor, Long sessionId) {
+        if (actor != null && !actor.admin()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "শিক্ষকদের কাজের চাপ দেখার অনুমতি নেই");
+        }
+        return teacherWorkload(sessionId);
+    }
+
     @Transactional(readOnly = true)
     public com.sms.studentmanagement.dto.RoutineDtos.TeacherWorkloadResponse teacherWorkload(Long sessionId) {
         Long session = resolveSession(sessionId);
@@ -141,7 +168,14 @@ public class TimetableService {
     /** এই সেকশনে এই সেশনে কোন শিক্ষক কোন বিষয় পড়ান। রুটিনের ঘরে শুধু এই জোড়াগুলোই বসানো যায়। */
     @Transactional(readOnly = true)
     public List<RoutineOption> options(Long sectionId, Long sessionId) {
+        return options(null, sectionId, sessionId);
+    }
+
+    /** Admin সব সেকশনের অপশন দেখেন; শিক্ষক শুধু নিজের বরাদ্দ সেকশনের অপশন দেখেন। */
+    @Transactional(readOnly = true)
+    public List<RoutineOption> options(Actor actor, Long sectionId, Long sessionId) {
         Long session = resolveSession(sessionId);
+        requireSectionAccess(actor, session, sectionId);
         List<com.sms.studentmanagement.entity.TeacherAssignment> assignments =
                 assignmentRepository.findForSectionAndSession(session, sectionId);
         java.util.List<RoutineOption> list = new java.util.ArrayList<>();
@@ -234,6 +268,18 @@ public class TimetableService {
     }
 
     // ---------- ভেতরের সাহায্যকারী ----------
+    /** Admin হলে ছাড়; শিক্ষক হলে এই সেশনে এই সেকশনে বরাদ্দ থাকতেই হবে, না হলে 403। */
+    private void requireSectionAccess(Actor actor, Long sessionId, Long sectionId) {
+        if (actor == null || actor.admin()) {
+            return;
+        }
+        Teacher teacher = access.activeTeacher(actor);
+        if (!assignmentRepository.existsByTeacherIdAndSessionIdAndSectionId(
+                teacher.getId(), sessionId, sectionId)) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "এই সেকশনের রুটিন দেখার অনুমতি নেই");
+        }
+    }
+
     /** শিক্ষক ও রুম ওই সময়ে খালি কি না। ownId = এই রুটিন নিজে (বদলের সময় নিজের সাথে সংঘাত ধরা হয় না)। */
     private void checkTeacherAndRoomFree(
             Long ownId, Long sessionId, DayOfWeek day, Long slotId, Teacher teacher, Room room) {

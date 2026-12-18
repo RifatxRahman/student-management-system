@@ -32,14 +32,16 @@ public class TimetableController {
     // দেখা: লগইন করা যে কেউ। sessionId না দিলে সক্রিয় সেশন।
     @GetMapping("/sections/{sectionId}")
     public List<TimetableResponse> section(
+            Authentication authentication,
             @PathVariable Long sectionId, @RequestParam(required = false) Long sessionId) {
-        return service.sectionRoutine(sectionId, sessionId);
+        return service.sectionRoutine(Actor.from(authentication), sectionId, sessionId);
     }
 
     @GetMapping("/teachers/{teacherId}")
     public List<TimetableResponse> teacher(
+            Authentication authentication,
             @PathVariable Long teacherId, @RequestParam(required = false) Long sessionId) {
-        return service.teacherRoutine(teacherId, sessionId);
+        return service.teacherRoutine(Actor.from(authentication), teacherId, sessionId);
     }
 
     @GetMapping("/me")
@@ -48,14 +50,16 @@ public class TimetableController {
     }
     @GetMapping("/options")
     public List<RoutineOption> options(
+            Authentication authentication,
             @RequestParam Long sectionId, @RequestParam(required = false) Long sessionId) {
-        return service.options(sectionId, sessionId);
+        return service.options(Actor.from(authentication), sectionId, sessionId);
     }
 
     @GetMapping("/workload")
     public com.sms.studentmanagement.dto.RoutineDtos.TeacherWorkloadResponse workload(
+            Authentication authentication,
             @RequestParam(required = false) Long sessionId) {
-        return service.teacherWorkload(sessionId);
+        return service.teacherWorkload(Actor.from(authentication), sessionId);
     }
 
     // বদলানো: শুধু Admin
