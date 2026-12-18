@@ -331,6 +331,25 @@ class TeacherScopeIntegrationTest {
     // ---------- অগ্রগতি (progress) শিক্ষক-সীমিত ----------
 
     @Test
+    void progressOfOtherClassExamIsForbiddenForTeacher() {
+        Exam otherExam = new Exam();
+        otherExam.setId(31L);
+        otherExam.setName("Class 7 Test");
+        otherExam.setSession(session);
+        otherExam.setSchoolClass(class6);
+        otherExam.setStatus(ExamStatus.DRAFT);
+        when(examRepository.findWithRefs(31L)).thenReturn(Optional.of(otherExam));
+        when(assignmentRepository.findAllForTeacher(7L, 1L))
+                .thenReturn(List.of(assignment(sectionA, math)));
+
+        ApiException ex = assertThrows(ApiException.class,
+                () -> marksService.progress(teacherActor, 31L));
+
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatus());
+        verify(examSubjectRepository, never()).findAllWithSubject(31L);
+    }
+
+    @Test
     void progressShowsOnlyTeachersAssignedSectionAndSubject() {
         when(examSubjectRepository.findAllWithSubject(30L)).thenReturn(List.of(mathSubject));
         when(sectionRepository.findBySchoolClassIdOrderByName(5L))

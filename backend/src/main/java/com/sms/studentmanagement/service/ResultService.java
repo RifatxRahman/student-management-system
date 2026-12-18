@@ -20,6 +20,7 @@ import com.sms.studentmanagement.entity.ExamSubject;
 import com.sms.studentmanagement.entity.Mark;
 import com.sms.studentmanagement.entity.ResultSubject;
 import com.sms.studentmanagement.entity.Teacher;
+import com.sms.studentmanagement.entity.TeacherAssignment;
 import com.sms.studentmanagement.exception.ApiException;
 import com.sms.studentmanagement.exception.NotFoundException;
 import com.sms.studentmanagement.repository.ClassSubjectRepository;
@@ -156,18 +157,28 @@ public class ResultService {
     @Transactional(readOnly = true)
     public List<ResultRow> results(Actor actor, Long examId, Long sectionId) {
         Exam exam = findExam(examId);
-        if (exam.getStatus() != ExamStatus.PUBLISHED) {
-            throw conflict("এই পরীক্ষার ফল এখনো প্রকাশিত হয়নি");
-        }
         if (!actor.admin()) {
             if (sectionId == null) {
                 throw bad("সেকশন বাছুন");
             }
             Teacher teacher = access.activeTeacher(actor);
-            if (!assignmentRepository.existsByTeacherIdAndSessionIdAndSectionId(
-                    teacher.getId(), exam.getSession().getId(), sectionId)) {
+            List<TeacherAssignment> assignments =
+                    assignmentRepository.findAllForTeacher(teacher.getId(), exam.getSession().getId());
+            boolean allowed = false;
+            for (int i = 0; i < assignments.size(); i++) {
+                TeacherAssignment ta = assignments.get(i);
+                if (ta.getSection().getId().equals(sectionId)
+                        && ta.getSection().getSchoolClass().getId().equals(exam.getSchoolClass().getId())) {
+                    allowed = true;
+                    break;
+                }
+            }
+            if (!allowed) {
                 throw new ApiException(HttpStatus.FORBIDDEN, "এই সেকশনের ফল দেখার অনুমতি আপনার নেই");
             }
+        }
+        if (exam.getStatus() != ExamStatus.PUBLISHED) {
+            throw conflict("এই পরীক্ষার ফল এখনো প্রকাশিত হয়নি");
         }
 
         Map<Long, List<ResultSubject>> subjectsByResult = resultSubjectRepository.findAllForExam(examId).stream()

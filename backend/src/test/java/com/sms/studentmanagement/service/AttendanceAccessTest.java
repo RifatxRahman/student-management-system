@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import com.sms.studentmanagement.entity.Teacher;
 import com.sms.studentmanagement.exception.ApiException;
+import com.sms.studentmanagement.repository.EnrollmentRepository;
 import com.sms.studentmanagement.repository.TeacherAssignmentRepository;
 import com.sms.studentmanagement.repository.TeacherRepository;
 import com.sms.studentmanagement.security.Actor;
@@ -34,6 +35,9 @@ class AttendanceAccessTest {
     @Mock
     TeacherAssignmentRepository assignmentRepository;
 
+    @Mock
+    EnrollmentRepository enrollmentRepository;
+
     AttendanceAccess access;
 
     final LocalDate day = LocalDate.of(2026, 11, 8);
@@ -41,7 +45,7 @@ class AttendanceAccessTest {
 
     @BeforeEach
     void setUp() {
-        access = new AttendanceAccess(teacherRepository, assignmentRepository);
+        access = new AttendanceAccess(teacherRepository, assignmentRepository, enrollmentRepository);
     }
 
     private Teacher teacher(boolean active) {

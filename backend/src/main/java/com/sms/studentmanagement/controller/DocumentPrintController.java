@@ -70,12 +70,14 @@ public class DocumentPrintController {
 
     @GetMapping("/result-summary")
     public ResultSummaryResponse resultSummary(
+            Authentication authentication,
             @RequestParam Long sessionId,
             @RequestParam(required = false) ExamType examType,
             @RequestParam(required = false) String examName,
             @RequestParam(required = false) Long institutionId,
             @RequestParam(required = false) Long templateId) {
-        return printService.getResultSummary(sessionId, examType, examName, institutionId, templateId);
+        return printService.getResultSummary(
+                Actor.from(authentication), sessionId, examType, examName, institutionId, templateId);
     }
 
     @GetMapping("/due-list")
@@ -123,7 +125,12 @@ public class DocumentPrintController {
     }
 
     @GetMapping("/students/{studentId}/photo")
-    public ResponseEntity<byte[]> studentPhoto(@PathVariable Long studentId) {
+    public ResponseEntity<byte[]> studentPhoto(Authentication authentication, @PathVariable Long studentId) {
+        boolean teacher = authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_TEACHER".equals(a.getAuthority()));
+        if (teacher) {
+            printService.requireStudentPhotoAccess(Actor.from(authentication), studentId);
+        }
         return ResponseEntity.ok()
                 .contentType(MediaType.IMAGE_JPEG)
                 .cacheControl(CacheControl.noCache().cachePrivate())

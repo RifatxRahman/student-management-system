@@ -63,6 +63,7 @@ public class MarksService {
     @Transactional(readOnly = true)
     public List<MarkTarget> targets(Actor actor, Long examId) {
         Exam exam = findExam(examId);
+        requireExamAccess(actor, exam);
         List<ExamSubject> subjects = examSubjectRepository.findAllWithSubject(exam.getId());
         List<MarkTarget> result = new ArrayList<>();
 
@@ -501,6 +502,7 @@ public class MarksService {
     @Transactional(readOnly = true)
     public com.sms.studentmanagement.dto.MarkDtos.ExamMarksProgressResponse progress(Actor actor, Long examId) {
         Exam exam = findExam(examId);
+        requireExamAccess(actor, exam);
         List<ExamSubject> examSubjects = examSubjectRepository.findAllWithSubject(exam.getId());
         List<Section> sections = sectionRepository.findBySchoolClassIdOrderByName(exam.getSchoolClass().getId());
 
@@ -611,6 +613,27 @@ public class MarksService {
                 totalEnteredMarks,
                 overallPercentage,
                 progressList);
+    }
+
+    /** Admin সব পরীক্ষার মার্কস দেখেন; শিক্ষক শুধু নিজের বরাদ্দ ক্লাস-সেশনের পরীক্ষার মার্কস দেখেন। */
+    private void requireExamAccess(Actor actor, Exam exam) {
+        if (actor == null || actor.admin()) {
+            return;
+        }
+        Teacher teacher = access.activeTeacher(actor);
+        List<TeacherAssignment> assignments =
+                assignmentRepository.findAllForTeacher(teacher.getId(), exam.getSession().getId());
+        boolean allowed = false;
+        for (int i = 0; i < assignments.size(); i++) {
+            TeacherAssignment ta = assignments.get(i);
+            if (ta.getSection().getSchoolClass().getId().equals(exam.getSchoolClass().getId())) {
+                allowed = true;
+                break;
+            }
+        }
+        if (!allowed) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "এই পরীক্ষার মার্কস দেখার অনুমতি নেই");
+        }
     }
 
     private Exam findExam(Long id) {

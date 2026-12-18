@@ -139,8 +139,8 @@ public class DocumentPrintService {
     @Transactional(readOnly = true)
     public MarksheetBundleResponse getMarksheetBundle(
             Actor actor, Long examId, Long sectionId, Long institutionId, Long templateId) {
+        ExamDetail examDetail = examService.get(actor, examId);
         List<ResultRow> rawRows = resultService.results(actor, examId, sectionId);
-        ExamDetail examDetail = examService.get(examId);
         Exam examEntity = examRepository.findById(examId)
                 .orElseThrow(() -> new NotFoundException("পরীক্ষা পাওয়া যায়নি"));
 
@@ -335,7 +335,8 @@ public class DocumentPrintService {
         if (!actor.admin() && sectionId == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "সেকশন বাছুন");
         }
-        access.requireSection(actor, sessionId, sectionId, "এই সেকশনের তথ্য দেখার অনুমতি আপনার নেই");
+        access.requireSectionInClass(actor, sessionId, sectionId, classId,
+                "এই সেকশনের তথ্য দেখার অনুমতি আপনার নেই");
 
         AcademicSession session = sessionRepository.findById(sessionId)
                 .orElseThrow(() -> new NotFoundException("সেশন পাওয়া যায়নি"));
@@ -596,7 +597,7 @@ public class DocumentPrintService {
     // ---------- Phase 2: Result Summary (Boys / Girls Grade Matrix) ----------
     @Transactional(readOnly = true)
     public ResultSummaryResponse getResultSummary(
-            Long sessionId, ExamType examType, String examName, Long institutionId, Long templateId) {
+            Actor actor, Long sessionId, ExamType examType, String examName, Long institutionId, Long templateId) {
         AcademicSession session = sessionRepository.findById(sessionId)
                 .orElseThrow(() -> new NotFoundException("সেশন পাওয়া যায়নি"));
         Institution institution = institutionService.resolveOrDefault(institutionId);
@@ -619,7 +620,10 @@ public class DocumentPrintService {
         Map<Long, List<Exam>> examsByClass = matchingExams.stream()
                 .collect(Collectors.groupingBy(e -> e.getSchoolClass().getId()));
 
-        List<SchoolClass> classes = classRepository.findAllByOrderByDisplayOrderAsc();
+        Set<Long> allowedClassIds = access.assignedClassIds(actor, sessionId);
+        List<SchoolClass> classes = classRepository.findAllByOrderByDisplayOrderAsc().stream()
+                .filter(cls -> allowedClassIds == null || allowedClassIds.contains(cls.getId()))
+                .toList();
         List<ResultSummaryClassRow> rows = new ArrayList<>();
 
         int totBoys = 0, totGirls = 0, totAll = 0;
@@ -1041,7 +1045,8 @@ public class DocumentPrintService {
             if (!actor.admin() && sectionId == null) {
                 throw new ApiException(HttpStatus.BAD_REQUEST, "সেকশন বাছুন");
             }
-            access.requireSection(actor, sessionId, sectionId, "এই সেকশনের তথ্য দেখার অনুমতি আপনার নেই");
+            access.requireSectionInClass(actor, sessionId, sectionId, classId,
+                    "এই সেকশনের তথ্য দেখার অনুমতি আপনার নেই");
         }
 
         AcademicSession session = sessionRepository.findById(sessionId)
@@ -1109,6 +1114,11 @@ public class DocumentPrintService {
                 schoolClass.getName(),
                 selectedSection != null ? selectedSection.getName() : "সকল সেকশন",
                 rows);
+    }
+
+    /** শিক্ষক শুধু নিজের বরাদ্দ সেকশনের শিক্ষার্থীর ছবি দেখতে পারেন। */
+    public void requireStudentPhotoAccess(Actor actor, Long studentId) {
+        access.requireStudentAccess(actor, studentId, "এই শিক্ষার্থীর ছবি দেখার অনুমতি আপনার নেই");
     }
 
     private Institution resolveInstitutionForSection(Long institutionId, Long sectionId) {

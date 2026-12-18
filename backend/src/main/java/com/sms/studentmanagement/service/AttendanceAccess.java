@@ -1,11 +1,18 @@
 package com.sms.studentmanagement.service;
 
+import com.sms.studentmanagement.entity.Enrollment;
+import com.sms.studentmanagement.entity.EnrollmentStatus;
 import com.sms.studentmanagement.entity.Teacher;
+import com.sms.studentmanagement.entity.TeacherAssignment;
 import com.sms.studentmanagement.exception.ApiException;
+import com.sms.studentmanagement.repository.EnrollmentRepository;
 import com.sms.studentmanagement.repository.TeacherAssignmentRepository;
 import com.sms.studentmanagement.repository.TeacherRepository;
 import com.sms.studentmanagement.security.Actor;
 import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -16,6 +23,7 @@ public class AttendanceAccess {
 
     private final TeacherRepository teacherRepository;
     private final TeacherAssignmentRepository assignmentRepository;
+    private final EnrollmentRepository enrollmentRepository;
 
     /** শিক্ষকের প্রোফাইল আছে ও সক্রিয়, না হলে 403। */
     public Teacher activeTeacher(Actor actor) {
@@ -50,6 +58,63 @@ public class AttendanceAccess {
         if (!assignmentRepository.existsByTeacherIdAndSessionIdAndSectionId(teacher.getId(), sessionId, sectionId)) {
             throw new ApiException(HttpStatus.FORBIDDEN, message);
         }
+    }
+
+    /**
+     * শিক্ষক হলে এই সেশনে এই সেকশনে বরাদ্দ থাকতে হবে এবং সেকশনটি ওই ক্লাসেরই হতে হবে; না হলে 403।
+     */
+    public void requireSectionInClass(
+            Actor actor, Long sessionId, Long sectionId, Long classId, String message) {
+        if (actor.admin()) {
+            return;
+        }
+        if (sectionId == null || classId == null) {
+            throw new ApiException(HttpStatus.FORBIDDEN, message);
+        }
+        Teacher teacher = activeTeacher(actor);
+        List<TeacherAssignment> assignments =
+                assignmentRepository.findAllForTeacher(teacher.getId(), sessionId);
+        for (int i = 0; i < assignments.size(); i++) {
+            TeacherAssignment ta = assignments.get(i);
+            if (ta.getSection().getId().equals(sectionId)
+                    && ta.getSection().getSchoolClass().getId().equals(classId)) {
+                return;
+            }
+        }
+        throw new ApiException(HttpStatus.FORBIDDEN, message);
+    }
+
+    /** Admin হলে null (সব ক্লাস); শিক্ষক হলে এই সেশনে বরাদ্দ ক্লাসগুলোর আইডি। */
+    public Set<Long> assignedClassIds(Actor actor, Long sessionId) {
+        if (actor == null || actor.admin()) {
+            return null;
+        }
+        Teacher teacher = activeTeacher(actor);
+        Set<Long> ids = new HashSet<>();
+        List<TeacherAssignment> assignments =
+                assignmentRepository.findAllForTeacher(teacher.getId(), sessionId);
+        for (int i = 0; i < assignments.size(); i++) {
+            ids.add(assignments.get(i).getSection().getSchoolClass().getId());
+        }
+        return ids;
+    }
+
+    /** শিক্ষকের বরাদ্দ সেকশনে সক্রিয় ভর্তি আছে এমন শিক্ষার্থী ছাড়া ছবি/তথ্য নয়। */
+    public void requireStudentAccess(Actor actor, Long studentId, String message) {
+        if (actor.admin()) {
+            return;
+        }
+        Teacher teacher = activeTeacher(actor);
+        List<Enrollment> enrollments =
+                enrollmentRepository.findByStudentAndStatus(studentId, EnrollmentStatus.ACTIVE);
+        for (int i = 0; i < enrollments.size(); i++) {
+            Enrollment en = enrollments.get(i);
+            if (assignmentRepository.existsByTeacherIdAndSessionIdAndSectionId(
+                    teacher.getId(), en.getSession().getId(), en.getSection().getId())) {
+                return;
+            }
+        }
+        throw new ApiException(HttpStatus.FORBIDDEN, message);
     }
 
     /**
