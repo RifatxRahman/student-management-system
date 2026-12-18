@@ -209,13 +209,55 @@ export default function App() {
         }
       >
         <Route index element={<DashboardPage />} />
-        <Route path="sessions" element={<SessionsPage />} />
-        <Route path="classes" element={<ClassesPage />} />
-        <Route path="classes/:id" element={<ClassDetailPage />} />
-        <Route path="subjects" element={<SubjectsPage />} />
-        <Route path="holidays" element={<HolidaysPage />} />
+        <Route
+          path="sessions"
+          element={
+            <Only roles={ADMIN}>
+              <SessionsPage />
+            </Only>
+          }
+        />
+        <Route
+          path="classes"
+          element={
+            <Only roles={ADMIN}>
+              <ClassesPage />
+            </Only>
+          }
+        />
+        <Route
+          path="classes/:id"
+          element={
+            <Only roles={ADMIN}>
+              <ClassDetailPage />
+            </Only>
+          }
+        />
+        <Route
+          path="subjects"
+          element={
+            <Only roles={ADMIN}>
+              <SubjectsPage />
+            </Only>
+          }
+        />
+        <Route
+          path="holidays"
+          element={
+            <Only roles={ADMIN}>
+              <HolidaysPage />
+            </Only>
+          }
+        />
 
-        <Route path="grade-scale" element={<GradeScalePage />} />
+        <Route
+          path="grade-scale"
+          element={
+            <Only roles={ADMIN}>
+              <GradeScalePage />
+            </Only>
+          }
+        />
         <Route path="routine" element={<RoutinePage />} />
         <Route path="calendar" element={<AcademicCalendarPage />} />
         <Route
@@ -430,7 +472,14 @@ export default function App() {
             </Only>
           }
         />
-        <Route path="reports" element={<ReportsPage />} />
+        <Route
+          path="reports"
+          element={
+            <Only roles={ADMIN}>
+              <ReportsPage />
+            </Only>
+          }
+        />
         <Route
           path="photo-health"
           element={
