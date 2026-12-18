@@ -273,6 +273,16 @@ const GROUPS = [
     title: 'রিপোর্ট ও সার্টিফিকেট',
     items: [
       {
+        to: '/documents/due-list',
+        label: 'বকেয়া তালিকা (Due List)',
+        roles: ['ADMIN', 'ACCOUNTANT', 'STAFF'],
+        icon: (
+          <svg className="h-[18px] w-[18px] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9h6m-6 4h6" />
+          </svg>
+        ),
+      },
+      {
         to: '/reports',
         label: 'রিপোর্ট ও প্রিন্ট সেন্টার',
         roles: ['ADMIN'],
