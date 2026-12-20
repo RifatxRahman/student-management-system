@@ -624,6 +624,7 @@ export default function AccountsPage() {
                         <p className="text-xs text-muted">
                           প্রাপক: {exp.payeeName} {exp.referenceNo ? `| মেমো: ${exp.referenceNo}` : ''}
                         </p>
+                        <p className="text-xs text-muted">রেকর্ডকারী: {exp.recordedBy || '—'}</p>
                       </Td>
                       <Td className="font-bold text-primary text-base font-display tabular-nums">৳ {plain(exp.amount)}</Td>
                       <Td>

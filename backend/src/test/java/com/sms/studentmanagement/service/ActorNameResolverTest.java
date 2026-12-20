@@ -1,0 +1,51 @@
+package com.sms.studentmanagement.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.when;
+
+import com.sms.studentmanagement.entity.User;
+import com.sms.studentmanagement.repository.UserRepository;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+@ExtendWith(MockitoExtension.class)
+class ActorNameResolverTest {
+
+    @Mock
+    UserRepository userRepository;
+
+    @Test
+    void numericUserIdIsReplacedWithFullName() {
+        User user = new User();
+        user.setId(77L);
+        user.setUsername("verify_staff");
+        user.setFullName("Verify Staff");
+        when(userRepository.findById(77L)).thenReturn(Optional.of(user));
+
+        assertEquals("Verify Staff", new ActorNameResolver(userRepository).resolve("77"));
+    }
+
+    @Test
+    void fallsBackToUsernameWhenFullNameIsBlank() {
+        User user = new User();
+        user.setId(78L);
+        user.setUsername("verify_accountant");
+        user.setFullName("  ");
+        when(userRepository.findById(78L)).thenReturn(Optional.of(user));
+
+        assertEquals("verify_accountant", new ActorNameResolver(userRepository).resolve("78"));
+    }
+
+    @Test
+    void usernameAndUnknownIdStayUnchanged() {
+        ActorNameResolver resolver = new ActorNameResolver(userRepository);
+        assertEquals("admin", resolver.resolve("admin"));
+        assertEquals("accountant1", resolver.resolve("accountant1"));
+        assertEquals("999", resolver.resolve("999"));
+        assertNull(resolver.resolve(null));
+    }
+}

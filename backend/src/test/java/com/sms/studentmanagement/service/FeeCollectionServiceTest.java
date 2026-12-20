@@ -42,6 +42,7 @@ import com.sms.studentmanagement.repository.SchoolClassRepository;
 import com.sms.studentmanagement.repository.SectionRepository;
 import com.sms.studentmanagement.repository.StudentRepository;
 import com.sms.studentmanagement.repository.StudentWaiverRepository;
+import com.sms.studentmanagement.repository.UserRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -96,6 +97,9 @@ class FeeCollectionServiceTest {
     @Mock
     NotificationService notificationService;
 
+    @Mock
+    UserRepository userRepository;
+
     FeeCollectionService service;
 
     @BeforeEach
@@ -113,7 +117,8 @@ class FeeCollectionServiceTest {
                 sectionRepository,
                 enrollmentRepository,
                 auditService,
-                notificationService
+                notificationService,
+                new ActorNameResolver(userRepository)
         );
     }
 

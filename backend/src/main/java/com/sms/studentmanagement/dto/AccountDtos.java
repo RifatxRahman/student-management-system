@@ -75,6 +75,10 @@ public final class AccountDtos {
             Instant createdAt
     ) {
         public static ExpenseResponse from(Expense exp) {
+            return from(exp, s -> s);
+        }
+
+        public static ExpenseResponse from(Expense exp, java.util.function.UnaryOperator<String> actorName) {
             return new ExpenseResponse(
                     exp.getId(),
                     exp.getVoucherNumber(),
@@ -88,7 +92,7 @@ public final class AccountDtos {
                     exp.getPaymentMethod().getBanglaLabel(),
                     exp.getPayeeName(),
                     exp.getReferenceNo(),
-                    exp.getRecordedBy(),
+                    actorName.apply(exp.getRecordedBy()),
                     exp.getNotes(),
                     exp.getCreatedAt()
             );

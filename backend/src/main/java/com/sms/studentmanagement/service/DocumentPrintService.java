@@ -132,6 +132,7 @@ public class DocumentPrintService {
     private final TeacherAttendanceRepository teacherAttendanceRepository;
     private final HolidayRepository holidayRepository;
     private final AttendanceAccess access;
+    private final ActorNameResolver actorNameResolver;
 
     private static final Pattern BILLING_MONTH_PATTERN = Pattern.compile("^(\\d{4})-(\\d{2})$");
     private static final LocalTime EARLY_OUT_CUTOFF = LocalTime.of(15, 0);
@@ -884,7 +885,7 @@ public class DocumentPrintService {
 
         List<FeePayment> payments = feePaymentRepository.findByInvoiceId(invoiceId);
         List<PaymentReceiptResponse> paymentDtos = payments.stream()
-                .map(PaymentReceiptResponse::from)
+                .map(p -> PaymentReceiptResponse.from(p, actorNameResolver::resolve))
                 .toList();
         List<InvoiceItemResponse> itemDtos = inv.getItems() == null ? List.of()
                 : inv.getItems().stream().map(InvoiceItemResponse::from).toList();

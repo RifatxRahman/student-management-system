@@ -40,6 +40,8 @@ import com.sms.studentmanagement.repository.SchoolClassRepository;
 import com.sms.studentmanagement.repository.SectionRepository;
 import com.sms.studentmanagement.repository.StudentRepository;
 import com.sms.studentmanagement.repository.StudentWaiverRepository;
+import com.sms.studentmanagement.repository.UserRepository;
+import com.sms.studentmanagement.service.ActorNameResolver;
 import com.sms.studentmanagement.service.AuditService;
 import com.sms.studentmanagement.service.FeeCollectionService;
 import com.sms.studentmanagement.service.NotificationService;
@@ -98,6 +100,9 @@ class FeeLifecycleIntegrationTest {
     @Mock
     NotificationService notificationService;
 
+    @Mock
+    UserRepository userRepository;
+
     FeeCollectionService feeService;
 
     Student student;
@@ -123,7 +128,8 @@ class FeeLifecycleIntegrationTest {
                 sectionRepository,
                 enrollmentRepository,
                 auditService,
-                notificationService
+                notificationService,
+                new ActorNameResolver(userRepository)
         );
 
         student = new Student();

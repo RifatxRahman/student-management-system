@@ -145,6 +145,10 @@ public final class FeeCollectionDtos {
             String invoiceStatusBangla
     ) {
         public static PaymentReceiptResponse from(FeePayment p) {
+            return from(p, s -> s);
+        }
+
+        public static PaymentReceiptResponse from(FeePayment p, java.util.function.UnaryOperator<String> actorName) {
             Invoice inv = p.getInvoice();
             return new PaymentReceiptResponse(
                     p.getId(),
@@ -154,7 +158,7 @@ public final class FeeCollectionDtos {
                     p.getPaymentMethod(),
                     p.getPaymentMethod().getBanglaLabel(),
                     p.getTransactionId(),
-                    p.getCollectedBy(),
+                    actorName.apply(p.getCollectedBy()),
                     p.getNotes(),
                     inv.getId(),
                     inv.getInvoiceNumber(),
@@ -225,6 +229,10 @@ public final class FeeCollectionDtos {
             List<PaymentReceiptResponse> payments
     ) {
         public static InvoiceResponse from(Invoice inv) {
+            return from(inv, s -> s);
+        }
+
+        public static InvoiceResponse from(Invoice inv, java.util.function.UnaryOperator<String> actorName) {
             List<InvoiceItemResponse> itemDtos = new ArrayList<>();
             if (inv.getItems() != null) {
                 for (int i = 0; i < inv.getItems().size(); i++) {
@@ -235,7 +243,7 @@ public final class FeeCollectionDtos {
             List<PaymentReceiptResponse> paymentDtos = new ArrayList<>();
             if (inv.getPayments() != null) {
                 for (int i = 0; i < inv.getPayments().size(); i++) {
-                    paymentDtos.add(PaymentReceiptResponse.from(inv.getPayments().get(i)));
+                    paymentDtos.add(PaymentReceiptResponse.from(inv.getPayments().get(i), actorName));
                 }
             }
 

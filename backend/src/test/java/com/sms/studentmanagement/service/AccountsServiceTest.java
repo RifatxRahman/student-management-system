@@ -22,6 +22,7 @@ import com.sms.studentmanagement.repository.ExpenseCategoryRepository;
 import com.sms.studentmanagement.repository.ExpenseRepository;
 import com.sms.studentmanagement.repository.FeePaymentRepository;
 import com.sms.studentmanagement.repository.InvoiceRepository;
+import com.sms.studentmanagement.repository.UserRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -52,6 +53,9 @@ class AccountsServiceTest {
     @Mock
     AuditService auditService;
 
+    @Mock
+    UserRepository userRepository;
+
     AccountsService service;
 
     @BeforeEach
@@ -61,7 +65,8 @@ class AccountsServiceTest {
                 expenseRepository,
                 paymentRepository,
                 invoiceRepository,
-                auditService
+                auditService,
+                new ActorNameResolver(userRepository)
         );
     }
 

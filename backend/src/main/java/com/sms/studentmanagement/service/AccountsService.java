@@ -52,6 +52,7 @@ public class AccountsService {
     private final FeePaymentRepository paymentRepository;
     private final InvoiceRepository invoiceRepository;
     private final AuditService auditService;
+    private final ActorNameResolver actorNameResolver;
 
     // ==================== Expense Category Operations ====================
 
@@ -145,7 +146,7 @@ public class AccountsService {
         List<Expense> list = expenseRepository.searchExpenses(categoryId, startDate, endDate);
         List<ExpenseResponse> responses = new ArrayList<>();
         for (int i = 0; i < list.size(); i++) {
-            responses.add(ExpenseResponse.from(list.get(i)));
+            responses.add(ExpenseResponse.from(list.get(i), actorNameResolver::resolve));
         }
         return responses;
     }
@@ -154,7 +155,7 @@ public class AccountsService {
     public ExpenseResponse getExpense(Long id) {
         Expense exp = expenseRepository.findByIdWithCategory(id)
                 .orElseThrow(() -> new NotFoundException("খরচ ভাউচার পাওয়া যায়নি: " + id));
-        return ExpenseResponse.from(exp);
+        return ExpenseResponse.from(exp, actorNameResolver::resolve);
     }
 
     @Transactional
@@ -179,7 +180,7 @@ public class AccountsService {
         exp.setPaymentMethod(request.paymentMethod());
         exp.setPayeeName(request.payeeName().trim());
         exp.setReferenceNo(request.referenceNo() != null ? request.referenceNo().trim() : null);
-        exp.setRecordedBy(currentUsername != null ? currentUsername : "ADMIN");
+        exp.setRecordedBy(actorNameResolver.resolve(currentUsername != null ? currentUsername : "ADMIN"));
         exp.setNotes(request.notes() != null ? request.notes().trim() : null);
 
         Expense saved = expenseRepository.save(exp);
@@ -187,7 +188,7 @@ public class AccountsService {
                 saved.getVoucherNumber() + " | " + category.getName() + " | " + saved.getTitle()
                         + " | ৳" + saved.getAmount() + " (" + saved.getPayeeName() + ")");
 
-        return ExpenseResponse.from(saved);
+        return ExpenseResponse.from(saved, actorNameResolver::resolve);
     }
 
     @Transactional
@@ -214,7 +215,7 @@ public class AccountsService {
         auditService.log("EXPENSE_UPDATED", "EXPENSE", updated.getId(),
                 updated.getVoucherNumber() + " | " + category.getName() + " | ৳" + updated.getAmount());
 
-        return ExpenseResponse.from(updated);
+        return ExpenseResponse.from(updated, actorNameResolver::resolve);
     }
 
     @Transactional

@@ -93,6 +93,7 @@ public class FeeCollectionService {
         return String.format("INV-%s-%05d", monthPrefix, next);
     }
     private final NotificationService notificationService;
+    private final ActorNameResolver actorNameResolver;
 
     // ==================== 1. Student Waiver Operations ====================
 
@@ -368,7 +369,7 @@ public class FeeCollectionService {
         auditService.log("CUSTOM_INVOICE_CREATED", "INVOICE", saved.getId(),
                 student.getFullName() + " | " + saved.getInvoiceNumber() + " | মোট: ৳" + saved.getNetAmount());
 
-        return InvoiceResponse.from(saved);
+        return toInvoiceResponse(saved);
     }
 
     // ==================== 4. Fee Payment Collection ====================
@@ -406,7 +407,7 @@ public class FeeCollectionService {
         payment.setAmount(payAmt);
         payment.setPaymentMethod(request.paymentMethod());
         payment.setTransactionId(request.transactionId() != null ? request.transactionId().trim() : null);
-        payment.setCollectedBy(currentUsername != null ? currentUsername : "ADMIN");
+        payment.setCollectedBy(actorNameResolver.resolve(currentUsername != null ? currentUsername : "ADMIN"));
         payment.setNotes(request.notes() != null ? request.notes().trim() : null);
 
         FeePayment savedPayment = paymentRepository.save(payment);
@@ -436,7 +437,11 @@ public class FeeCollectionService {
             // পেমেন্ট সফলভাবে সংরক্ষিত হয়েছে, এসএমএস ফেইল করলেও ট্রানজেকশন ব্যাহত হবে না
         }
 
-        return PaymentReceiptResponse.from(savedPayment);
+        return PaymentReceiptResponse.from(savedPayment, actorNameResolver::resolve);
+    }
+
+    private InvoiceResponse toInvoiceResponse(Invoice invoice) {
+        return InvoiceResponse.from(invoice, actorNameResolver::resolve);
     }
 
     // ==================== 5. Late Fine Application ====================
@@ -462,7 +467,7 @@ public class FeeCollectionService {
         Invoice saved = invoiceRepository.save(invoice);
         auditService.log("FEE_FINE_APPLIED", "INVOICE", invoiceId,
                 invoice.getStudent().getFullName() + " | ইনভয়েস: " + invoice.getInvoiceNumber() + " | জরিমানা: ৳" + fine);
-        return InvoiceResponse.from(saved);
+        return toInvoiceResponse(saved);
     }
 
     // ==================== 6. Queries & Search ====================
@@ -473,7 +478,7 @@ public class FeeCollectionService {
         List<Invoice> list = invoiceRepository.searchInvoices(sessionId, classId, sectionId, studentId, status, billingMonth);
         List<InvoiceResponse> responses = new ArrayList<>();
         for (int i = 0; i < list.size(); i++) {
-            responses.add(InvoiceResponse.from(list.get(i)));
+            responses.add(toInvoiceResponse(list.get(i)));
         }
         return responses;
     }
@@ -490,7 +495,7 @@ public class FeeCollectionService {
                 studentId, status, billingMonth, PageResponse.pageable(page, size));
         List<InvoiceResponse> items = new ArrayList<>();
         for (Invoice invoice : result.getContent()) {
-            items.add(InvoiceResponse.from(invoice));
+            items.add(toInvoiceResponse(invoice));
         }
         return PageResponse.of(result, items);
     }
@@ -499,14 +504,14 @@ public class FeeCollectionService {
     public InvoiceResponse getInvoice(Long id) {
         Invoice invoice = invoiceRepository.findByIdWithDetails(id)
                 .orElseThrow(() -> new NotFoundException("ইনভয়েস পাওয়া যায়নি: " + id));
-        return InvoiceResponse.from(invoice);
+        return toInvoiceResponse(invoice);
     }
 
     @Transactional(readOnly = true)
     public PaymentReceiptResponse getPaymentReceipt(Long paymentId) {
         FeePayment payment = paymentRepository.findByIdWithDetails(paymentId)
                 .orElseThrow(() -> new NotFoundException("পেমেন্ট রসিদ পাওয়া যায়নি: " + paymentId));
-        return PaymentReceiptResponse.from(payment);
+        return PaymentReceiptResponse.from(payment, actorNameResolver::resolve);
     }
 
     @Transactional(readOnly = true)
@@ -514,7 +519,7 @@ public class FeeCollectionService {
         List<Invoice> list = invoiceRepository.findByStudentId(studentId);
         List<InvoiceResponse> responses = new ArrayList<>();
         for (int i = 0; i < list.size(); i++) {
-            responses.add(InvoiceResponse.from(list.get(i)));
+            responses.add(toInvoiceResponse(list.get(i)));
         }
         return responses;
     }

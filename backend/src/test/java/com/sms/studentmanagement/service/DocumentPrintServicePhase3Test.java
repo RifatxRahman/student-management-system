@@ -47,6 +47,7 @@ import com.sms.studentmanagement.repository.StudentGuardianRepository;
 import com.sms.studentmanagement.repository.StudentRepository;
 import com.sms.studentmanagement.repository.TeacherAttendanceRepository;
 import com.sms.studentmanagement.repository.TeacherRepository;
+import com.sms.studentmanagement.repository.UserRepository;
 import com.sms.studentmanagement.security.Actor;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -85,6 +86,7 @@ class DocumentPrintServicePhase3Test {
     @Mock TeacherAttendanceRepository teacherAttendanceRepository;
     @Mock HolidayRepository holidayRepository;
     @Mock AttendanceAccess access;
+    @Mock UserRepository userRepository;
 
     DocumentPrintService service;
     Institution institution;
@@ -98,7 +100,8 @@ class DocumentPrintServicePhase3Test {
                 sessionRepository, classRepository, new ResultProperties(),
                 studentRepository, studentGuardianRepository, enrollmentRepository, sectionRepository,
                 attendanceRepository, invoiceRepository, feePaymentRepository,
-                teacherRepository, teacherAttendanceRepository, holidayRepository, access);
+                teacherRepository, teacherAttendanceRepository, holidayRepository, access,
+                new ActorNameResolver(userRepository));
 
         institution = new Institution();
         institution.setId(1L);
