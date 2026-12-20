@@ -80,7 +80,8 @@ public class SecurityConfig {
                         // পেমেন্ট ইতিহাস: শুধু ফি/হিসাব কর্তৃপক্ষ (অন্য শিক্ষার্থীর তথ্য দেখা বন্ধ)
                         .requestMatchers(HttpMethod.GET, "/api/payments/query/**", "/api/payments/invoice/**")
                         .hasAnyRole("ADMIN", "ACCOUNTANT", "STAFF")
-                        .requestMatchers("/api/payments/**").authenticated()
+                        .requestMatchers("/api/payments/**")
+                        .hasAnyRole("ADMIN", "ACCOUNTANT", "STAFF")
                         // ৩) শিক্ষক শুধু নিজের তথ্য দেখতে পারেন
                         .requestMatchers("/api/teachers/me/**").authenticated()
                         // ৩খ) অভিভাবক পোর্টাল: শুধু GUARDIAN
@@ -139,10 +140,11 @@ public class SecurityConfig {
                         .hasAnyAuthority("ROLE_ADMIN", USER_MANAGE)
                         .requestMatchers("/api/students/**", "/api/guardians/**", "/api/enrollments/**")
                         .hasAnyAuthority("ROLE_ADMIN", STUDENT_MANAGE)
-                        // ৫খ) ফি ও একাউন্টস: দেখা লগইন করা যেকোনো ইউজার, বদলানো permission-ভিত্তিক
+                        // ৫খ) ফি ও একাউন্টস: দেখা শুধু Admin, Accountant ও Staff (শিক্ষকের নয়), বদলানো permission-ভিত্তিক
                         .requestMatchers(HttpMethod.GET, "/api/fee-heads/**", "/api/fee-structures/**",
                                 "/api/invoices/**", "/api/fee-payments/**", "/api/fee-waivers/**",
-                                "/api/expense-categories/**", "/api/expenses/**", "/api/accounts/**").authenticated()
+                                "/api/expense-categories/**", "/api/expenses/**", "/api/accounts/**")
+                        .hasAnyRole("ADMIN", "ACCOUNTANT", "STAFF")
                         .requestMatchers("/api/expenses/**", "/api/expense-categories/**")
                         .hasAnyAuthority("ROLE_ADMIN", EXPENSE_MANAGE)
                         .requestMatchers("/api/accounts/**")

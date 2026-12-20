@@ -47,7 +47,7 @@ public class StudentExcelController {
     }
 
     @GetMapping("/export")
-    @PreAuthorize("hasAuthority('STUDENT_MANAGE') or hasRole('ADMIN') or hasRole('TEACHER') or hasRole('STAFF')")
+    @PreAuthorize("hasAuthority('STUDENT_MANAGE') or hasRole('ADMIN') or hasRole('STAFF')")
     public ResponseEntity<byte[]> exportStudents(
             @RequestParam("sessionId") Long sessionId,
             @RequestParam("classId") Long classId,
