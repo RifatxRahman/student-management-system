@@ -87,6 +87,10 @@ public final class CampaignDtos {
             Instant createdAt
     ) {
         public static CampaignResponse from(NotificationCampaign c) {
+            return from(c, s -> s);
+        }
+
+        public static CampaignResponse from(NotificationCampaign c, java.util.function.UnaryOperator<String> actorName) {
             return new CampaignResponse(
                     c.getId(),
                     c.getTitle(),
@@ -102,7 +106,7 @@ public final class CampaignDtos {
                     c.getTotalRecipients(),
                     c.getSentCount(),
                     c.getFailedCount(),
-                    c.getCreatedBy(),
+                    actorName.apply(c.getCreatedBy()),
                     c.getCreatedAt()
             );
         }

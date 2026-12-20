@@ -66,6 +66,7 @@ public class CertificateService {
     private final InstitutionService institutionService;
     private final DocumentTemplateService templateService;
     private final AuditService auditService;
+    private final ActorNameResolver actorNameResolver;
 
     @Transactional(readOnly = true)
     public CertificatePreviewResponse preview(
@@ -265,12 +266,12 @@ public class CertificateService {
         cert.setDuesCleared(duesCleared);
         cert.setRenderedBody(req.renderedBody().trim());
         cert.setRemarks(req.remarks() != null && !req.remarks().isBlank() ? req.remarks().trim() : null);
-        cert.setIssuedBy(issuedByUsername);
+        cert.setIssuedBy(actorNameResolver.resolve(issuedByUsername));
 
         IssuedCertificate saved = certificateRepository.saveAndFlush(cert);
         auditService.log("CERTIFICATE_ISSUED", "CERTIFICATE", saved.getId(),
                 saved.getCertificateType() + " · " + saved.getSerialNumber() + " · " + saved.getStudentCode());
-        return CertificateSummary.from(saved);
+        return toSummary(saved);
     }
 
     @Transactional(readOnly = true)
@@ -279,7 +280,7 @@ public class CertificateService {
         String query = SearchTerms.clean(q);
         Page<IssuedCertificate> result = certificateRepository.searchPage(
                 studentId, certType, query, PageResponse.pageable(page, size));
-        return PageResponse.of(result, result.stream().map(CertificateSummary::from).toList());
+        return PageResponse.of(result, result.stream().map(this::toSummary).toList());
     }
 
     @Transactional(readOnly = true)
@@ -298,7 +299,7 @@ public class CertificateService {
         QrData qr = QrCodeSvg.generate(qrPayload);
 
         return new CertificatePrintBundle(
-                CertificateSummary.from(cert),
+                toSummary(cert),
                 InstitutionResponse.from(institution),
                 template,
                 cert.getFatherName(),
@@ -322,7 +323,7 @@ public class CertificateService {
         certificateRepository.flush();
         auditService.log("CERTIFICATE_REVOKED", "CERTIFICATE", cert.getId(),
                 cert.getSerialNumber() + " | " + reason.trim());
-        return CertificateSummary.from(cert);
+        return toSummary(cert);
     }
 
     @Transactional(readOnly = true)
@@ -349,6 +350,10 @@ public class CertificateService {
                 cert.getStudentName(),
                 cert.getClassName(),
                 cert.getExamName());
+    }
+
+    private CertificateSummary toSummary(IssuedCertificate cert) {
+        return CertificateSummary.from(cert, actorNameResolver::resolve);
     }
 
     /** period key, যেমন TM-2026 — এখানেই suffix যোগ হয় না। */

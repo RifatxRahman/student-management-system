@@ -31,6 +31,7 @@ import com.sms.studentmanagement.entity.SchoolClass;
 import com.sms.studentmanagement.entity.Section;
 import com.sms.studentmanagement.entity.Student;
 import com.sms.studentmanagement.entity.StudentGuardian;
+import com.sms.studentmanagement.entity.User;
 import com.sms.studentmanagement.exception.ApiException;
 import com.sms.studentmanagement.repository.AcademicSessionRepository;
 import com.sms.studentmanagement.repository.EnrollmentRepository;
@@ -41,6 +42,7 @@ import com.sms.studentmanagement.repository.NotificationTemplateRepository;
 import com.sms.studentmanagement.repository.SchoolClassRepository;
 import com.sms.studentmanagement.repository.SectionRepository;
 import com.sms.studentmanagement.repository.StudentGuardianRepository;
+import com.sms.studentmanagement.repository.UserRepository;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -88,6 +90,9 @@ class NotificationCampaignServiceTest {
     @Mock
     AuditService auditService;
 
+    @Mock
+    UserRepository userRepository;
+
     InstitutionProperties institutionProperties;
     NotificationCampaignService service;
 
@@ -108,7 +113,8 @@ class NotificationCampaignServiceTest {
                 invoiceRepository,
                 smsSender,
                 auditService,
-                institutionProperties
+                institutionProperties,
+                new ActorNameResolver(userRepository)
         );
     }
 
@@ -245,5 +251,77 @@ class NotificationCampaignServiceTest {
         verify(smsSender).send(eq("01811223344"), eq("প্রিয় অভিভাবক, মুরাদ হোসেন-এর ৳2500.00 বকেয়া আছে।"));
         verify(logRepository).save(any(NotificationLog.class));
         verify(auditService).log(any(), any(), any(), any());
+    }
+
+    @Test
+    void sendCampaign_resolvesNumericActorIdToFullName() {
+        AcademicSession session = new AcademicSession();
+        session.setId(1L);
+        session.setName("2026");
+
+        SchoolClass sc = new SchoolClass();
+        sc.setName("Class 9");
+
+        Section sec = new Section();
+        sec.setName("A");
+
+        Student student = new Student();
+        student.setId(10L);
+        student.setStudentCode("STU-10");
+        student.setFullName("মুরাদ হোসেন");
+        student.setPhone("01711223344");
+
+        Guardian guardian = new Guardian();
+        guardian.setId(20L);
+        guardian.setFullName("বুলবুল আহমেদ");
+        guardian.setPhone("01811223344");
+
+        StudentGuardian sg = new StudentGuardian();
+        sg.setStudent(student);
+        sg.setGuardian(guardian);
+        sg.setPrimaryContact(true);
+
+        List<StudentGuardian> guardianLinks = new ArrayList<>();
+        guardianLinks.add(sg);
+
+        Invoice inv = new Invoice();
+        inv.setId(100L);
+        inv.setStudent(student);
+        inv.setSchoolClass(sc);
+        inv.setSection(sec);
+        inv.setDueAmount(new BigDecimal("2500.00"));
+        inv.setStatus(InvoiceStatus.UNPAID);
+
+        List<Invoice> invoiceList = new ArrayList<>();
+        invoiceList.add(inv);
+
+        User actor = new User();
+        actor.setId(79L);
+        actor.setUsername("verify_staff");
+        actor.setFullName("Verify Staff");
+        when(userRepository.findById(79L)).thenReturn(Optional.of(actor));
+        when(sessionRepository.findByActiveTrue()).thenReturn(Optional.of(session));
+        when(invoiceRepository.searchInvoices(1L, null, null, null, null, null)).thenReturn(invoiceList);
+        when(studentGuardianRepository.findAllWithGuardian(10L)).thenReturn(guardianLinks);
+        when(campaignRepository.save(any(NotificationCampaign.class))).thenAnswer(i -> {
+            NotificationCampaign c = i.getArgument(0);
+            if (c.getId() == null) c.setId(6L);
+            return c;
+        });
+
+        SendCampaignRequest req = new SendCampaignRequest(
+                "বকেয়া ফি তাগাদা ক্যাম্পেইন",
+                NotificationChannel.SMS,
+                NotificationAudience.FEE_DEFAULTERS,
+                null,
+                null,
+                null,
+                "প্রিয় অভিভাবক, {student_name}-এর ৳{due_amount} বকেয়া আছে।"
+        );
+
+        CampaignResponse res = service.sendCampaign(req, "79");
+
+        assertNotNull(res);
+        assertEquals("Verify Staff", res.createdBy());
     }
 }

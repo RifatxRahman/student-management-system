@@ -67,6 +67,7 @@ public class NotificationCampaignService {
     private final SmsSender smsSender;
     private final AuditService auditService;
     private final InstitutionProperties institutionProperties;
+    private final ActorNameResolver actorNameResolver;
 
     // ==================== 1. Template Management ====================
 
@@ -221,7 +222,7 @@ public class NotificationCampaignService {
         campaign.setTargetSection(targetSection);
         campaign.setMessage(request.message().trim());
         campaign.setTotalRecipients(recipients.size());
-        campaign.setCreatedBy(currentUsername != null ? currentUsername : "ADMIN");
+        campaign.setCreatedBy(actorNameResolver.resolve(currentUsername != null ? currentUsername : "ADMIN"));
 
         NotificationCampaign savedCampaign = campaignRepository.save(campaign);
 
@@ -273,7 +274,7 @@ public class NotificationCampaignService {
                 savedCampaign.getTitle() + " | প্রাপক: " + savedCampaign.getTotalRecipients()
                         + " জন | সফল: " + sentCount + " | ব্যর্থ: " + failedCount);
 
-        return CampaignResponse.from(savedCampaign);
+        return CampaignResponse.from(savedCampaign, actorNameResolver::resolve);
     }
 
     @Transactional(readOnly = true)
@@ -281,7 +282,7 @@ public class NotificationCampaignService {
         List<NotificationCampaign> list = campaignRepository.findAllWithDetails();
         List<CampaignResponse> responses = new ArrayList<>();
         for (int i = 0; i < list.size(); i++) {
-            responses.add(CampaignResponse.from(list.get(i)));
+            responses.add(CampaignResponse.from(list.get(i), actorNameResolver::resolve));
         }
         return responses;
     }
@@ -290,7 +291,7 @@ public class NotificationCampaignService {
     public CampaignResponse getCampaign(Long id) {
         NotificationCampaign campaign = campaignRepository.findByIdWithDetails(id)
                 .orElseThrow(() -> new NotFoundException("ক্যাম্পেইন পাওয়া যায়নি: " + id));
-        return CampaignResponse.from(campaign);
+        return CampaignResponse.from(campaign, actorNameResolver::resolve);
     }
 
     // ==================== Helper Methods ====================

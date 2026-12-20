@@ -18,6 +18,7 @@ import com.sms.studentmanagement.entity.Invoice;
 import com.sms.studentmanagement.entity.InvoiceStatus;
 import com.sms.studentmanagement.entity.IssuedCertificate;
 import com.sms.studentmanagement.entity.Student;
+import com.sms.studentmanagement.entity.User;
 import com.sms.studentmanagement.exception.ApiException;
 import com.sms.studentmanagement.repository.EnrollmentRepository;
 import com.sms.studentmanagement.repository.ExamResultRepository;
@@ -25,6 +26,7 @@ import com.sms.studentmanagement.repository.InvoiceRepository;
 import com.sms.studentmanagement.repository.IssuedCertificateRepository;
 import com.sms.studentmanagement.repository.StudentGuardianRepository;
 import com.sms.studentmanagement.repository.StudentRepository;
+import com.sms.studentmanagement.repository.UserRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -49,6 +51,7 @@ class CertificateServiceTest {
     @Mock InstitutionService institutionService;
     @Mock DocumentTemplateService templateService;
     @Mock AuditService auditService;
+    @Mock UserRepository userRepository;
 
     CertificateService service;
     Student student;
@@ -59,7 +62,8 @@ class CertificateServiceTest {
         service = new CertificateService(
                 certificateRepository, studentRepository, studentGuardianRepository,
                 enrollmentRepository, examResultRepository, invoiceRepository,
-                studentResultService, institutionService, templateService, auditService);
+                studentResultService, institutionService, templateService, auditService,
+                new ActorNameResolver(userRepository));
 
         student = new Student();
         student.setId(1L);
@@ -116,6 +120,33 @@ class CertificateServiceTest {
         assertTrue(saved.verificationCode().startsWith("VER-"));
         org.mockito.Mockito.verify(certificateRepository)
                 .incrementCertificateSequence("TM-" + java.time.LocalDate.now().getYear());
+    }
+
+    @Test
+    void issueResolvesNumericActorIdToFullName() {
+        User actor = new User();
+        actor.setId(77L);
+        actor.setUsername("verify_staff");
+        actor.setFullName("Verify Staff");
+        when(userRepository.findById(77L)).thenReturn(Optional.of(actor));
+        when(studentRepository.findById(1L)).thenReturn(Optional.of(student));
+        when(institutionService.resolveOrDefault(1L)).thenReturn(institution);
+        when(invoiceRepository.findByStudentId(1L)).thenReturn(List.of());
+        when(certificateRepository.lastIssuedSequenceValue()).thenReturn(1L);
+        when(studentGuardianRepository.findAllWithGuardian(1L)).thenReturn(List.of());
+        when(enrollmentRepository.findAllByStudent(1L)).thenReturn(List.of());
+        when(certificateRepository.saveAndFlush(any(IssuedCertificate.class))).thenAnswer(inv -> {
+            IssuedCertificate c = inv.getArgument(0);
+            c.setId(53L);
+            return c;
+        });
+
+        IssueCertificateRequest req = new IssueCertificateRequest(
+                1L, 1L, CertificateType.TESTIMONIAL, null, null,
+                null, LocalDate.of(2025, 12, 20), "Certified that Tanvir...", null, false);
+
+        CertificateSummary saved = service.issue(req, "77");
+        assertEquals("Verify Staff", saved.issuedBy());
     }
 
     @Test

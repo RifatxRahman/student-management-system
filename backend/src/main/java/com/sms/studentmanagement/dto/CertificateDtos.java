@@ -85,6 +85,10 @@ public final class CertificateDtos {
             String issuedBy) {
 
         public static CertificateSummary from(IssuedCertificate c) {
+            return from(c, s -> s);
+        }
+
+        public static CertificateSummary from(IssuedCertificate c, java.util.function.UnaryOperator<String> actorName) {
             return new CertificateSummary(
                     c.getId(),
                     c.getCertificateType(),
@@ -106,7 +110,7 @@ public final class CertificateDtos {
                     c.getDueAmountAtIssue(),
                     c.isRevoked(),
                     c.getRevokedReason(),
-                    c.getIssuedBy());
+                    actorName.apply(c.getIssuedBy()));
         }
     }
 
