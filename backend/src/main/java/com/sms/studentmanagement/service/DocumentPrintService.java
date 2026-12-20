@@ -148,7 +148,11 @@ public class DocumentPrintService {
         DocumentTemplateResponse template = templateService.resolveTemplate(
                 institution.getId(), DocumentType.MARKSHEET, templateId);
 
-        Map<Long, BigDecimal> highestBySubject = computeHighestMarks(examId);
+        // শিক্ষক শুধু নিজের সেকশনের ফল থেকে সর্বোচ্চ নম্বর দেখেন; Admin পুরো পরীক্ষার।
+        Set<Long> highestScopeSections = actor.admin()
+                ? null
+                : rawRows.stream().map(ResultRow::sectionId).collect(Collectors.toSet());
+        Map<Long, BigDecimal> highestBySubject = computeHighestMarks(examId, highestScopeSections);
 
         if (rawRows.isEmpty()) {
             return new MarksheetBundleResponse(
@@ -621,6 +625,7 @@ public class DocumentPrintService {
                 .collect(Collectors.groupingBy(e -> e.getSchoolClass().getId()));
 
         Set<Long> allowedClassIds = access.assignedClassIds(actor, sessionId);
+        Set<Long> allowedSectionIds = access.assignedSectionIds(actor, sessionId);
         List<SchoolClass> classes = classRepository.findAllByOrderByDisplayOrderAsc().stream()
                 .filter(cls -> allowedClassIds == null || allowedClassIds.contains(cls.getId()))
                 .toList();
@@ -636,7 +641,10 @@ public class DocumentPrintService {
 
         for (SchoolClass cls : classes) {
             List<Enrollment> enrolled = enrollmentRepository.findInClassAndSession(
-                    sessionId, cls.getId(), EnrollmentStatus.ACTIVE);
+                    sessionId, cls.getId(), EnrollmentStatus.ACTIVE).stream()
+                    .filter(en -> allowedSectionIds == null
+                            || allowedSectionIds.contains(en.getSection().getId()))
+                    .toList();
             List<Exam> clsExams = examsByClass.getOrDefault(cls.getId(), List.of());
             if (enrolled.isEmpty() && clsExams.isEmpty()) {
                 continue;
@@ -668,6 +676,10 @@ public class DocumentPrintService {
             }
 
             for (ExamResult er : resultByEnroll.values()) {
+                if (allowedSectionIds != null
+                        && !allowedSectionIds.contains(er.getEnrollment().getSection().getId())) {
+                    continue;
+                }
                 boolean isGirl = er.getEnrollment().getStudent().getGender() == Gender.FEMALE;
                 List<ResultSubject> subs = subByResult.getOrDefault(er.getId(), List.of());
                 boolean allAbsent = !subs.isEmpty() && subs.stream().allMatch(ResultSubject::isAbsent);
@@ -1134,9 +1146,13 @@ public class DocumentPrintService {
         return institutionService.resolveOrDefault(null);
     }
 
-    private Map<Long, BigDecimal> computeHighestMarks(Long examId) {
+    private Map<Long, BigDecimal> computeHighestMarks(Long examId, Set<Long> allowedSectionIds) {
         Map<Long, BigDecimal> highest = new HashMap<>();
         for (ResultSubject rs : resultSubjectRepository.findAllForExam(examId)) {
+            if (allowedSectionIds != null && !allowedSectionIds.contains(
+                    rs.getResult().getEnrollment().getSection().getId())) {
+                continue;
+            }
             if (!rs.isAbsent() && rs.getMarksObtained() != null) {
                 Long esId = rs.getExamSubject().getId();
                 highest.merge(esId, rs.getMarksObtained(), (a, b) -> a.compareTo(b) >= 0 ? a : b);

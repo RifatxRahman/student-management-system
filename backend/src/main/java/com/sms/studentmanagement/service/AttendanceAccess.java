@@ -99,6 +99,21 @@ public class AttendanceAccess {
         return ids;
     }
 
+    /** Admin হলে null (সব সেকশন); শিক্ষক হলে এই সেশনে বরাদ্দ সেকশনগুলোর আইডি। */
+    public Set<Long> assignedSectionIds(Actor actor, Long sessionId) {
+        if (actor == null || actor.admin()) {
+            return null;
+        }
+        Teacher teacher = activeTeacher(actor);
+        Set<Long> ids = new HashSet<>();
+        List<TeacherAssignment> assignments =
+                assignmentRepository.findAllForTeacher(teacher.getId(), sessionId);
+        for (int i = 0; i < assignments.size(); i++) {
+            ids.add(assignments.get(i).getSection().getId());
+        }
+        return ids;
+    }
+
     /** শিক্ষকের বরাদ্দ সেকশনে সক্রিয় ভর্তি আছে এমন শিক্ষার্থী ছাড়া ছবি/তথ্য নয়। */
     public void requireStudentAccess(Actor actor, Long studentId, String message) {
         if (actor.admin()) {

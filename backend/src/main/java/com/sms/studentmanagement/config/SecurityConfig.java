@@ -152,8 +152,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/fee-heads/**", "/api/fee-structures/**",
                                 "/api/invoices/**", "/api/fee-payments/**", "/api/fee-waivers/**")
                         .hasAnyAuthority("ROLE_ADMIN", FEES_MANAGE, FEES_COLLECT)
-                        // ৫গ) নোটিফিকেশন ও এসএমএস ক্যাম্পেইন: দেখা সবাই, প্রেরণ SMS_BROADCAST
-                        .requestMatchers(HttpMethod.GET, "/api/notification-templates/**", "/api/notification-campaigns/**").authenticated()
+                        // ৫গ) নোটিফিকেশন ও এসএমএস ক্যাম্পেইন: শুধু Admin / SMS_BROADCAST (শিক্ষক নয়)
                         .requestMatchers("/api/notification-templates/**", "/api/notification-campaigns/**")
                         .hasAnyAuthority("ROLE_ADMIN", SMS_BROADCAST)
                                                 // ৫গ২) ড্রপডাউনের স্কোপড তালিকা: শিক্ষক নিজের বরাদ্দ, STAFF/ACCOUNTANT পুরো তালিকা
