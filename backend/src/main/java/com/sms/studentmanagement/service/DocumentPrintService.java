@@ -167,7 +167,8 @@ public class DocumentPrintService {
         List<Long> studentIds = rawRows.stream().map(ResultRow::studentId).distinct().toList();
         List<Long> enrollmentIds = rawRows.stream().map(ResultRow::enrollmentId).distinct().toList();
         Set<Long> sectionIds = rawRows.stream().map(ResultRow::sectionId).collect(Collectors.toSet());
-        Map<Long, BigDecimal> duesByStudent = loadOutstandingDues(studentIds);
+        // বকেয়া ফি শুধু Admin দেখেন; শিক্ষকের মার্কশিটে ফি-তথ্য যায় না।
+        Map<Long, BigDecimal> duesByStudent = actor.admin() ? loadOutstandingDues(studentIds) : Map.of();
 
         Map<Long, Student> studentMap = studentRepository.findAllById(studentIds).stream()
                 .collect(Collectors.toMap(Student::getId, s -> s));
@@ -244,7 +245,9 @@ public class DocumentPrintService {
                     att[0],
                     att[1],
                     row.subjects(),
-                    duesByStudent.getOrDefault(row.studentId(), BigDecimal.ZERO));
+                    actor.admin()
+                            ? duesByStudent.getOrDefault(row.studentId(), BigDecimal.ZERO)
+                            : null);
         }).toList();
 
         return new MarksheetBundleResponse(

@@ -147,7 +147,9 @@ public class AttendanceReportService {
         Enrollment enrollment = enrollmentRepository.findById(enrollmentId)
                 .orElseThrow(() -> new NotFoundException("এনরোলমেন্ট পাওয়া যায়নি"));
 
-        access.requireSection(actor, enrollment.getSection().getId(), from, to);
+        // শিক্ষক হলে এই শিক্ষার্থীর সেশন-সেকশনে বরাদ্দ থাকতেই হবে (শুধু তারিখ মিললেই নয়)।
+        access.requireSection(actor, enrollment.getSession().getId(), enrollment.getSection().getId(),
+                "এই শিক্ষার্থীর হাজিরা দেখার অনুমতি আপনার নেই");
 
         List<Attendance> records = attendanceRepository
                 .findByEnrollmentAndRange(enrollmentId, from, to);
