@@ -42,13 +42,14 @@ public interface TeacherAssignmentRepository extends JpaRepository<TeacherAssign
             @Param("toDate") LocalDate toDate);
 
     @Query("""
-            select distinct ta.section from TeacherAssignment ta
-            join ta.session ses
-            join ta.section sec
-            join sec.schoolClass cls
-            where ta.teacher.id = :teacherId
-              and ses.startDate <= :toDate
-              and ses.endDate >= :fromDate
+            select sec from Section sec
+            join fetch sec.schoolClass cls
+            where sec.id in (
+                select ta.section.id from TeacherAssignment ta
+                where ta.teacher.id = :teacherId
+                  and ta.session.startDate <= :toDate
+                  and ta.session.endDate >= :fromDate
+            )
             order by cls.displayOrder, sec.name
             """)
     List<com.sms.studentmanagement.entity.Section> findSectionsForTeacherOverlappingRange(
