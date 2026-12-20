@@ -237,7 +237,7 @@ function ExpenseVoucherModal({ initial, categories, onDone, onClose }) {
 // ----------------- Main Page Component -----------------
 export default function AccountsPage() {
   const { user } = useAuth()
-  const isAdmin = user.role === 'ADMIN'
+  const canManage = user.role === 'ADMIN' || user.role === 'ACCOUNTANT'
 
   const [activeTab, setActiveTab] = useState('summary') // 'summary' | 'expenses' | 'categories'
 
@@ -332,7 +332,7 @@ export default function AccountsPage() {
         title="ব্যয় ব্যবস্থাপনা ও হিসাব বিবরণী"
         subtitle="দৈনিক পরিচালন খরচ ভাউচার, ক্যাশ/ব্যাংক ট্র্যাকিং, লাভ-ক্ষতি ও বকেয়া হিসাব"
         action={
-          isAdmin && (
+          canManage && (
             <div className="flex gap-2">
               <Button variant="secondary" onClick={() => setCatModal({ open: true, item: null })}>
                 + নতুন ব্যয়ের খাত
@@ -630,7 +630,7 @@ export default function AccountsPage() {
                         <Badge tone="gray">{exp.paymentMethodBangla}</Badge>
                       </Td>
                       <Td>
-                        {isAdmin && (
+                        {canManage && (
                           <div className="flex gap-2">
                             <Button
                               variant="ghost"
@@ -678,7 +678,7 @@ export default function AccountsPage() {
                       </Badge>
                     </Td>
                     <Td>
-                      {isAdmin && (
+                      {canManage && (
                         <div className="flex gap-2">
                           <Button
                             variant="ghost"

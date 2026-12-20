@@ -447,7 +447,7 @@ export default function App() {
         <Route
           path="fee-structure"
           element={
-            <Only roles={ADMIN}>
+            <Only roles={['ADMIN', 'ACCOUNTANT']}>
               <FeeStructurePage />
             </Only>
           }
@@ -455,7 +455,7 @@ export default function App() {
         <Route
           path="fee-collection"
           element={
-            <Only roles={ADMIN}>
+            <Only roles={['ADMIN', 'ACCOUNTANT', 'STAFF']}>
               <FeeCollectionPage />
             </Only>
           }
@@ -463,7 +463,7 @@ export default function App() {
         <Route
           path="accounts"
           element={
-            <Only roles={ADMIN}>
+            <Only roles={['ADMIN', 'ACCOUNTANT']}>
               <AccountsPage />
             </Only>
           }
@@ -503,7 +503,7 @@ export default function App() {
         <Route
           path="reports"
           element={
-            <Only roles={ADMIN}>
+            <Only roles={['ADMIN', 'ACCOUNTANT', 'STAFF']}>
               <ReportsPage />
             </Only>
           }

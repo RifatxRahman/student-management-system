@@ -2,20 +2,25 @@ package com.sms.studentmanagement.service;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.sms.studentmanagement.entity.Section;
 import com.sms.studentmanagement.entity.Teacher;
+import com.sms.studentmanagement.entity.TeacherAssignment;
 import com.sms.studentmanagement.exception.ApiException;
 import com.sms.studentmanagement.repository.EnrollmentRepository;
 import com.sms.studentmanagement.repository.TeacherAssignmentRepository;
 import com.sms.studentmanagement.repository.TeacherRepository;
 import com.sms.studentmanagement.security.Actor;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -120,5 +125,19 @@ class AttendanceAccessTest {
         when(assignmentRepository.existsByTeacherIdAndSessionIdAndSectionIdAndSubjectId(1L, 5L, 7L, 9L))
                 .thenReturn(true);
         assertDoesNotThrow(() -> access.requireSectionSubject(teacherActor, 5L, 7L, 9L, "denied"));
+    }
+
+    @Test
+    void assignedSectionIdsIsNullForAdminAndScopedForTeacher() {
+        assertNull(access.assignedSectionIds(new Actor(1L, true), 5L));
+
+        when(teacherRepository.findByUserId(10L)).thenReturn(Optional.of(teacher(true)));
+        Section section = new Section();
+        section.setId(7L);
+        TeacherAssignment assignment = new TeacherAssignment();
+        assignment.setSection(section);
+        when(assignmentRepository.findAllForTeacher(1L, 5L)).thenReturn(List.of(assignment));
+
+        assertEquals(Set.of(7L), access.assignedSectionIds(teacherActor, 5L));
     }
 }

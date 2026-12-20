@@ -1,16 +1,25 @@
 package com.sms.studentmanagement.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.sms.studentmanagement.config.ResultProperties;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.DueListResponse;
+import com.sms.studentmanagement.dto.DocumentPrintDtos.MarksheetBundleResponse;
+import com.sms.studentmanagement.dto.ExamDtos.ExamDetail;
+import com.sms.studentmanagement.dto.ResultDtos.ResultRow;
+import com.sms.studentmanagement.dto.ResultDtos.ResultSubjectRow;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.TeacherMonthlyReportResponse;
 import com.sms.studentmanagement.dto.InstitutionDtos.DocumentTemplateResponse;
 import com.sms.studentmanagement.entity.AcademicSession;
 import com.sms.studentmanagement.entity.DocumentType;
 import com.sms.studentmanagement.entity.Enrollment;
+import com.sms.studentmanagement.entity.Exam;
 import com.sms.studentmanagement.entity.EnrollmentStatus;
 import com.sms.studentmanagement.entity.Institution;
 import com.sms.studentmanagement.entity.Invoice;
@@ -38,6 +47,7 @@ import com.sms.studentmanagement.repository.StudentGuardianRepository;
 import com.sms.studentmanagement.repository.StudentRepository;
 import com.sms.studentmanagement.repository.TeacherAttendanceRepository;
 import com.sms.studentmanagement.repository.TeacherRepository;
+import com.sms.studentmanagement.security.Actor;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -148,6 +158,70 @@ class DocumentPrintServicePhase3Test {
         assertEquals(new BigDecimal("1200.00"), res.rows().get(0).monthlyDues().get(0));
         assertEquals(new BigDecimal("1650.00"), res.rows().get(0).monthlyDues().get(4));
         assertEquals(new BigDecimal("2850.00"), res.grandTotalDue());
+    }
+
+    private MarksheetBundleResponse marksheetFor(Actor actor, BigDecimal dueFromInvoice) {
+        AcademicSession session = new AcademicSession();
+        session.setId(1L);
+        session.setStartDate(LocalDate.of(2026, 1, 1));
+        session.setEndDate(LocalDate.of(2026, 12, 31));
+
+        Exam exam = new Exam();
+        exam.setId(30L);
+        exam.setSession(session);
+
+        Section sec = new Section();
+        sec.setId(10L);
+        sec.setName("A");
+
+        Student st = new Student();
+        st.setId(100L);
+        st.setStudentCode("2026-00100");
+        st.setFullName("Rahim");
+
+        Enrollment en = new Enrollment();
+        en.setId(500L);
+        en.setStudent(st);
+        en.setSection(sec);
+        en.setRollNumber(1);
+
+        ResultSubjectRow subject = new ResultSubjectRow(
+                197L, "Math", "MATH", false, new BigDecimal("100"), new BigDecimal("33"),
+                new BigDecimal("80"), false, "A+", new BigDecimal("5.00"), true);
+        ResultRow row = new ResultRow(1L, 500L, 100L, "2026-00100", "Rahim", 10L, "A", 1,
+                new BigDecimal("80"), new BigDecimal("100"), new BigDecimal("80"),
+                new BigDecimal("5.00"), "A+", true, 1, 1, List.of(subject));
+
+        when(examService.get(actor, 30L)).thenReturn(mock(ExamDetail.class));
+        when(resultService.results(actor, 30L, 10L)).thenReturn(List.of(row));
+        when(examRepository.findById(30L)).thenReturn(Optional.of(exam));
+        when(institutionService.resolveOrDefault(1L)).thenReturn(institution);
+        when(templateService.resolveTemplate(1L, DocumentType.MARKSHEET, null))
+                .thenReturn(new DocumentTemplateResponse(1L, 1L, DocumentType.MARKSHEET, "M", "M", true, true, "{}"));
+        when(studentRepository.findAllById(List.of(100L))).thenReturn(List.of(st));
+        when(enrollmentRepository.findAllById(List.of(500L))).thenReturn(List.of(en));
+        if (dueFromInvoice != null) {
+            when(invoiceRepository.sumUnpaidDuesByStudentIds(List.of(100L)))
+                    .thenReturn(List.<Object[]>of(new Object[] {100L, dueFromInvoice}));
+        }
+        return service.getMarksheetBundle(actor, 30L, 10L, 1L, null);
+    }
+
+    @Test
+    void teacherMarksheetHidesOutstandingDues() {
+        MarksheetBundleResponse res = marksheetFor(new Actor(10L, false), null);
+
+        assertEquals(1, res.rows().size());
+        assertNull(res.rows().get(0).outstandingDue());
+        verify(invoiceRepository, never()).sumUnpaidDuesByStudentIds(any());
+    }
+
+    @Test
+    void adminMarksheetStillShowsOutstandingDues() {
+        MarksheetBundleResponse res = marksheetFor(new Actor(1L, true), new BigDecimal("450.00"));
+
+        assertEquals(1, res.rows().size());
+        assertEquals(new BigDecimal("450.00"), res.rows().get(0).outstandingDue());
     }
 
     @Test

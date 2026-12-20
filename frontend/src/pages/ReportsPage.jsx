@@ -8,9 +8,11 @@ export default function ReportsPage() {
   const { user } = useAuth()
   const role = user?.role || ''
 
-  const sessions = useQuery('/api/sessions')
-  const classes = useQuery('/api/classes')
-  const exams = useQuery('/api/exams')
+  const canExamDocs = role === 'ADMIN' || role === 'TEACHER'
+
+  const sessions = useQuery('/api/lookups/sessions')
+  const classes = useQuery('/api/lookups/classes')
+  const exams = useQuery(canExamDocs ? '/api/exams' : null)
   const institutions = useQuery('/api/institutions')
 
   const [sessionId, setSessionId] = useState('')
@@ -21,13 +23,12 @@ export default function ReportsPage() {
   const [year, setYear] = useState(String(new Date().getFullYear()))
   const [month, setMonth] = useState(String(new Date().getMonth() + 1))
 
-  const sections = useQuery(classId ? `/api/sections?classId=${classId}` : null)
+  const sections = useQuery(classId ? `/api/lookups/classes/${classId}/sections` : null)
 
   const effSessionId = sessionId || (sessions.data?.[0]?.id ? String(sessions.data[0].id) : '')
   const effClassId = classId || (classes.data?.[0]?.id ? String(classes.data[0].id) : '')
   const effExamId = examId || (exams.data?.[0]?.id ? String(exams.data[0].id) : '')
 
-  const canExamDocs = role === 'ADMIN' || role === 'TEACHER'
   const canIdCards = role === 'ADMIN' || role === 'TEACHER' || role === 'STAFF'
   const canFeeDocs = role === 'ADMIN' || role === 'ACCOUNTANT' || role === 'STAFF'
   const canCerts = role === 'ADMIN' || role === 'STAFF'
@@ -185,13 +186,15 @@ export default function ReportsPage() {
             ))}
           </SelectField>
 
-          <SelectField label="পরীক্ষা" value={effExamId} onChange={(e) => setExamId(e.target.value)}>
-            {(exams.data ?? []).map((ex) => (
-              <option key={ex.id} value={String(ex.id)} className="bg-surface text-primary">
-                {ex.name} ({ex.className})
-              </option>
-            ))}
-          </SelectField>
+          {canExamDocs && (
+            <SelectField label="পরীক্ষা" value={effExamId} onChange={(e) => setExamId(e.target.value)}>
+              {(exams.data ?? []).map((ex) => (
+                <option key={ex.id} value={String(ex.id)} className="bg-surface text-primary">
+                  {ex.name} ({ex.className})
+                </option>
+              ))}
+            </SelectField>
+          )}
 
           <SelectField label="মাস ও বছর (শিক্ষক হাজিরা)" value={month} onChange={(e) => setMonth(e.target.value)}>
             {[

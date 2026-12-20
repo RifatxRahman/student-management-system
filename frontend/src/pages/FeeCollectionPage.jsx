@@ -510,13 +510,13 @@ function StudentWaiverModal({ sessions, students, feeHeads, onDone, onClose }) {
 export default function FeeCollectionPage() {
   const { user } = useAuth()
   const navigate = useNavigate()
-  const isAdmin = user.role === 'ADMIN'
+  const canManage = ['ADMIN', 'ACCOUNTANT', 'STAFF'].includes(user.role)
 
   const [activeTab, setActiveTab] = useState('invoices') // 'invoices' | 'bulk' | 'waivers'
 
   // Master Data
-  const { data: sessions } = useQuery('/api/sessions')
-  const { data: classes } = useQuery('/api/classes')
+  const { data: sessions } = useQuery('/api/lookups/sessions')
+  const { data: classes } = useQuery('/api/lookups/classes')
   const { data: feeHeads } = useQuery('/api/fee-heads')
   const { data: students } = useQuery('/api/students?size=200')
 
@@ -644,7 +644,7 @@ export default function FeeCollectionPage() {
             <Button variant="secondary" onClick={() => navigate('/documents/due-list')}>
               ১২ মাসের বকেয়া তালিকা (Due List)
             </Button>
-            {isAdmin && (
+            {canManage && (
               <>
                 <Button variant="secondary" onClick={() => setWaiverModal(true)}>
                   + বিশেষ ওয়েভার
@@ -846,7 +846,7 @@ export default function FeeCollectionPage() {
                       <Td>{getStatusBadge(inv.status)}</Td>
                       <Td>
                         <div className="flex gap-1.5">
-                          {inv.status !== 'PAID' && isAdmin && (
+                          {inv.status !== 'PAID' && canManage && (
                             <>
                               <Button
                                 size="sm"
@@ -1013,7 +1013,7 @@ export default function FeeCollectionPage() {
                       </Badge>
                     </Td>
                     <Td>
-                      {isAdmin && (
+                      {canManage && (
                         <Button
                           variant="ghost"
                           size="sm"

@@ -258,13 +258,13 @@ function FeeStructureModal({ initial, sessions, classes, feeHeads, defaultSessio
 // ----------------- Page Component -----------------
 export default function FeeStructurePage() {
   const { user } = useAuth()
-  const isAdmin = user.role === 'ADMIN'
+  const canManage = user.role === 'ADMIN' || user.role === 'ACCOUNTANT'
 
   const [activeTab, setActiveTab] = useState('structure') // 'structure' | 'heads' | 'clone'
 
   // Master data
-  const { data: sessions, loading: sLoading } = useQuery('/api/sessions')
-  const { data: classes, loading: cLoading } = useQuery('/api/classes')
+  const { data: sessions, loading: sLoading } = useQuery('/api/lookups/sessions')
+  const { data: classes, loading: cLoading } = useQuery('/api/lookups/classes')
   const { data: feeHeads, loading: hLoading, reload: reloadHeads } = useQuery('/api/fee-heads')
 
   // Selected filters for Fee Structure tab
@@ -353,7 +353,7 @@ export default function FeeStructurePage() {
         title="ফি কাঠামো ও খাত ব্যবস্থাপনা"
         subtitle="শ্রেণিভিত্তিক বেতন ও অন্যান্য ফি নির্ধারণ, ফ্রিকোয়েন্সি এবং সেশন কপি পলিসি"
         action={
-          isAdmin && (
+          canManage && (
             <div className="flex gap-2">
               <Button variant="secondary" onClick={() => setHeadModal({ open: true, item: null })}>
                 + নতুন ফি খাত
@@ -513,7 +513,7 @@ export default function FeeStructurePage() {
                         </Badge>
                       </Td>
                       <Td>
-                        {isAdmin && (
+                        {canManage && (
                           <div className="flex gap-2">
                             <Button
                               variant="ghost"
@@ -560,7 +560,7 @@ export default function FeeStructurePage() {
                       </Badge>
                     </Td>
                     <Td>
-                      {isAdmin && (
+                      {canManage && (
                         <div className="flex gap-2">
                           <Button
                             variant="ghost"

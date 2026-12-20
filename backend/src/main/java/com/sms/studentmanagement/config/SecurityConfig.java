@@ -138,6 +138,8 @@ public class SecurityConfig {
                         .hasAnyAuthority("ROLE_ADMIN", USER_MANAGE)
                         .requestMatchers("/api/teachers/**")
                         .hasAnyAuthority("ROLE_ADMIN", USER_MANAGE)
+                        // ফি আদায় পাতায় শিক্ষার্থী বাছাইয়ের জন্য ACCOUNTANT শুধু তালিকা দেখতে পারেন (বিস্তারিত নয়)
+                        .requestMatchers(HttpMethod.GET, "/api/students").hasAnyRole("ADMIN", "ACCOUNTANT", "STAFF")
                         .requestMatchers("/api/students/**", "/api/guardians/**", "/api/enrollments/**")
                         .hasAnyAuthority("ROLE_ADMIN", STUDENT_MANAGE)
                         // ৫খ) ফি ও একাউন্টস: দেখা শুধু Admin, Accountant ও Staff (শিক্ষকের নয়), বদলানো permission-ভিত্তিক
