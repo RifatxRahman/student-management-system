@@ -15,6 +15,9 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class ActorNameResolver {
 
+    /** সংখ্যা হিসেবে থাকা পুরোনো user ID-র ব্যবহারকারী না পাওয়া গেলে দেখানো নাম। */
+    public static final String UNKNOWN_ACTOR = "অজানা ব্যবহারকারী";
+
     private final UserRepository userRepository;
 
     public String resolve(String actor) {
@@ -28,7 +31,7 @@ public class ActorNameResolver {
         }
         Optional<User> user = userRepository.findById(userId);
         if (user.isEmpty()) {
-            return actor;
+            return UNKNOWN_ACTOR;
         }
         return displayName(user.get());
     }

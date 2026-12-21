@@ -41,11 +41,12 @@ class ActorNameResolverTest {
     }
 
     @Test
-    void usernameAndUnknownIdStayUnchanged() {
+    void usernameStaysUnchangedButUnknownNumericIdNeverShowsNumber() {
         ActorNameResolver resolver = new ActorNameResolver(userRepository);
         assertEquals("admin", resolver.resolve("admin"));
         assertEquals("accountant1", resolver.resolve("accountant1"));
-        assertEquals("999", resolver.resolve("999"));
+        assertEquals(ActorNameResolver.UNKNOWN_ACTOR, resolver.resolve("999"));
+        assertEquals(ActorNameResolver.UNKNOWN_ACTOR, resolver.resolve(" 999 "));
         assertNull(resolver.resolve((String) null));
     }
 
