@@ -53,6 +53,9 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
             @Param("endDate") Instant endDate,
             Pageable pageable);
 
+    @Query("select distinct a.action from AuditLog a order by a.action")
+    List<String> findDistinctActions();
+
     List<AuditLog> findTop5ByOrderByCreatedAtDesc();
 
     List<AuditLog> findTop5ByActorUserIdOrderByCreatedAtDesc(Long actorUserId);

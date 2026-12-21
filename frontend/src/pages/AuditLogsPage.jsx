@@ -1,16 +1,40 @@
 import { useState } from 'react'
 import { Pagination } from '../components/extra.jsx'
-import { Badge, Card, EmptyState, LoadState, PageHeader, SelectField, Table, TextField, Td } from '../components/ui.jsx'
+import { Badge, Button, Card, EmptyState, LoadState, PageHeader, SelectField, Table, TextField, Td } from '../components/ui.jsx'
 import { useQuery } from '../hooks/useQuery.js'
 import { actionLabel, ENTITY_TYPE_OPTIONS, STATUS_OPTIONS } from '../utils/audit.js'
 import { formatDateTime } from '../utils/format.js'
 
+const EMPTY_FILTERS = {
+  entityType: '',
+  entityId: '',
+  status: '',
+  action: '',
+  actor: '',
+  startDate: '',
+  endDate: '',
+}
+
+// ঢাকার দিনের শুরু/শেষ UTC ISO-তে পাঠাই, যাতে backend Instant ফিল্টার ঠিক মেলে
+function dhakaDayStart(date) {
+  return new Date(`${date}T00:00:00+06:00`).toISOString()
+}
+
+function dhakaDayEnd(date) {
+  return new Date(`${date}T23:59:59.999+06:00`).toISOString()
+}
+
 export default function AuditLogsPage() {
-  const [filters, setFilters] = useState({ entityType: '', entityId: '', status: '', action: '', actor: '' })
+  const [filters, setFilters] = useState(EMPTY_FILTERS)
   const [page, setPage] = useState(0)
 
   function update(patch) {
     setFilters((current) => ({ ...current, ...patch }))
+    setPage(0)
+  }
+
+  function clearFilters() {
+    setFilters(EMPTY_FILTERS)
     setPage(0)
   }
 
@@ -20,8 +44,18 @@ export default function AuditLogsPage() {
   if (filters.status) params.set('status', filters.status)
   if (filters.action) params.set('action', filters.action)
   if (filters.actor.trim()) params.set('actor', filters.actor.trim())
+  if (filters.startDate) params.set('startDate', dhakaDayStart(filters.startDate))
+  if (filters.endDate) params.set('endDate', dhakaDayEnd(filters.endDate))
 
   const { data, error, loading } = useQuery(`/api/admin/audit-logs?${params}`)
+  const { data: actions } = useQuery('/api/admin/audit-logs/actions')
+  const actionOptions = [
+    { value: '', label: 'সব কাজ' },
+    ...(actions ?? []).map((action) => ({
+      value: action,
+      label: actionLabel(action) === action ? action : `${actionLabel(action)} (${action})`,
+    })),
+  ]
 
   return (
     <>
@@ -31,12 +65,18 @@ export default function AuditLogsPage() {
       />
 
       <Card className="mb-4 p-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 items-end">
           <TextField
             label="ব্যবহারকারী (নাম বা ID)"
             placeholder="যেমন: admin বা 12"
             value={filters.actor}
             onChange={(event) => update({ actor: event.target.value })}
+          />
+          <SelectField
+            label="কাজের ধরন"
+            options={actionOptions}
+            value={filters.action}
+            onChange={(event) => update({ action: event.target.value })}
           />
           <SelectField
             label="বিষয়ের ধরন"
@@ -51,6 +91,18 @@ export default function AuditLogsPage() {
             onChange={(event) => update({ status: event.target.value })}
           />
           <TextField
+            label="শুরুর তারিখ"
+            type="date"
+            value={filters.startDate}
+            onChange={(event) => update({ startDate: event.target.value })}
+          />
+          <TextField
+            label="শেষ তারিখ"
+            type="date"
+            value={filters.endDate}
+            onChange={(event) => update({ endDate: event.target.value })}
+          />
+          <TextField
             label="বিষয়ের নম্বর (ঐচ্ছিক)"
             type="number"
             min="1"
@@ -58,6 +110,9 @@ export default function AuditLogsPage() {
             value={filters.entityId}
             onChange={(event) => update({ entityId: event.target.value })}
           />
+          <Button variant="secondary" onClick={clearFilters} className="w-full">
+            ফিল্টার মুছুন
+          </Button>
         </div>
       </Card>
 

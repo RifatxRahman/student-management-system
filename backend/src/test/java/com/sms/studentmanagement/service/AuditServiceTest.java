@@ -190,6 +190,14 @@ class AuditServiceTest {
     }
 
     @Test
+    void actions_returnsDistinctActionsFromRepository() {
+        when(auditLogRepository.findDistinctActions())
+                .thenReturn(List.of("AUTH_LOGIN_FAILED", "AUTH_LOGIN_SUCCESS"));
+
+        assertEquals(List.of("AUTH_LOGIN_FAILED", "AUTH_LOGIN_SUCCESS"), service.actions());
+    }
+
+    @Test
     void search_passesTrimmedActorFilterToRepository() {
         AuditLog log1 = new AuditLog();
         log1.setId(106L);

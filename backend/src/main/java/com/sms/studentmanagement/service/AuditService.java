@@ -83,6 +83,11 @@ public class AuditService {
     }
 
     @Transactional(readOnly = true)
+    public List<String> actions() {
+        return auditLogRepository.findDistinctActions();
+    }
+
+    @Transactional(readOnly = true)
     public PageResponse<AuditLogResponse> search(String entityType, Long entityId, int page, int size) {
         return search(entityType, entityId, null, null, null, null, null, null, page, size);
     }

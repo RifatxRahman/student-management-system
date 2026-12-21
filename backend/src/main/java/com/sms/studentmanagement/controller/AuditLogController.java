@@ -4,6 +4,7 @@ import com.sms.studentmanagement.dto.PageResponse;
 import com.sms.studentmanagement.dto.PeopleDtos.AuditLogResponse;
 import com.sms.studentmanagement.service.AuditService;
 import java.time.Instant;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,6 +18,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuditLogController {
 
     private final AuditService auditService;
+
+    @GetMapping("/actions")
+    public List<String> actions() {
+        return auditService.actions();
+    }
 
     @GetMapping
     public PageResponse<AuditLogResponse> list(
