@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.sms.studentmanagement.config.AppProperties;
+import com.sms.studentmanagement.entity.RefreshToken;
 import com.sms.studentmanagement.entity.Role;
 import com.sms.studentmanagement.entity.User;
 import com.sms.studentmanagement.entity.UserStatus;
@@ -18,6 +19,7 @@ import com.sms.studentmanagement.repository.UserRepository;
 import com.sms.studentmanagement.config.ProxyProperties;
 import com.sms.studentmanagement.security.ClientIpResolver;
 import com.sms.studentmanagement.security.LoginRateLimiter;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -156,6 +158,38 @@ class AuthServiceTest {
         service.logout(9L, null);
 
         assertEquals(5L, user.getTokenVersion());
+    }
+
+    @Test
+    void logoutAuditStoresActorIdAndName() {
+        user.setId(9L);
+        user.setFullName("Teacher One");
+        RefreshToken token = new RefreshToken();
+        token.setUser(user);
+        token.setExpiresAt(Instant.now().plusSeconds(60));
+        when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(token));
+
+        service.logout(null, "raw-token");
+
+        verify(auditService).logForActor(eq(9L), eq("Teacher One"), eq("AUTH_LOGOUT"),
+                eq("USER"), eq(9L), anyString(), eq("SUCCESS"), eq(0L));
+    }
+
+    @Test
+    void reusedRefreshTokenAuditStoresActorIdAndName() {
+        user.setId(9L);
+        user.setFullName("Teacher One");
+        user.setTokenVersion(0L);
+        RefreshToken token = new RefreshToken();
+        token.setUser(user);
+        token.setExpiresAt(Instant.now().plusSeconds(60));
+        token.setRevokedAt(Instant.now().minusSeconds(60));
+        when(refreshTokenRepository.findByTokenHash(anyString())).thenReturn(Optional.of(token));
+
+        assertThrows(ApiException.class, () -> service.refresh("raw-token"));
+
+        verify(auditService).logForActor(eq(9L), eq("Teacher One"), eq("SECURITY_TOKEN_THEFT_DETECTED"),
+                eq("USER"), eq(9L), anyString(), eq("FAILED"), eq(0L));
     }
 
     @Test

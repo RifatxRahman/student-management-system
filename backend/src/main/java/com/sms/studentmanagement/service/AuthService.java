@@ -101,9 +101,14 @@ public class AuthService {
             // একসাথে দুবার ডাকা হলে (১০ সেকেন্ডের মধ্যে) শুধু বাতিল করুন
             if (token.getRevokedAt().isBefore(now.minusSeconds(10))) {
                 // পুরনো বাতিল চাবি আবার এসেছে: চুরির সন্দেহ, সব চাবি বাতিল
-                refreshTokenRepository.revokeAllActive(token.getUser().getId(), now);
-                bumpTokenVersion(token.getUser());
-                auditService.log("SECURITY_TOKEN_THEFT_DETECTED", "USER", token.getUser().getId(),
+                // revokeAllActive persistence context পরিষ্কার করে, তাই তার আগেই user-এর তথ্য ও token version নিই
+                User tokenUser = token.getUser();
+                bumpTokenVersion(tokenUser);
+                Long tokenUserId = tokenUser.getId();
+                String actorName = ActorNameResolver.displayName(tokenUser);
+                refreshTokenRepository.revokeAllActive(tokenUserId, now);
+                auditService.logForActor(tokenUserId, actorName,
+                        "SECURITY_TOKEN_THEFT_DETECTED", "USER", tokenUserId,
                         "বাতিল রিফ্রেশ টোকেন পুনরায় ব্যবহারের চেষ্টা শনাক্ত হয়েছে! সব অ্যাক্টিভ টোকেন রিভোক করা হয়েছে।", "FAILED", 0L);
             }
             throw invalidSession();
@@ -132,8 +137,10 @@ public class AuthService {
         refreshTokenRepository.findByTokenHash(sha256(rawToken)).ifPresent(token -> {
             if (token.getRevokedAt() == null) {
                 token.setRevokedAt(Instant.now());
-                auditService.log("AUTH_LOGOUT", "USER", token.getUser().getId(),
-                        "ব্যবহারকারী (" + token.getUser().getUsername() + ") সফলভাবে লগআউট করেছেন।");
+                User tokenUser = token.getUser();
+                auditService.logForActor(tokenUser.getId(), ActorNameResolver.displayName(tokenUser),
+                        "AUTH_LOGOUT", "USER", tokenUser.getId(),
+                        "ব্যবহারকারী (" + tokenUser.getUsername() + ") সফলভাবে লগআউট করেছেন।", "SUCCESS", 0L);
             }
         });
     }
