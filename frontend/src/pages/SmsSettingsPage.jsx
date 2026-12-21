@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { api } from '../api/client.js'
 import { Alert, Button, Card, LoadState, PageHeader, SelectField, TextField } from '../components/ui.jsx'
 import { useQuery } from '../hooks/useQuery.js'
@@ -7,6 +7,7 @@ import { useQuery } from '../hooks/useQuery.js'
 export default function SmsSettingsPage() {
   const { data, loading, error, reload } = useQuery('/api/admin/sms-settings')
   const [form, setForm] = useState(null)
+  const [syncedData, setSyncedData] = useState(null)
   const [token, setToken] = useState('')
   const [saving, setSaving] = useState(false)
   const [saveMsg, setSaveMsg] = useState('')
@@ -17,8 +18,9 @@ export default function SmsSettingsPage() {
   const [testResult, setTestResult] = useState(null)
   const [testError, setTestError] = useState('')
 
-  useEffect(() => {
-    if (!data) return
+  // সার্ভার থেকে ডেটা এলে ফর্মে বসাই
+  if (data && data !== syncedData) {
+    setSyncedData(data)
     setForm({
       enabled: Boolean(data.enabled),
       provider: data.provider || 'greenweb',
@@ -27,7 +29,7 @@ export default function SmsSettingsPage() {
       defaultLanguage: data.defaultLanguage || 'BN',
       costPerSms: data.costPerSms ?? 0.25,
     })
-  }, [data])
+  }
 
   function set(key, value) {
     setForm((prev) => ({ ...prev, [key]: value }))

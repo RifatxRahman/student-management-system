@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { api, apiBlob } from '../api/client.js'
 import ClassSectionFields from '../components/ClassSectionFields.jsx'
@@ -33,10 +33,13 @@ export default function StudentsPage() {
   const q = useDebounce(filters.q.trim())
 
   // একই পাতায় থাকা অবস্থায় quick search থেকে নতুন ?q= এলে ইনপুট সেই মান নেয়
-  useEffect(() => {
+  const urlKey = `${location.key}:${urlQ}`
+  const [syncedUrlKey, setSyncedUrlKey] = useState(urlKey)
+  if (syncedUrlKey !== urlKey) {
+    setSyncedUrlKey(urlKey)
     setFilters((current) => (current.q === urlQ ? current : { ...current, q: urlQ }))
     setPage(0)
-  }, [urlQ, location.key])
+  }
 
   const sessions = useQuery('/api/sessions')
   const activeSession = (sessions.data ?? []).find((s) => s.active)

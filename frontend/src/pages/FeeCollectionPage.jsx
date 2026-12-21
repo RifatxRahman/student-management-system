@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, apiBlob } from '../api/client.js'
 import { useAuth } from '../auth/useAuth.js'
@@ -538,11 +538,6 @@ export default function FeeCollectionPage() {
       }${filterStatus ? `&status=${filterStatus}` : ''}${filterMonth ? `&billingMonth=${filterMonth}` : ''}`
     : null
 
-  // ফিল্টার বদলালে আগের পাতায় থাকা চলবে না, তাই প্রথম পাতায় ফেরত
-  useEffect(() => {
-    setInvoicePage(0)
-  }, [effectiveSessionId, filterClassId, filterStatus, filterMonth])
-
   const { data: invoices, loading: invLoading, error: invError, reload: reloadInvoices } = useQuery(invoiceQueryUrl)
   const invoiceItems = invoices?.items ?? []
   const invoiceTotal = invoices?.totalElements ?? 0
@@ -705,7 +700,10 @@ export default function FeeCollectionPage() {
                 <label className="block text-xs font-semibold text-muted mb-1">শিক্ষাবর্ষ</label>
                 <select
                   value={effectiveSessionId}
-                  onChange={(e) => setFilterSessionId(e.target.value)}
+                  onChange={(e) => {
+                    setFilterSessionId(e.target.value)
+                    setInvoicePage(0)
+                  }}
                   className="w-full rounded-xl border border-hairline bg-surface px-3 py-2 text-sm text-primary focus-ring outline-none"
                 >
                   {sessions?.map((s) => (
@@ -720,7 +718,10 @@ export default function FeeCollectionPage() {
                 <label className="block text-xs font-semibold text-muted mb-1">শ্রেণি (ক্লাস)</label>
                 <select
                   value={filterClassId}
-                  onChange={(e) => setFilterClassId(e.target.value)}
+                  onChange={(e) => {
+                    setFilterClassId(e.target.value)
+                    setInvoicePage(0)
+                  }}
                   className="w-full rounded-xl border border-hairline bg-surface px-3 py-2 text-sm text-primary focus-ring outline-none"
                 >
                   <option value="">সব শ্রেণি</option>
@@ -736,7 +737,10 @@ export default function FeeCollectionPage() {
                 <label className="block text-xs font-semibold text-muted mb-1">পরিশোধের অবস্থা</label>
                 <select
                   value={filterStatus}
-                  onChange={(e) => setFilterStatus(e.target.value)}
+                  onChange={(e) => {
+                    setFilterStatus(e.target.value)
+                    setInvoicePage(0)
+                  }}
                   className="w-full rounded-xl border border-hairline bg-surface px-3 py-2 text-sm text-primary focus-ring outline-none"
                 >
                   <option value="">সকল অবস্থা</option>
@@ -751,7 +755,10 @@ export default function FeeCollectionPage() {
                 <input
                   type="month"
                   value={filterMonth}
-                  onChange={(e) => setFilterMonth(e.target.value)}
+                  onChange={(e) => {
+                    setFilterMonth(e.target.value)
+                    setInvoicePage(0)
+                  }}
                   className="w-full rounded-xl border border-hairline bg-surface px-3 py-2 text-sm text-primary focus-ring outline-none"
                 />
               </div>
@@ -764,6 +771,7 @@ export default function FeeCollectionPage() {
                     setFilterClassId('')
                     setFilterStatus('')
                     setFilterMonth('')
+                    setInvoicePage(0)
                     reloadInvoices()
                   }}
                 >

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api } from '../api/client.js'
 import {
@@ -67,11 +67,6 @@ export default function CertificatesPage() {
   listQ.set('size', String(CERT_PAGE_SIZE))
   const issuedList = useQuery(`/api/certificates?${listQ.toString()}`)
   const issuedItems = issuedList.data?.items ?? []
-
-  // ফিল্টার বদলালে আবার প্রথম পাতা থেকে শুরু
-  useEffect(() => {
-    setCertPage(0)
-  }, [filterType, searchQ])
 
   const previewKey = preview.data
     ? `${preview.data.studentId}:${preview.data.certificateType}:${preview.data.institution?.id}:${preview.data.template?.id}:${preview.data.examResultId ?? ''}`
@@ -306,7 +301,10 @@ export default function CertificatesPage() {
           <div className="flex flex-wrap gap-2">
             <select
               value={filterType}
-              onChange={(e) => setFilterType(e.target.value)}
+              onChange={(e) => {
+                setFilterType(e.target.value)
+                setCertPage(0)
+              }}
               className="rounded-xl border border-hairline bg-subtle px-3 py-2 text-xs text-primary outline-none focus-ring"
             >
               <option value="" className="bg-surface text-primary">সকল ধরন</option>
@@ -319,7 +317,10 @@ export default function CertificatesPage() {
             <input
               type="text"
               value={searchQ}
-              onChange={(e) => setSearchQ(e.target.value)}
+              onChange={(e) => {
+                setSearchQ(e.target.value)
+                setCertPage(0)
+              }}
               placeholder="নাম, আইডি বা সিরিয়াল..."
               className="rounded-xl border border-hairline bg-subtle px-3 py-2 text-xs text-primary placeholder:text-muted outline-none focus-ring"
             />
