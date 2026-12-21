@@ -17,7 +17,7 @@ import {
   TextField,
 } from '../components/ui.jsx'
 import { useQuery } from '../hooks/useQuery.js'
-import { formatDate } from '../utils/format.js'
+import { formatDate, formatDateTime } from '../utils/format.js'
 
 const AUDIENCE_OPTIONS = [
   { value: 'ALL', label: 'সকল শিক্ষার্থী ও অভিভাবক (School Wide)' },
@@ -754,7 +754,11 @@ export default function NotificationsPage() {
                         <span>প্রাপক: {c.totalRecipients} জন</span>
                         <span className="text-primary font-medium">সফল: {c.sentCount}</span>
                       </div>
+                      {c.failedCount > 0 && (
+                        <p className="text-[var(--semantic-danger)]">ব্যর্থ: {c.failedCount}</p>
+                      )}
                       <p className="text-[var(--ink-tertiary)]">তৈরিকারক: {c.createdBy || '—'}</p>
+                      <p className="text-[var(--ink-tertiary)]">তৈরি: {formatDateTime(c.createdAt)}</p>
                     </div>
                   ))}
                 </div>

@@ -16,7 +16,7 @@ import {
 } from '../components/ui.jsx'
 import { Pagination } from '../components/extra.jsx'
 import { useQuery } from '../hooks/useQuery.js'
-import { plain } from '../utils/format.js'
+import { formatDate, plain } from '../utils/format.js'
 
 const CERT_TYPES = [
   { value: 'TESTIMONIAL', label: 'প্রশংসাপত্র (Testimonial)' },
@@ -346,7 +346,7 @@ export default function CertificatesPage() {
                   </Td>
                   <Td className="text-xs">{c.certificateTypeLabel}</Td>
                   <Td className="text-xs">{c.issuedBy || '—'}</Td>
-                  <Td className="text-xs tabular-nums">{c.issueDate}</Td>
+                  <Td className="text-xs tabular-nums">{formatDate(c.issueDate)}</Td>
                   <Td>
                     <div className="flex flex-wrap gap-1.5">
                       {c.revoked ? (
