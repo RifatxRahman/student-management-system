@@ -331,7 +331,7 @@ export default function CertificatesPage() {
           {issuedItems.length === 0 ? (
             <EmptyState>এখনো কোনো সার্টিফিকেট ইস্যু করা হয়নি।</EmptyState>
           ) : (
-            <Table headers={['সিরিয়াল ও কোড', 'শিক্ষার্থী', 'ধরন', 'তারিখ', 'বকেয়া / অবস্থা', 'কাজ']}>
+            <Table headers={['সিরিয়াল ও কোড', 'শিক্ষার্থী', 'ধরন', 'ইস্যুকারী', 'তারিখ', 'বকেয়া / অবস্থা', 'কাজ']}>
               {issuedItems.map((c) => (
                 <tr key={c.id}>
                   <Td>
@@ -345,6 +345,7 @@ export default function CertificatesPage() {
                     </p>
                   </Td>
                   <Td className="text-xs">{c.certificateTypeLabel}</Td>
+                  <Td className="text-xs">{c.issuedBy || '—'}</Td>
                   <Td className="text-xs tabular-nums">{c.issueDate}</Td>
                   <Td>
                     <div className="flex flex-wrap gap-1.5">

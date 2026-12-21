@@ -754,6 +754,7 @@ export default function NotificationsPage() {
                         <span>প্রাপক: {c.totalRecipients} জন</span>
                         <span className="text-primary font-medium">সফল: {c.sentCount}</span>
                       </div>
+                      <p className="text-[var(--ink-tertiary)]">তৈরিকারক: {c.createdBy || '—'}</p>
                     </div>
                   ))}
                 </div>
