@@ -48,7 +48,9 @@ public class AuditService {
      */
     public void log(String action, String entityType, Long entityId, String details, String status, long executionTimeMs) {
         AuditLog entry = new AuditLog();
-        entry.setActorUserId(currentUserId());
+        Long actorUserId = currentUserId();
+        entry.setActorUserId(actorUserId);
+        entry.setActorName(actorNameFor(actorUserId));
         entry.setAction(action);
         entry.setEntityType(entityType);
         entry.setEntityId(entityId);
@@ -110,7 +112,15 @@ public class AuditService {
         List<AuditLogResponse> items = new ArrayList<>();
         for (int i = 0; i < content.size(); i++) {
             AuditLog a = content.get(i);
-            items.add(AuditLogResponse.from(a, names.get(a.getActorUserId())));
+            String actorName = a.getActorName();
+            if (actorName == null || actorName.isBlank()) {
+                if (a.getActorUserId() == null) {
+                    actorName = null;
+                } else {
+                    actorName = names.getOrDefault(a.getActorUserId(), ActorNameResolver.UNKNOWN_ACTOR);
+                }
+            }
+            items.add(AuditLogResponse.from(a, actorName));
         }
 
         return PageResponse.of(result, items);
@@ -122,6 +132,15 @@ public class AuditService {
             return Long.valueOf(jwtAuth.getToken().getSubject());
         }
         return null;
+    }
+
+    private String actorNameFor(Long actorUserId) {
+        if (actorUserId == null) {
+            return null;
+        }
+        return userRepository.findById(actorUserId)
+                .map(ActorNameResolver::displayName)
+                .orElse(ActorNameResolver.UNKNOWN_ACTOR);
     }
 
     private static String blankToNull(String value) {
