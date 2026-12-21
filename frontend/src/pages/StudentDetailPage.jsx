@@ -261,11 +261,12 @@ function StudentCertificatesTab({ student }) {
           {list.length === 0 ? (
             <EmptyState>এই শিক্ষার্থীর নামে এখনো কোনো সার্টিফিকেট ইস্যু করা হয়নি।</EmptyState>
           ) : (
-            <Table headers={['সিরিয়াল', 'ধরন', 'তারিখ', 'ভেরিফিকেশন কোড', 'অবস্থা', 'প্রিন্ট']}>
+            <Table headers={['সিরিয়াল', 'ধরন', 'ইস্যুকারী', 'তারিখ', 'ভেরিফিকেশন কোড', 'অবস্থা', 'প্রিন্ট']}>
               {list.map((c) => (
                 <tr key={c.id}>
                   <Td className="num text-xs font-semibold">{c.serialNumber}</Td>
                   <Td>{c.certificateTypeLabel || c.certificateType}</Td>
+                  <Td className="text-xs">{c.issuedBy || '—'}</Td>
                   <Td className="num text-xs">{formatDate(c.issueDate)}</Td>
                   <Td className="num text-xs">{c.verificationCode}</Td>
                   <Td>
