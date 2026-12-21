@@ -106,6 +106,16 @@ class AuditServiceTest {
     }
 
     @Test
+    void logForActor_storesExplicitActorWithoutSecurityContext() {
+        service.logForActor(82L, "Verify Admin", "AUTH_LOGIN_SUCCESS", "USER", 82L, "লগইন", "SUCCESS", 0L);
+
+        ArgumentCaptor<AuditLog> captor = ArgumentCaptor.forClass(AuditLog.class);
+        verify(auditLogWriter).write(captor.capture());
+        assertEquals(82L, captor.getValue().getActorUserId());
+        assertEquals("Verify Admin", captor.getValue().getActorName());
+    }
+
+    @Test
     void log_storesUnknownActorWhenUserNoLongerExists() {
         authenticateAs(83L);
         when(userRepository.findById(83L)).thenReturn(Optional.empty());

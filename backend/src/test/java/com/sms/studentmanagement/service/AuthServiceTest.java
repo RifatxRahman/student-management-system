@@ -2,6 +2,10 @@ package com.sms.studentmanagement.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.sms.studentmanagement.config.AppProperties;
@@ -82,6 +86,40 @@ class AuthServiceTest {
                 () -> service.login("teacher1", "Correct123"));
 
         assertEquals(HttpStatus.TOO_MANY_REQUESTS, locked.getStatus());
+    }
+
+    @Test
+    void loginAuditStoresActorIdAndName() {
+        user.setId(9L);
+        user.setFullName("Teacher One");
+        when(userRepository.findByUsername("teacher1")).thenReturn(Optional.of(user));
+
+        service.login("teacher1", "Correct123");
+
+        verify(auditService).logForActor(eq(9L), eq("Teacher One"), eq("AUTH_LOGIN_SUCCESS"),
+                eq("USER"), eq(9L), anyString(), eq("SUCCESS"), eq(0L));
+    }
+
+    @Test
+    void failedLoginWithKnownUserStoresActorIdAndName() {
+        user.setId(9L);
+        user.setFullName("Teacher One");
+        when(userRepository.findByUsername("teacher1")).thenReturn(Optional.of(user));
+
+        assertThrows(ApiException.class, () -> service.login("teacher1", "wrong"));
+
+        verify(auditService).logForActor(eq(9L), eq("Teacher One"), eq("AUTH_LOGIN_FAILED"),
+                eq("USER"), eq(9L), anyString(), eq("FAILED"), eq(0L));
+    }
+
+    @Test
+    void failedLoginWithUnknownUsernameStoresAttemptedUsername() {
+        when(userRepository.findByUsername("nobody")).thenReturn(Optional.empty());
+
+        assertThrows(ApiException.class, () -> service.login("nobody", "wrong"));
+
+        verify(auditService).logForActor(isNull(), eq("nobody"), eq("AUTH_LOGIN_FAILED"),
+                eq("USER"), isNull(), anyString(), eq("FAILED"), eq(0L));
     }
 
     @Test

@@ -58,14 +58,15 @@ public class AuthService {
         User user = userRepository.findByUsername(username).orElse(null);
         if (user == null) {
             passwordEncoder.matches(password, dummyHash);
-            auditService.log("AUTH_LOGIN_FAILED", "USER", null,
-                    "অস্তিত্বহীন ব্যবহারকারী (" + username + ") দিয়ে লগইনের চেষ্টা", "FAILED", 0L);
+            auditService.logForActor(null, attemptedActorName(username), "AUTH_LOGIN_FAILED", "USER", null,
+                    "অস্তিত্বহীন ব্যবহারকারী (" + username + ") দিয়ে লগইনের চেষ্টা", "FAILED", 0L);
             throw invalidCredentials();
         }
 
+        String actorName = ActorNameResolver.displayName(user);
         Instant now = Instant.now();
         if (user.getLockedUntil() != null && user.getLockedUntil().isAfter(now)) {
-            auditService.log("AUTH_ACCOUNT_LOCKED", "USER", user.getId(),
+            auditService.logForActor(user.getId(), actorName, "AUTH_ACCOUNT_LOCKED", "USER", user.getId(),
                     "লকড অ্যাকাউন্টে (" + username + ") লগইনের চেষ্টা", "FAILED", 0L);
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
                     "অনেকবার ভুল চেষ্টা হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।");
@@ -74,7 +75,7 @@ public class AuthService {
         boolean passwordOk = passwordEncoder.matches(password, user.getPasswordHash());
         if (!passwordOk || user.getStatus() != UserStatus.ACTIVE) {
             registerFailure(user, now);
-            auditService.log("AUTH_LOGIN_FAILED", "USER", user.getId(),
+            auditService.logForActor(user.getId(), actorName, "AUTH_LOGIN_FAILED", "USER", user.getId(),
                     "ভুল পাসওয়ার্ড দিয়ে লগইনের চেষ্টা (ব্যর্থতা সংখ্যা: " + user.getFailedLoginAttempts() + ")", "FAILED", 0L);
             throw invalidCredentials();
         }
@@ -82,7 +83,7 @@ public class AuthService {
         user.setFailedLoginAttempts(0);
         user.setLockedUntil(null);
         loginRateLimiter.reset(clientIp);
-        auditService.log("AUTH_LOGIN_SUCCESS", "USER", user.getId(),
+        auditService.logForActor(user.getId(), actorName, "AUTH_LOGIN_SUCCESS", "USER", user.getId(),
                 "ব্যবহারকারী (" + username + ") সফলভাবে লগইন করেছেন।", "SUCCESS", 0L);
         return issueTokens(user);
     }
@@ -166,7 +167,7 @@ public class AuthService {
         if (attempts >= props.security().maxFailedAttempts()) {
             user.setLockedUntil(now.plus(props.security().lockMinutes(), ChronoUnit.MINUTES));
             user.setFailedLoginAttempts(0);
-            auditService.log("AUTH_ACCOUNT_LOCKED", "USER", user.getId(),
+            auditService.logForActor(user.getId(), ActorNameResolver.displayName(user), "AUTH_ACCOUNT_LOCKED", "USER", user.getId(),
                     "সর্বোচ্চ ব্যর্থ প্রচেষ্টার পর অ্যাকাউন্ট " + props.security().lockMinutes() + " মিনিটের জন্য লক করা হয়েছে।", "FAILED", 0L);
         } else {
             user.setFailedLoginAttempts(attempts);
@@ -185,6 +186,14 @@ public class AuthService {
         token.setExpiresAt(Instant.now().plus(props.security().refreshTokenDays(), ChronoUnit.DAYS));
         refreshTokenRepository.save(token);
         return new Tokens(jwtService.createAccessToken(user), raw, user);
+    }
+
+    private static String attemptedActorName(String username) {
+        if (username == null || username.isBlank()) {
+            return null;
+        }
+        String trimmed = username.trim();
+        return trimmed.length() <= 100 ? trimmed : trimmed.substring(0, 100);
     }
 
     private static ApiException invalidCredentials() {

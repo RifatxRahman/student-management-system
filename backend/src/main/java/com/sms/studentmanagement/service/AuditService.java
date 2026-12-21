@@ -47,10 +47,26 @@ public class AuditService {
      * rollback হলেও প্রমাণ থেকে যায়। আর লেখা ব্যর্থ হলে শুধু warn — caller-এর কাজ ভাঙে না।
      */
     public void log(String action, String entityType, Long entityId, String details, String status, long executionTimeMs) {
-        AuditLog entry = new AuditLog();
         Long actorUserId = currentUserId();
+        logForActor(actorUserId, actorNameFor(actorUserId), action, entityType, entityId, details, status, executionTimeMs);
+    }
+
+    /**
+     * Login-এর সময় SecurityContext-এ ব্যবহারকারী থাকে না, তাই actor সরাসরি দেওয়া হয়।
+     * actorUserId না থাকলে actorName (যেমন ব্যর্থ লগইনে চেষ্টা করা username) সংরক্ষিত হয়।
+     */
+    public void logForActor(
+            Long actorUserId,
+            String actorName,
+            String action,
+            String entityType,
+            Long entityId,
+            String details,
+            String status,
+            long executionTimeMs) {
+        AuditLog entry = new AuditLog();
         entry.setActorUserId(actorUserId);
-        entry.setActorName(actorNameFor(actorUserId));
+        entry.setActorName(actorName == null || actorName.isBlank() ? null : truncate(actorName.trim(), 100));
         entry.setAction(action);
         entry.setEntityType(entityType);
         entry.setEntityId(entityId);
