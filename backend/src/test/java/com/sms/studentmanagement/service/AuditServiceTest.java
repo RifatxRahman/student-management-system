@@ -144,7 +144,7 @@ class AuditServiceTest {
 
         when(auditLogRepository.searchAdvanced(
                 eq("STUDENT"), eq(10L), eq("STUDENT_CREATED"), eq("SUCCESS"),
-                eq(null), eq(null), eq(null), any(PageRequest.class)
+                eq(null), eq(null), eq(null), eq(null), any(PageRequest.class)
         )).thenReturn(page);
 
         User user = new User();
@@ -175,7 +175,7 @@ class AuditServiceTest {
 
         when(auditLogRepository.searchAdvanced(
                 eq(null), eq(null), eq(null), eq(null),
-                eq(null), eq(null), eq(null), any(PageRequest.class)
+                eq(null), eq(null), eq(null), eq(null), any(PageRequest.class)
         )).thenReturn(new PageImpl<>(List.of(log1), PageRequest.of(0, 10), 1));
 
         User user = new User();
@@ -185,6 +185,28 @@ class AuditServiceTest {
         when(userRepository.findAllById(any())).thenReturn(List.of(user));
 
         PageResponse<AuditLogResponse> response = service.search(null, null, null, null, null, null, null, 0, 10);
+
+        assertEquals("Verify Staff", response.items().get(0).actorUsername());
+    }
+
+    @Test
+    void search_passesTrimmedActorFilterToRepository() {
+        AuditLog log1 = new AuditLog();
+        log1.setId(106L);
+        log1.setActorUserId(81L);
+        log1.setActorName("Verify Staff");
+        log1.setAction("FEES_COLLECTED");
+        log1.setEntityType("FEE_PAYMENT");
+        log1.setStatus("SUCCESS");
+
+        when(auditLogRepository.searchAdvanced(
+                eq(null), eq(null), eq(null), eq(null),
+                eq(null), eq("Verify Staff"), eq(null), eq(null), any(PageRequest.class)
+        )).thenReturn(new PageImpl<>(List.of(log1), PageRequest.of(0, 10), 1));
+        when(userRepository.findAllById(any())).thenReturn(List.of());
+
+        PageResponse<AuditLogResponse> response = service.search(
+                null, null, null, null, null, "  Verify Staff  ", null, null, 0, 10);
 
         assertEquals("Verify Staff", response.items().get(0).actorUsername());
     }
@@ -201,7 +223,7 @@ class AuditServiceTest {
 
         when(auditLogRepository.searchAdvanced(
                 eq(null), eq(null), eq(null), eq(null),
-                eq(null), eq(null), eq(null), any(PageRequest.class)
+                eq(null), eq(null), eq(null), eq(null), any(PageRequest.class)
         )).thenReturn(new PageImpl<>(List.of(log1), PageRequest.of(0, 10), 1));
         when(userRepository.findAllById(any())).thenReturn(List.of());
 
@@ -221,7 +243,7 @@ class AuditServiceTest {
 
         when(auditLogRepository.searchAdvanced(
                 eq(null), eq(null), eq(null), eq(null),
-                eq(null), eq(null), eq(null), any(PageRequest.class)
+                eq(null), eq(null), eq(null), eq(null), any(PageRequest.class)
         )).thenReturn(new PageImpl<>(List.of(log1), PageRequest.of(0, 10), 1));
         when(userRepository.findAllById(any())).thenReturn(List.of());
 
@@ -240,7 +262,7 @@ class AuditServiceTest {
 
         when(auditLogRepository.searchAdvanced(
                 eq(null), eq(null), eq(null), eq(null),
-                eq(null), eq(null), eq(null), any(PageRequest.class)
+                eq(null), eq(null), eq(null), eq(null), any(PageRequest.class)
         )).thenReturn(new PageImpl<>(List.of(log1), PageRequest.of(0, 10), 1));
         when(userRepository.findAllById(any())).thenReturn(List.of());
 

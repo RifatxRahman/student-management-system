@@ -25,10 +25,11 @@ public class AuditLogController {
             @RequestParam(required = false) String action,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) Long actorUserId,
+            @RequestParam(required = false) String actor,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant endDate,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
-        return auditService.search(entityType, entityId, action, status, actorUserId, startDate, endDate, page, size);
+        return auditService.search(entityType, entityId, action, status, actorUserId, actor, startDate, endDate, page, size);
     }
 }

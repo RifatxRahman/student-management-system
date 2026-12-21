@@ -6,7 +6,7 @@ import { actionLabel, ENTITY_TYPE_OPTIONS, STATUS_OPTIONS } from '../utils/audit
 import { formatDateTime } from '../utils/format.js'
 
 export default function AuditLogsPage() {
-  const [filters, setFilters] = useState({ entityType: '', entityId: '', status: '', action: '' })
+  const [filters, setFilters] = useState({ entityType: '', entityId: '', status: '', action: '', actor: '' })
   const [page, setPage] = useState(0)
 
   function update(patch) {
@@ -19,6 +19,7 @@ export default function AuditLogsPage() {
   if (filters.entityId) params.set('entityId', filters.entityId)
   if (filters.status) params.set('status', filters.status)
   if (filters.action) params.set('action', filters.action)
+  if (filters.actor.trim()) params.set('actor', filters.actor.trim())
 
   const { data, error, loading } = useQuery(`/api/admin/audit-logs?${params}`)
 
@@ -30,7 +31,13 @@ export default function AuditLogsPage() {
       />
 
       <Card className="mb-4 p-4">
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <TextField
+            label="ব্যবহারকারী (নাম বা ID)"
+            placeholder="যেমন: admin বা 12"
+            value={filters.actor}
+            onChange={(event) => update({ actor: event.target.value })}
+          />
           <SelectField
             label="বিষয়ের ধরন"
             options={ENTITY_TYPE_OPTIONS}

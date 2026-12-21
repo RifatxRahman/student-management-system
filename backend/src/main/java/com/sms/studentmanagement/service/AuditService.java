@@ -84,7 +84,7 @@ public class AuditService {
 
     @Transactional(readOnly = true)
     public PageResponse<AuditLogResponse> search(String entityType, Long entityId, int page, int size) {
-        return search(entityType, entityId, null, null, null, null, null, page, size);
+        return search(entityType, entityId, null, null, null, null, null, null, page, size);
     }
 
     @Transactional(readOnly = true)
@@ -98,6 +98,21 @@ public class AuditService {
             Instant endDate,
             int page,
             int size) {
+        return search(entityType, entityId, action, status, actorUserId, null, startDate, endDate, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<AuditLogResponse> search(
+            String entityType,
+            Long entityId,
+            String action,
+            String status,
+            Long actorUserId,
+            String actor,
+            Instant startDate,
+            Instant endDate,
+            int page,
+            int size) {
         int safeSize = Math.min(Math.max(size, 1), 100);
         Page<AuditLog> result = auditLogRepository.searchAdvanced(
                 blankToNull(entityType),
@@ -105,6 +120,7 @@ public class AuditService {
                 blankToNull(action),
                 blankToNull(status),
                 actorUserId,
+                blankToNull(actor),
                 startDate,
                 endDate,
                 PageRequest.of(Math.max(page, 0), safeSize));

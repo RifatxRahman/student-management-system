@@ -29,6 +29,15 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
               and (:action is null or a.action = :action)
               and (:status is null or a.status = :status)
               and (:actorUserId is null or a.actorUserId = :actorUserId)
+              and (:actorName is null
+                   or lower(a.actorName) like lower(concat('%', :actorName, '%'))
+                   or cast(a.actorUserId as string) = :actorName
+                   or exists (
+                       select 1 from User u
+                       where u.id = a.actorUserId
+                         and (lower(u.fullName) like lower(concat('%', :actorName, '%'))
+                              or lower(u.username) like lower(concat('%', :actorName, '%')))
+                   ))
               and (:startDate is null or a.createdAt >= :startDate)
               and (:endDate is null or a.createdAt <= :endDate)
             order by a.createdAt desc, a.id desc
@@ -39,6 +48,7 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
             @Param("action") String action,
             @Param("status") String status,
             @Param("actorUserId") Long actorUserId,
+            @Param("actorName") String actorName,
             @Param("startDate") Instant startDate,
             @Param("endDate") Instant endDate,
             Pageable pageable);
