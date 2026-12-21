@@ -46,6 +46,21 @@ class ActorNameResolverTest {
         assertEquals("admin", resolver.resolve("admin"));
         assertEquals("accountant1", resolver.resolve("accountant1"));
         assertEquals("999", resolver.resolve("999"));
-        assertNull(resolver.resolve(null));
+        assertNull(resolver.resolve((String) null));
+    }
+
+    @Test
+    void numericUserIdOverloadResolvesNameOrNull() {
+        User user = new User();
+        user.setId(81L);
+        user.setUsername("verify_staff");
+        user.setFullName("Verify Staff");
+        when(userRepository.findById(81L)).thenReturn(Optional.of(user));
+        when(userRepository.findById(404L)).thenReturn(Optional.empty());
+
+        ActorNameResolver resolver = new ActorNameResolver(userRepository);
+        assertEquals("Verify Staff", resolver.resolve(81L));
+        assertNull(resolver.resolve(404L));
+        assertNull(resolver.resolve((Long) null));
     }
 }

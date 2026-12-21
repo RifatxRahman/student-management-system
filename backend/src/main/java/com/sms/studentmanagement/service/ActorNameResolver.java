@@ -30,8 +30,21 @@ public class ActorNameResolver {
         if (user.isEmpty()) {
             return actor;
         }
-        String fullName = user.get().getFullName();
-        return (fullName != null && !fullName.isBlank()) ? fullName.trim() : user.get().getUsername();
+        return displayName(user.get());
+    }
+
+    /** সংখ্যা হিসেবে সংরক্ষিত user ID → নাম; ব্যবহারকারী না মিললে null। */
+    public String resolve(Long userId) {
+        if (userId == null) {
+            return null;
+        }
+        return userRepository.findById(userId).map(ActorNameResolver::displayName).orElse(null);
+    }
+
+    /** পূর্ণ নাম; ফাঁকা হলে ইউজারনেম। */
+    public static String displayName(User user) {
+        String fullName = user.getFullName();
+        return (fullName != null && !fullName.isBlank()) ? fullName.trim() : user.getUsername();
     }
 
     private Long parseId(String value) {

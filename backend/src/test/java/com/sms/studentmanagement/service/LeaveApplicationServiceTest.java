@@ -61,7 +61,7 @@ class LeaveApplicationServiceTest {
                 teacherRepository,
                 attendanceRepository,
                 holidayRepository,
-                userRepository,
+                new ActorNameResolver(userRepository),
                 auditService);
     }
 

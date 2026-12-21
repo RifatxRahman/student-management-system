@@ -8,14 +8,12 @@ import com.sms.studentmanagement.entity.LeaveStatus;
 import com.sms.studentmanagement.entity.Teacher;
 import com.sms.studentmanagement.entity.TeacherAttendance;
 import com.sms.studentmanagement.entity.TeacherAttendanceStatus;
-import com.sms.studentmanagement.entity.User;
 import com.sms.studentmanagement.exception.ApiException;
 import com.sms.studentmanagement.exception.NotFoundException;
 import com.sms.studentmanagement.repository.HolidayRepository;
 import com.sms.studentmanagement.repository.LeaveApplicationRepository;
 import com.sms.studentmanagement.repository.TeacherAttendanceRepository;
 import com.sms.studentmanagement.repository.TeacherRepository;
-import com.sms.studentmanagement.repository.UserRepository;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.Instant;
@@ -41,7 +39,7 @@ public class LeaveApplicationService {
     private final TeacherRepository teacherRepository;
     private final TeacherAttendanceRepository attendanceRepository;
     private final HolidayRepository holidayRepository;
-    private final UserRepository userRepository;
+    private final ActorNameResolver actorNameResolver;
     private final AuditService auditService;
 
     @Transactional(readOnly = true)
@@ -140,8 +138,10 @@ public class LeaveApplicationService {
         // হাজিরার রেকর্ডে স্বয়ংক্রিয়ভাবে LEAVE স্ট্যাটাস সিঙ্ক
         syncApprovedLeaveToAttendance(leave, adminUserId);
 
-        User adminUser = userRepository.findById(adminUserId).orElse(null);
-        String adminName = adminUser != null ? adminUser.getFullName() : "Admin";
+        String adminName = actorNameResolver.resolve(adminUserId);
+        if (adminName == null) {
+            adminName = "Admin";
+        }
 
         auditService.log("LEAVE_APPROVED", "LEAVE", leave.getId(),
                 leave.getTeacher().getFullName() + " - " + leave.getLeaveType() + " (" + leave.getTotalDays() + " দিন)");
@@ -168,8 +168,10 @@ public class LeaveApplicationService {
         leave.setActionReason(reason.trim());
         leaveRepository.save(leave);
 
-        User adminUser = userRepository.findById(adminUserId).orElse(null);
-        String adminName = adminUser != null ? adminUser.getFullName() : "Admin";
+        String adminName = actorNameResolver.resolve(adminUserId);
+        if (adminName == null) {
+            adminName = "Admin";
+        }
 
         auditService.log("LEAVE_REJECTED", "LEAVE", leave.getId(),
                 leave.getTeacher().getFullName() + " - কারণ: " + reason.trim());
@@ -245,7 +247,7 @@ public class LeaveApplicationService {
         if (cache.containsKey(userId)) {
             return cache.get(userId);
         }
-        String name = userRepository.findById(userId).map(User::getFullName).orElse("User #" + userId);
+        String name = actorNameResolver.resolve(userId);
         cache.put(userId, name);
         return name;
     }

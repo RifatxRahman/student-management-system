@@ -104,7 +104,7 @@ public class AuditService {
         List<User> users = userRepository.findAllById(actorIds);
         for (int i = 0; i < users.size(); i++) {
             User user = users.get(i);
-            names.put(user.getId(), user.getUsername());
+            names.put(user.getId(), ActorNameResolver.displayName(user));
         }
 
         List<AuditLogResponse> items = new ArrayList<>();

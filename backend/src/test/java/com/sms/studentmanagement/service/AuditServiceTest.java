@@ -104,4 +104,29 @@ class AuditServiceTest {
         assertEquals("admin", response.items().get(0).actorUsername());
         assertEquals("SUCCESS", response.items().get(0).status());
     }
+
+    @Test
+    void search_prefersFullNameForActor() {
+        AuditLog log1 = new AuditLog();
+        log1.setId(102L);
+        log1.setActorUserId(81L);
+        log1.setAction("FEES_COLLECTED");
+        log1.setEntityType("FEE_PAYMENT");
+        log1.setStatus("SUCCESS");
+
+        when(auditLogRepository.searchAdvanced(
+                eq(null), eq(null), eq(null), eq(null),
+                eq(null), eq(null), eq(null), any(PageRequest.class)
+        )).thenReturn(new PageImpl<>(List.of(log1), PageRequest.of(0, 10), 1));
+
+        User user = new User();
+        user.setId(81L);
+        user.setUsername("verify_staff");
+        user.setFullName("Verify Staff");
+        when(userRepository.findAllById(any())).thenReturn(List.of(user));
+
+        PageResponse<AuditLogResponse> response = service.search(null, null, null, null, null, null, null, 0, 10);
+
+        assertEquals("Verify Staff", response.items().get(0).actorUsername());
+    }
 }
