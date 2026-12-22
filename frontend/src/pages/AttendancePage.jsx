@@ -298,6 +298,11 @@ export default function AttendancePage() {
   const sheet = useQuery(
     effectiveSectionId && date ? `/api/attendance/sheet?sectionId=${effectiveSectionId}&date=${date}` : null,
   )
+  // বাছা তারিখে ছুটি বা একাডেমিক ইভেন্ট/পরীক্ষা থাকলে আগেই সতর্ক করি
+  const holidays = useQuery(date ? `/api/holidays?from=${date}&to=${date}` : null)
+  const events = useQuery(date ? `/api/academic-events?from=${date}&to=${date}` : null)
+  const holidayNames = (holidays.data ?? []).map((h) => h.name)
+  const eventTitles = (events.data ?? []).map((e) => e.title)
 
   const sectionOptions = [
     { value: '', label: 'বাছুন' },
@@ -359,6 +364,21 @@ export default function AttendancePage() {
       {message && (
         <div className="mb-4">
           <Alert type="success">{message}</Alert>
+        </div>
+      )}
+
+      {(holidayNames.length > 0 || eventTitles.length > 0) && (
+        <div className="mb-4">
+          <Alert type="info">
+            {holidayNames.length > 0 && (
+              <p>
+                ছুটির তালিকায় আছে: <strong>{holidayNames.join(', ')}</strong>। তবুও হাজিরা নেওয়া যাবে।
+              </p>
+            )}
+            {eventTitles.length > 0 && (
+              <p>এই দিনে একাডেমিক ইভেন্ট/পরীক্ষা আছে: {eventTitles.join(', ')}।</p>
+            )}
+          </Alert>
         </div>
       )}
 

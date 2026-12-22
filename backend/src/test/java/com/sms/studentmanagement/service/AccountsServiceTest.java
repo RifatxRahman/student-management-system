@@ -139,7 +139,7 @@ class AccountsServiceTest {
         LocalDate end = LocalDate.of(2026, 11, 30);
 
         when(paymentRepository.sumIncomeBetween(any(), any())).thenReturn(new BigDecimal("50000.00"));
-        when(paymentRepository.countByPaymentDateBetween(any(), any())).thenReturn(25L);
+        when(paymentRepository.countByPaymentDateBetweenAndCancelledAtIsNull(any(), any())).thenReturn(25L);
 
         when(expenseRepository.sumExpenseBetween(start, end)).thenReturn(new BigDecimal("30000.00"));
         when(expenseRepository.searchExpenses(null, start, end)).thenReturn(new ArrayList<>());

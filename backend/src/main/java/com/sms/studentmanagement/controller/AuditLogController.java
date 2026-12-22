@@ -31,6 +31,13 @@ public class AuditLogController {
         return auditService.actions();
     }
 
+    @GetMapping("/login-alert")
+    public com.sms.studentmanagement.dto.LoginAlertDtos.LoginFailureAlertResponse loginAlert(
+            @RequestParam(defaultValue = "24") int hours,
+            @RequestParam(defaultValue = "5") int threshold) {
+        return auditService.loginAlerts(hours, threshold);
+    }
+
     @GetMapping
     public PageResponse<AuditLogResponse> list(
             @RequestParam(required = false) String entityType,

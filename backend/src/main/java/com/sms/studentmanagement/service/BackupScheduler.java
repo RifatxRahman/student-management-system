@@ -107,7 +107,44 @@ public class BackupScheduler {
     }
 
     public ScheduledBackupStatus status() {
-        return status;
+        ScheduledBackupStatus current = status;
+        if (current.lastRunAt() != null) {
+            return current;
+        }
+        // সার্ভার চালু হওয়ার পর এখনো scheduled run না হলে ডিস্কে থাকা সর্বশেষ ব্যাকআপ দেখাই
+        return latestDailyOnDisk();
+    }
+
+    /** backup directory-তে থাকা সবচেয়ে নতুন daily ব্যাকআপ ফাইলের তথ্য; না থাকলে আগের status। */
+    private ScheduledBackupStatus latestDailyOnDisk() {
+        Path directory = backupService.backupDirectory();
+        if (directory == null || !Files.isDirectory(directory)) {
+            return status;
+        }
+        Path newest = null;
+        Instant newestTime = null;
+        try (Stream<Path> stream = Files.list(directory)) {
+            List<Path> files = stream.filter(Files::isRegularFile)
+                    .filter(path -> path.getFileName().toString().startsWith(DAILY_PREFIX))
+                    .filter(path -> !path.getFileName().toString().endsWith(".tmp"))
+                    .toList();
+            for (int i = 0; i < files.size(); i++) {
+                Path file = files.get(i);
+                Instant modified = Files.getLastModifiedTime(file).toInstant();
+                if (newestTime == null || modified.isAfter(newestTime)) {
+                    newest = file;
+                    newestTime = modified;
+                }
+            }
+            if (newest == null) {
+                return status;
+            }
+            return new ScheduledBackupStatus(
+                    newestTime, true, newest.getFileName().toString(), Files.size(newest), 0,
+                    "ডিস্কে থাকা সর্বশেষ ব্যাকআপ (এই সার্ভার চালুর পর নতুন scheduled run হয়নি)");
+        } catch (IOException e) {
+            return status;
+        }
     }
 
     /** DB বন্ধ থাকলে audit লেখাও ব্যর্থ হতে পারে — backup-এর ফল যেন তাতে না বদলায়। */

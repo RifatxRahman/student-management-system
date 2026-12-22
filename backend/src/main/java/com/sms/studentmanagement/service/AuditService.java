@@ -95,6 +95,36 @@ public class AuditService {
         return auditLogRepository.findDistinctActions();
     }
 
+    /**
+     * একই IP থেকে নির্দিষ্ট সময়ে threshold-এর বেশি ব্যর্থ লগইন হলে সতর্কতা ফেরায়।
+     * Audit Logs পাতায় দেখানো হয়, যাতে অ্যাডমিন দ্রুত নজর দিতে পারেন।
+     */
+    @Transactional(readOnly = true)
+    public com.sms.studentmanagement.dto.LoginAlertDtos.LoginFailureAlertResponse loginAlerts(
+            int hours, int threshold) {
+        int safeHours = Math.min(Math.max(hours, 1), 168);
+        int safeThreshold = Math.min(Math.max(threshold, 3), 100);
+        Instant since = Instant.now().minusSeconds(safeHours * 3600L);
+        List<com.sms.studentmanagement.repository.AuditLogRepository.IpFailureCount> rows =
+                auditLogRepository.countLoginFailuresByIp(since, safeThreshold);
+        List<com.sms.studentmanagement.dto.LoginAlertDtos.LoginFailureAlert> alerts = new ArrayList<>();
+        for (int i = 0; i < rows.size(); i++) {
+            com.sms.studentmanagement.repository.AuditLogRepository.IpFailureCount row = rows.get(i);
+            String ip = row.getIpAddress() == null ? "অজানা" : row.getIpAddress();
+            List<String> names = row.getIpAddress() == null
+                    ? List.of()
+                    : auditLogRepository.findFailedActorNamesByIp(row.getIpAddress(), since);
+            String usernames = String.join(", ", names);
+            if (usernames.length() > 200) {
+                usernames = usernames.substring(0, 200) + "…";
+            }
+            alerts.add(new com.sms.studentmanagement.dto.LoginAlertDtos.LoginFailureAlert(
+                    ip, row.getFailedCount(), usernames, row.getLastAttemptAt()));
+        }
+        return new com.sms.studentmanagement.dto.LoginAlertDtos.LoginFailureAlertResponse(
+                since, safeHours, safeThreshold, alerts);
+    }
+
     @Transactional(readOnly = true)
     public PageResponse<AuditLogResponse> search(String entityType, Long entityId, int page, int size) {
         return search(entityType, entityId, null, null, null, null, null, null, page, size);

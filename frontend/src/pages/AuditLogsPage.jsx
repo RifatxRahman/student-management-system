@@ -132,6 +132,14 @@ export default function AuditLogsPage() {
 
   const { data, error, loading } = useQuery(`/api/admin/audit-logs?${listParams}`)
   const { data: actions } = useQuery('/api/admin/audit-logs/actions')
+  const { data: users } = useQuery('/api/admin/users')
+  const { data: loginAlert } = useQuery('/api/admin/audit-logs/login-alert?hours=24&threshold=5')
+  const actorOptions = [
+    { value: '', label: 'সব ব্যবহারকারী' },
+    ...(users ?? []).map((u) => ({ value: u.username, label: `${u.fullName} (${u.username})` })),
+  ]
+  // ড্রপডাউনে কেবল তখনই কিছু দেখাই যখন ফিল্টারের মান হুবহু কোনো username
+  const actorDropdownValue = (users ?? []).some((u) => u.username === filters.actor) ? filters.actor : ''
   const actionOptions = [
     { value: '', label: 'সব কাজ' },
     ...(actions ?? []).map((action) => ({
@@ -160,12 +168,43 @@ export default function AuditLogsPage() {
       {exportError && <p className="mb-3 text-sm text-red-600">{exportError}</p>}
       {copyError && <p className="mb-3 text-sm text-red-600">{copyError}</p>}
 
+      {loginAlert?.alerts?.length > 0 && (
+        <div className="mb-4 rounded-xl border border-hairline bg-subtle p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-semibold text-[var(--ink-primary)]">
+              সতর্কতা: গত {loginAlert.hours} ঘণ্টায় একই IP থেকে {loginAlert.threshold}+ বার লগইন ব্যর্থ হয়েছে
+            </p>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => update({ action: 'AUTH_LOGIN_FAILED', status: 'FAILED' })}
+            >
+              ব্যর্থ লগইনগুলো দেখুন
+            </Button>
+          </div>
+          <ul className="mt-2 space-y-1 text-xs text-[var(--ink-secondary)]">
+            {loginAlert.alerts.map((a) => (
+              <li key={a.ipAddress}>
+                <span className="font-mono font-semibold text-primary">{a.ipAddress}</span> — {a.failedCount} বার ব্যর্থ
+                {a.usernames ? ` (${a.usernames})` : ''} · শেষ চেষ্টা: {formatDateTime(a.lastAttemptAt)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <Card className="mb-4 p-4">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 items-end">
           <TextField
             label="ব্যবহারকারী (নাম বা ID)"
             placeholder="যেমন: admin বা 12"
             value={filters.actor}
+            onChange={(event) => update({ actor: event.target.value })}
+          />
+          <SelectField
+            label="ব্যবহারকারী বাছুন"
+            options={actorOptions}
+            value={actorDropdownValue}
             onChange={(event) => update({ actor: event.target.value })}
           />
           <SelectField

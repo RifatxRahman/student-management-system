@@ -87,6 +87,35 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
     @Query("select distinct a.action from AuditLog a order by a.action")
     List<String> findDistinctActions();
 
+    /** নির্দিষ্ট সময়ে কোন IP থেকে কতবার লগইন ব্যর্থ হয়েছে (সতর্কতার জন্য)। */
+    @Query("""
+            select a.ipAddress as ipAddress, count(a) as failedCount, max(a.createdAt) as lastAttemptAt
+            from AuditLog a
+            where a.action = 'AUTH_LOGIN_FAILED' and a.createdAt >= :since
+            group by a.ipAddress
+            having count(a) >= :threshold
+            order by count(a) desc
+            """)
+    List<IpFailureCount> countLoginFailuresByIp(
+            @Param("since") Instant since,
+            @Param("threshold") long threshold);
+
+    @Query("""
+            select distinct a.actorName from AuditLog a
+            where a.action = 'AUTH_LOGIN_FAILED' and a.ipAddress = :ip
+              and a.createdAt >= :since and a.actorName is not null
+            order by a.actorName
+            """)
+    List<String> findFailedActorNamesByIp(@Param("ip") String ip, @Param("since") Instant since);
+
+    interface IpFailureCount {
+        String getIpAddress();
+
+        long getFailedCount();
+
+        Instant getLastAttemptAt();
+    }
+
     /** প্রতিটি ব্যবহারকারীর শেষ সফল লগইনের সময় (Users পাতায় দেখানোর জন্য)। */
     @Query("""
             select a.actorUserId as actorUserId, max(a.createdAt) as lastLoginAt
