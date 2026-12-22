@@ -8,6 +8,7 @@ import com.sms.studentmanagement.repository.AuditLogRepository;
 import com.sms.studentmanagement.repository.UserRepository;
 import com.sms.studentmanagement.security.ClientIpResolver;
 import com.sms.studentmanagement.security.HttpRequestContext;
+import com.sms.studentmanagement.util.AuditActionLabels;
 import com.sms.studentmanagement.util.AuditMasker;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -38,7 +39,7 @@ public class AuditService {
     private static final ZoneId DHAKA = ZoneId.of("Asia/Dhaka");
     private static final DateTimeFormatter CSV_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(DHAKA);
     private static final String CSV_HEADER =
-            "সময় (ঢাকা),ব্যবহারকারী,ব্যবহারকারী ID,কাজের কোড,বিষয়ের ধরন,বিষয়ের নম্বর,অবস্থা,আইপি ঠিকানা,ক্লায়েন্ট (User-Agent),বিবরণ,সময় (ms)";
+            "সময় (ঢাকা),ব্যবহারকারী,ব্যবহারকারী ID,কাজের কোড,কাজের নাম,বিষয়ের ধরন,বিষয়ের নম্বর,অবস্থা,আইপি ঠিকানা,ক্লায়েন্ট (User-Agent),বিবরণ,সময় (ms)";
 
     private final AuditLogRepository auditLogRepository;
     private final AuditLogWriter auditLogWriter;
@@ -168,6 +169,7 @@ public class AuditService {
             csv.append(csvField(item.actorUsername() == null ? "সিস্টেম" : item.actorUsername())).append(',');
             csv.append(item.actorUserId() == null ? "" : item.actorUserId()).append(',');
             csv.append(csvField(item.action())).append(',');
+            csv.append(csvField(AuditActionLabels.label(item.action()))).append(',');
             csv.append(csvField(item.entityType())).append(',');
             csv.append(item.entityId() == null ? "" : item.entityId()).append(',');
             csv.append(csvField(item.status())).append(',');

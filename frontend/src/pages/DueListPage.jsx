@@ -4,7 +4,8 @@ import PrintStudentPhoto from '../components/print/PrintStudentPhoto.jsx'
 import { parseTemplateConfig, useInstitutionAssets } from '../components/print/printUtils.js'
 import { Card, EmptyState, LoadState } from '../components/ui.jsx'
 import { useQuery } from '../hooks/useQuery.js'
-import { bnNumber, plain, toBanglaDigits } from '../utils/format.js'
+import { downloadCsv } from '../utils/csv.js'
+import { bnNumber, plain, toBanglaDigits, todayISO } from '../utils/format.js'
 
 const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const MONTHS_BN = ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রি', 'মে', 'জুন', 'জুলাই', 'আগ', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে']
@@ -63,6 +64,39 @@ export default function DueListPage() {
   const rows = report.data?.rows ?? []
   const monthlyTotals = report.data?.monthlyTotals ?? []
   const hasOtherDue = rows.some((r) => Number(r.otherDue || 0) > 0)
+
+  // পর্দার তালিকাই CSV-তে নামাই: একই কলাম, একই ফিল্টার, শেষে সর্বমোট
+  function handleExportCsv() {
+    if (!report.data || rows.length === 0) return
+    const headers = [
+      'শিক্ষার্থী',
+      'আইডি',
+      'রোল',
+      'মোবাইল',
+      ...monthLabels,
+      ...(hasOtherDue ? ['অন্যান্য'] : []),
+      'মোট বকেয়া',
+    ]
+    const dataRows = rows.map((r) => [
+      r.studentName,
+      r.studentCode,
+      r.rollNumber,
+      r.phone ?? '',
+      ...(r.monthlyDues || []).map((amt) => plain(amt ?? 0)),
+      ...(hasOtherDue ? [plain(r.otherDue ?? 0)] : []),
+      plain(r.totalDue ?? 0),
+    ])
+    dataRows.push([
+      'সর্বমোট',
+      '',
+      '',
+      '',
+      ...monthlyTotals.map((amt) => plain(amt ?? 0)),
+      ...(hasOtherDue ? [''] : []),
+      plain(report.data.grandTotalDue ?? 0),
+    ])
+    downloadCsv(headers, dataRows, `due-list_${todayISO()}.csv`)
+  }
 
   const toolbarExtra = (
     <div className="flex flex-wrap items-center gap-3 text-xs">
@@ -168,6 +202,15 @@ export default function DueListPage() {
           ))}
         </select>
       </label>
+
+      <button
+        type="button"
+        onClick={handleExportCsv}
+        disabled={rows.length === 0}
+        className="rounded-lg border border-hairline bg-surface px-3 py-1.5 font-medium text-primary transition hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        CSV ডাউনলোড
+      </button>
     </div>
   )
 

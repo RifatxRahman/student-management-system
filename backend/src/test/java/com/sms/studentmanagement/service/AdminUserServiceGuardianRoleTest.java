@@ -37,7 +37,8 @@ class AdminUserServiceGuardianRoleTest {
         AdminUserService service = new AdminUserService(
                 userRepository, refreshTokenRepository, passwordEncoder,
                 new com.sms.studentmanagement.security.TemporaryPasswordStore(),
-                mock(AuditService.class));
+                mock(AuditService.class),
+                mock(com.sms.studentmanagement.repository.AuditLogRepository.class));
 
         CreatedUserResponse created = service.create("01712345678", "Md. Rahim", Role.GUARDIAN);
 

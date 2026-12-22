@@ -12,14 +12,17 @@ import com.sms.studentmanagement.entity.Role;
 import com.sms.studentmanagement.entity.User;
 import com.sms.studentmanagement.entity.UserStatus;
 import com.sms.studentmanagement.exception.ApiException;
+import com.sms.studentmanagement.repository.AuditLogRepository;
 import com.sms.studentmanagement.repository.RefreshTokenRepository;
 import com.sms.studentmanagement.repository.UserRepository;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.springframework.data.domain.Sort;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
@@ -32,6 +35,9 @@ class AdminUserServiceTest {
     @Mock
     RefreshTokenRepository refreshTokenRepository;
 
+    @Mock
+    AuditLogRepository auditLogRepository;
+
     AdminUserService service;
 
     @BeforeEach
@@ -39,7 +45,8 @@ class AdminUserServiceTest {
         service = new AdminUserService(userRepository, refreshTokenRepository,
                 new BCryptPasswordEncoder(),
                 new com.sms.studentmanagement.security.TemporaryPasswordStore(),
-                org.mockito.Mockito.mock(AuditService.class));
+                org.mockito.Mockito.mock(AuditService.class),
+                auditLogRepository);
     }
 
     private User user(long id, Role role) {
@@ -74,5 +81,21 @@ class AdminUserServiceTest {
 
         assertEquals(UserStatus.DEACTIVATED, response.status());
         verify(refreshTokenRepository).revokeAllActive(eq(3L), any(Instant.class));
+    }
+
+    @Test
+    void listShowsLastLoginFromAuditLogs() {
+        User loggedIn = user(7L, Role.TEACHER);
+        User neverLoggedIn = user(8L, Role.STAFF);
+        when(userRepository.findAll(any(Sort.class))).thenReturn(List.of(loggedIn, neverLoggedIn));
+        AuditLogRepository.ActorLastLogin row = org.mockito.Mockito.mock(AuditLogRepository.ActorLastLogin.class);
+        when(row.getActorUserId()).thenReturn(7L);
+        when(row.getLastLoginAt()).thenReturn(Instant.parse("2026-05-01T10:00:00Z"));
+        when(auditLogRepository.findLastLogins(any())).thenReturn(List.of(row));
+
+        List<UserResponse> users = service.list();
+
+        assertEquals(Instant.parse("2026-05-01T10:00:00Z"), users.get(0).lastLoginAt());
+        org.junit.jupiter.api.Assertions.assertNull(users.get(1).lastLoginAt());
     }
 }

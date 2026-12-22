@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { apiBlob } from '../api/client.js'
 import { Pagination } from '../components/extra.jsx'
 import { Badge, Button, Card, EmptyState, LoadState, PageHeader, SelectField, Table, TextField, Td } from '../components/ui.jsx'
@@ -15,6 +16,43 @@ const EMPTY_FILTERS = {
   actor: '',
   startDate: '',
   endDate: '',
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+
+// URL থেকে ফিল্টার পড়ি, যাতে লিংক শেয়ার বা রিফ্রেশ করলেও একই ভিউ থাকে
+function filtersFromParams(params) {
+  const date = (key) => {
+    const value = params.get(key) ?? ''
+    return DATE_RE.test(value) ? value : ''
+  }
+  const digits = (key) => {
+    const value = (params.get(key) ?? '').trim()
+    return /^\d+$/.test(value) ? value : ''
+  }
+  return {
+    entityType: params.get('entityType') ?? '',
+    entityId: digits('entityId'),
+    status: params.get('status') ?? '',
+    action: params.get('action') ?? '',
+    actor: params.get('actor') ?? '',
+    startDate: date('startDate'),
+    endDate: date('endDate'),
+  }
+}
+
+// ফিল্টার ও পেজ URL-এ লিখি (লিংক কপি করলে ঠিক এই ভিউই খোলে)
+function filtersToSearchParams(filters, page) {
+  const params = new URLSearchParams()
+  if (filters.entityType) params.set('entityType', filters.entityType)
+  if (filters.entityId) params.set('entityId', filters.entityId)
+  if (filters.status) params.set('status', filters.status)
+  if (filters.action) params.set('action', filters.action)
+  if (filters.actor.trim()) params.set('actor', filters.actor.trim())
+  if (filters.startDate) params.set('startDate', filters.startDate)
+  if (filters.endDate) params.set('endDate', filters.endDate)
+  if (page > 0) params.set('page', String(page))
+  return params
 }
 
 // ঢাকার দিনের শুরু/শেষ UTC ISO-তে পাঠাই, যাতে backend Instant ফিল্টার ঠিক মেলে
@@ -40,19 +78,49 @@ function buildFilterParams(filters) {
 }
 
 export default function AuditLogsPage() {
-  const [filters, setFilters] = useState(EMPTY_FILTERS)
-  const [page, setPage] = useState(0)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [filters, setFilters] = useState(() => filtersFromParams(searchParams))
+  const [page, setPage] = useState(() => {
+    const fromUrl = Number(searchParams.get('page'))
+    return Number.isInteger(fromUrl) && fromUrl > 0 ? fromUrl : 0
+  })
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState('')
+  const [copied, setCopied] = useState(false)
+  const [copyError, setCopyError] = useState('')
+  const copyTimer = useRef(null)
+
+  useEffect(() => () => window.clearTimeout(copyTimer.current), [])
 
   function update(patch) {
-    setFilters((current) => ({ ...current, ...patch }))
+    const next = { ...filters, ...patch }
+    setFilters(next)
     setPage(0)
+    setSearchParams(filtersToSearchParams(next, 0), { replace: true })
   }
 
   function clearFilters() {
     setFilters(EMPTY_FILTERS)
     setPage(0)
+    setSearchParams(new URLSearchParams(), { replace: true })
+  }
+
+  function changePage(nextPage) {
+    setPage(nextPage)
+    setSearchParams(filtersToSearchParams(filters, nextPage), { replace: true })
+  }
+
+  async function handleCopyLink() {
+    setCopyError('')
+    try {
+      await navigator.clipboard.writeText(window.location.href)
+      setCopied(true)
+      window.clearTimeout(copyTimer.current)
+      copyTimer.current = window.setTimeout(() => setCopied(false), 2000)
+    } catch {
+      setCopied(false)
+      setCopyError('লিংক কপি করা যায়নি — ব্রাউজার অনুমতি দেয়নি')
+    }
   }
 
   const filterParams = buildFilterParams(filters)
@@ -89,13 +157,19 @@ export default function AuditLogsPage() {
         title="সিস্টেম অডিট ও নিরাপত্তা লগ (Audit Trail)"
         subtitle="কে, কখন, কোথা থেকে (IP) এবং কী কাজ করেছে তার অপরিবর্তনীয় প্রমাণ"
         action={
-          <Button variant="secondary" onClick={handleExport} disabled={exporting}>
-            {exporting ? 'প্রস্তুত হচ্ছে...' : 'CSV ডাউনলোড'}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={handleCopyLink}>
+              {copied ? 'লিংক কপি হয়েছে ✓' : 'ফিল্টার লিংক কপি'}
+            </Button>
+            <Button variant="secondary" onClick={handleExport} disabled={exporting}>
+              {exporting ? 'প্রস্তুত হচ্ছে...' : 'CSV ডাউনলোড'}
+            </Button>
+          </div>
         }
       />
 
       {exportError && <p className="mb-3 text-sm text-red-600">{exportError}</p>}
+      {copyError && <p className="mb-3 text-sm text-red-600">{copyError}</p>}
 
       <Card className="mb-4 p-4">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 items-end">
@@ -204,7 +278,7 @@ export default function AuditLogsPage() {
                   totalPages={data.totalPages}
                   totalElements={data.totalElements}
                   unit="টি লগ"
-                  onChange={setPage}
+                  onChange={changePage}
                 />
               )}
             </>

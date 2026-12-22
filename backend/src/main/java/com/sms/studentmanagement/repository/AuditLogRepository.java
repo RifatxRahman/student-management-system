@@ -2,6 +2,7 @@ package com.sms.studentmanagement.repository;
 
 import com.sms.studentmanagement.entity.AuditLog;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -85,6 +86,21 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
 
     @Query("select distinct a.action from AuditLog a order by a.action")
     List<String> findDistinctActions();
+
+    /** প্রতিটি ব্যবহারকারীর শেষ সফল লগইনের সময় (Users পাতায় দেখানোর জন্য)। */
+    @Query("""
+            select a.actorUserId as actorUserId, max(a.createdAt) as lastLoginAt
+            from AuditLog a
+            where a.action = 'AUTH_LOGIN_SUCCESS' and a.actorUserId in :actorIds
+            group by a.actorUserId
+            """)
+    List<ActorLastLogin> findLastLogins(@Param("actorIds") Collection<Long> actorIds);
+
+    interface ActorLastLogin {
+        Long getActorUserId();
+
+        Instant getLastLoginAt();
+    }
 
     List<AuditLog> findTop5ByOrderByCreatedAtDesc();
 

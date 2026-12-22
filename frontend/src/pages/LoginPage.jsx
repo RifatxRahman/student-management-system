@@ -11,12 +11,18 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [capsLock, setCapsLock] = useState(false)
 
   // লগইন হয়ে গেলে নিজে থেকে ঠিক জায়গায় পাঠিয়ে দেয়
   if (user) {
     const fromPath = location.state?.from?.pathname
     const target = fromPath && fromPath !== '/change-password' ? fromPath : '/'
     return <Navigate to={user.mustChangePassword ? '/change-password' : target} replace />
+  }
+
+  // Caps Lock চালু থাকলে পাসওয়ার্ড ঘরে ছোট সতর্কতা দেখাই
+  function checkCapsLock(event) {
+    setCapsLock(typeof event.getModifierState === 'function' && event.getModifierState('CapsLock'))
   }
 
   async function handleSubmit(event) {
@@ -65,9 +71,17 @@ export default function LoginPage() {
               type="password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
+              onKeyUp={checkCapsLock}
+              onKeyDown={checkCapsLock}
+              onBlur={() => setCapsLock(false)}
               autoComplete="current-password"
               required
             />
+            {capsLock && (
+              <p role="status" className="text-xs font-medium text-status-warn">
+                ক্যাপস লক (Caps Lock) চালু আছে
+              </p>
+            )}
 
             <Button type="submit" className="w-full" disabled={submitting}>
               {submitting ? 'অপেক্ষা করুন...' : 'লগইন'}

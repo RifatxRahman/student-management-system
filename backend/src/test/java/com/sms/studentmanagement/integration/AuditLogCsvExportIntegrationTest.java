@@ -59,7 +59,7 @@ class AuditLogCsvExportIntegrationTest {
     private static final String TARGET_NAME = "Audit CSV Karim";
 
     private static final String CSV_HEADER =
-            "সময় (ঢাকা),ব্যবহারকারী,ব্যবহারকারী ID,কাজের কোড,বিষয়ের ধরন,বিষয়ের নম্বর,অবস্থা,"
+            "সময় (ঢাকা),ব্যবহারকারী,ব্যবহারকারী ID,কাজের কোড,কাজের নাম,বিষয়ের ধরন,বিষয়ের নম্বর,অবস্থা,"
                     + "আইপি ঠিকানা,ক্লায়েন্ট (User-Agent),বিবরণ,সময় (ms)";
 
     @Container
@@ -152,13 +152,26 @@ class AuditLogCsvExportIntegrationTest {
         for (int i = 1; i < lines.length - 1; i++) {
             String line = lines[i];
             String[] fields = line.split(",", -1);
-            assertEquals(11, fields.length, "কলাম সংখ্যা ভুল: " + line);
+            assertEquals(12, fields.length, "কলাম সংখ্যা ভুল: " + line);
             assertEquals(action, fields[3]);
-            assertEquals("TEST", fields[4]);
+            // অজানা action-এর বাংলা নাম নেই, তাই কোডটাই বসে
+            assertEquals(action, fields[4]);
+            assertEquals("TEST", fields[5]);
             assertEquals(TARGET_NAME, fields[1]);
-            csvIds.add(Long.valueOf(fields[5]));
+            csvIds.add(Long.valueOf(fields[6]));
         }
         assertEquals(listIds, csvIds, "তালিকা ও CSV-র সারি মেলেনি");
+
+        // পরিচিত action-এর জন্য বাংলা নামের কলামও ভরে
+        insertAudit(admin.getId(), ADMIN_NAME, "STUDENT_CREATED", 9799L, "label check",
+                Instant.parse("2026-03-10T07:00:00Z"));
+        HttpResponse<byte[]> labeled = export("action=STUDENT_CREATED&entityId=9799");
+        assertEquals(200, labeled.statusCode());
+        byte[] labeledBody = labeled.body();
+        String labeledText = new String(labeledBody, 3, labeledBody.length - 3, StandardCharsets.UTF_8);
+        assertTrue(lineContaining(labeledText.split("\r\n", -1), ",9799,")
+                        .contains(",STUDENT_CREATED,শিক্ষার্থী তৈরি,TEST,9799,"),
+                "বাংলা নামের কলাম ভরেনি: " + labeledText);
 
         String firstDataLine = lines[1];
         String secondDataLine = lines[2];
@@ -196,11 +209,11 @@ class AuditLogCsvExportIntegrationTest {
                 "উদ্ধৃতি escaping ভুল: " + quoteLine);
 
         String badActorLine = lineContaining(lines, ",9803,");
-        assertTrue(badActorLine.contains("\"'+Bad, Actor\",," + action + ",TEST,9803,"),
+        assertTrue(badActorLine.contains("\"'+Bad, Actor\",," + action + "," + action + ",TEST,9803,"),
                 "actor escaping ভুল: " + badActorLine);
 
         String systemLine = lineContaining(lines, ",9804,");
-        assertTrue(systemLine.contains(",সিস্টেম,," + action + ",TEST,9804,"),
+        assertTrue(systemLine.contains(",সিস্টেম,," + action + "," + action + ",TEST,9804,"),
                 "সিস্টেম actor দেখানো হয়নি: " + systemLine);
     }
 

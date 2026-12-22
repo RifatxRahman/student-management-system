@@ -4,7 +4,7 @@ import { useAuth } from '../auth/useAuth.js'
 import EntityForm from '../components/EntityForm.jsx'
 import { Alert, Badge, Button, Card, EmptyState, LoadState, Modal, PageHeader, Table, Td } from '../components/ui.jsx'
 import { useFetch } from '../hooks/useFetch.js'
-import { roleLabel } from '../utils/format.js'
+import { formatDateTime, roleLabel } from '../utils/format.js'
 
 const FIELDS = [
   {
@@ -516,7 +516,7 @@ export default function UsersPage() {
             {data?.length === 0 ? (
               <EmptyState>কোনো ইউজার নেই।</EmptyState>
             ) : (
-              <Table headers={['নাম', 'ইউজারনেম', 'ভূমিকা', 'অবস্থা', 'পারমিশন', 'কাজ']}>
+              <Table headers={['নাম', 'ইউজারনেম', 'ভূমিকা', 'অবস্থা', 'শেষ লগইন', 'পারমিশন', 'কাজ']}>
                 {data?.map((u) => (
                   <tr key={u.id}>
                     <Td className="font-medium text-[var(--ink-primary)]">{u.fullName}</Td>
@@ -533,6 +533,13 @@ export default function UsersPage() {
                         </Badge>
                         {u.mustChangePassword && <Badge tone="amber">প্রথম লগইন বাকি</Badge>}
                       </div>
+                    </Td>
+                    <Td className="whitespace-nowrap text-xs text-[var(--ink-secondary)]">
+                      {u.lastLoginAt ? (
+                        formatDateTime(u.lastLoginAt)
+                      ) : (
+                        <span className="text-[var(--ink-tertiary)]">কখনো নয়</span>
+                      )}
                     </Td>
                     <Td>
                       <Button

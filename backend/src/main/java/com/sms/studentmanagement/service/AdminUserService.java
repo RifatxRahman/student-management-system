@@ -8,11 +8,14 @@ import com.sms.studentmanagement.entity.User;
 import com.sms.studentmanagement.entity.UserStatus;
 import com.sms.studentmanagement.exception.ApiException;
 import com.sms.studentmanagement.exception.NotFoundException;
+import com.sms.studentmanagement.repository.AuditLogRepository;
 import com.sms.studentmanagement.repository.RefreshTokenRepository;
 import com.sms.studentmanagement.repository.UserRepository;
 import com.sms.studentmanagement.security.TemporaryPasswordStore;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -29,11 +32,21 @@ public class AdminUserService {
     private final PasswordEncoder passwordEncoder;
     private final TemporaryPasswordStore temporaryPasswordStore;
     private final AuditService auditService;
+    private final AuditLogRepository auditLogRepository;
 
     @Transactional(readOnly = true)
     public List<UserResponse> list() {
-        return userRepository.findAll(Sort.by("username")).stream()
-                .map(UserResponse::from)
+        List<User> users = userRepository.findAll(Sort.by("username"));
+        // শেষ লগইন audit_logs থেকে আসে (আলাদা কলাম লাগে না); একটাই query-তে সব ইউজারের জন্য
+        Map<Long, Instant> lastLogins = new HashMap<>();
+        if (!users.isEmpty()) {
+            List<Long> ids = users.stream().map(User::getId).toList();
+            for (AuditLogRepository.ActorLastLogin row : auditLogRepository.findLastLogins(ids)) {
+                lastLogins.put(row.getActorUserId(), row.getLastLoginAt());
+            }
+        }
+        return users.stream()
+                .map(user -> UserResponse.from(user, lastLogins.get(user.getId())))
                 .toList();
     }
 
