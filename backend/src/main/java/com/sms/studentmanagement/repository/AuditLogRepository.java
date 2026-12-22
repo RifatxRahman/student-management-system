@@ -53,6 +53,36 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
             @Param("endDate") Instant endDate,
             Pageable pageable);
 
+    @Query("""
+            select a from AuditLog a
+            where (:entityType is null or a.entityType = :entityType)
+              and (:entityId is null or a.entityId = :entityId)
+              and (:action is null or a.action = :action)
+              and (:status is null or a.status = :status)
+              and (:actorUserId is null or a.actorUserId = :actorUserId)
+              and (:actorName is null
+                   or lower(a.actorName) like lower(concat('%', :actorName, '%'))
+                   or cast(a.actorUserId as string) = :actorName
+                   or exists (
+                       select 1 from User u
+                       where u.id = a.actorUserId
+                         and (lower(u.fullName) like lower(concat('%', :actorName, '%'))
+                              or lower(u.username) like lower(concat('%', :actorName, '%')))
+                   ))
+              and (:startDate is null or a.createdAt >= :startDate)
+              and (:endDate is null or a.createdAt <= :endDate)
+            order by a.createdAt desc, a.id desc
+            """)
+    List<AuditLog> searchAll(
+            @Param("entityType") String entityType,
+            @Param("entityId") Long entityId,
+            @Param("action") String action,
+            @Param("status") String status,
+            @Param("actorUserId") Long actorUserId,
+            @Param("actorName") String actorName,
+            @Param("startDate") Instant startDate,
+            @Param("endDate") Instant endDate);
+
     @Query("select distinct a.action from AuditLog a order by a.action")
     List<String> findDistinctActions();
 

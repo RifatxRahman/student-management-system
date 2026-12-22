@@ -1,8 +1,10 @@
 import { useState } from 'react'
+import { apiBlob } from '../api/client.js'
 import { Pagination } from '../components/extra.jsx'
 import { Badge, Button, Card, EmptyState, LoadState, PageHeader, SelectField, Table, TextField, Td } from '../components/ui.jsx'
 import { useQuery } from '../hooks/useQuery.js'
 import { actionLabel, ENTITY_TYPE_OPTIONS, STATUS_OPTIONS } from '../utils/audit.js'
+import { saveBlob } from '../utils/download.js'
 import { formatDateTime } from '../utils/format.js'
 
 const EMPTY_FILTERS = {
@@ -24,9 +26,24 @@ function dhakaDayEnd(date) {
   return new Date(`${date}T23:59:59.999+06:00`).toISOString()
 }
 
+// তালিকা ও CSV—দুই জায়গায় একই ফিল্টার যায়
+function buildFilterParams(filters) {
+  const params = new URLSearchParams()
+  if (filters.entityType) params.set('entityType', filters.entityType)
+  if (filters.entityId) params.set('entityId', filters.entityId)
+  if (filters.status) params.set('status', filters.status)
+  if (filters.action) params.set('action', filters.action)
+  if (filters.actor.trim()) params.set('actor', filters.actor.trim())
+  if (filters.startDate) params.set('startDate', dhakaDayStart(filters.startDate))
+  if (filters.endDate) params.set('endDate', dhakaDayEnd(filters.endDate))
+  return params
+}
+
 export default function AuditLogsPage() {
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const [page, setPage] = useState(0)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState('')
 
   function update(patch) {
     setFilters((current) => ({ ...current, ...patch }))
@@ -38,16 +55,25 @@ export default function AuditLogsPage() {
     setPage(0)
   }
 
-  const params = new URLSearchParams({ page: String(page), size: '50' })
-  if (filters.entityType) params.set('entityType', filters.entityType)
-  if (filters.entityId) params.set('entityId', filters.entityId)
-  if (filters.status) params.set('status', filters.status)
-  if (filters.action) params.set('action', filters.action)
-  if (filters.actor.trim()) params.set('actor', filters.actor.trim())
-  if (filters.startDate) params.set('startDate', dhakaDayStart(filters.startDate))
-  if (filters.endDate) params.set('endDate', dhakaDayEnd(filters.endDate))
+  const filterParams = buildFilterParams(filters)
+  const listParams = new URLSearchParams(filterParams)
+  listParams.set('page', String(page))
+  listParams.set('size', '50')
 
-  const { data, error, loading } = useQuery(`/api/admin/audit-logs?${params}`)
+  async function handleExport() {
+    try {
+      setExporting(true)
+      setExportError('')
+      const blob = await apiBlob(`/api/admin/audit-logs/export?${filterParams}`)
+      saveBlob(blob, `audit-logs_${new Date().toISOString().slice(0, 10)}.csv`)
+    } catch (err) {
+      setExportError(err.message || 'CSV নামাতে সমস্যা হয়েছে')
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  const { data, error, loading } = useQuery(`/api/admin/audit-logs?${listParams}`)
   const { data: actions } = useQuery('/api/admin/audit-logs/actions')
   const actionOptions = [
     { value: '', label: 'সব কাজ' },
@@ -62,7 +88,14 @@ export default function AuditLogsPage() {
       <PageHeader
         title="সিস্টেম অডিট ও নিরাপত্তা লগ (Audit Trail)"
         subtitle="কে, কখন, কোথা থেকে (IP) এবং কী কাজ করেছে তার অপরিবর্তনীয় প্রমাণ"
+        action={
+          <Button variant="secondary" onClick={handleExport} disabled={exporting}>
+            {exporting ? 'প্রস্তুত হচ্ছে...' : 'CSV ডাউনলোড'}
+          </Button>
+        }
       />
+
+      {exportError && <p className="mb-3 text-sm text-red-600">{exportError}</p>}
 
       <Card className="mb-4 p-4">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 items-end">

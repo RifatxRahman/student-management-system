@@ -10,6 +10,8 @@ import com.sms.studentmanagement.security.ClientIpResolver;
 import com.sms.studentmanagement.security.HttpRequestContext;
 import com.sms.studentmanagement.util.AuditMasker;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -32,6 +34,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class AuditService {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AuditService.class);
+
+    private static final ZoneId DHAKA = ZoneId.of("Asia/Dhaka");
+    private static final DateTimeFormatter CSV_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(DHAKA);
+    private static final String CSV_HEADER =
+            "সময় (ঢাকা),ব্যবহারকারী,ব্যবহারকারী ID,কাজের কোড,বিষয়ের ধরন,বিষয়ের নম্বর,অবস্থা,আইপি ঠিকানা,ক্লায়েন্ট (User-Agent),বিবরণ,সময় (ms)";
 
     private final AuditLogRepository auditLogRepository;
     private final AuditLogWriter auditLogWriter;
@@ -130,7 +137,49 @@ public class AuditService {
                 endDate,
                 PageRequest.of(Math.max(page, 0), safeSize));
 
-        List<AuditLog> content = result.getContent();
+        return PageResponse.of(result, toResponses(result.getContent()));
+    }
+
+    /** বর্তমান ফিল্টার অনুযায়ী সব লগ CSV-তে (UTF-8 BOM-সহ, Excel-এ বাংলা ঠিক দেখাতে) নামায়। */
+    @Transactional(readOnly = true)
+    public String exportCsv(
+            String entityType,
+            Long entityId,
+            String action,
+            String status,
+            Long actorUserId,
+            String actor,
+            Instant startDate,
+            Instant endDate) {
+        List<AuditLog> rows = auditLogRepository.searchAll(
+                blankToNull(entityType),
+                entityId,
+                blankToNull(action),
+                blankToNull(status),
+                actorUserId,
+                blankToNull(actor),
+                startDate,
+                endDate);
+
+        StringBuilder csv = new StringBuilder("\uFEFF");
+        csv.append(CSV_HEADER).append("\r\n");
+        for (AuditLogResponse item : toResponses(rows)) {
+            csv.append(item.createdAt() == null ? "" : CSV_TIME.format(item.createdAt())).append(',');
+            csv.append(csvField(item.actorUsername() == null ? "সিস্টেম" : item.actorUsername())).append(',');
+            csv.append(item.actorUserId() == null ? "" : item.actorUserId()).append(',');
+            csv.append(csvField(item.action())).append(',');
+            csv.append(csvField(item.entityType())).append(',');
+            csv.append(item.entityId() == null ? "" : item.entityId()).append(',');
+            csv.append(csvField(item.status())).append(',');
+            csv.append(csvField(item.ipAddress())).append(',');
+            csv.append(csvField(item.userAgent())).append(',');
+            csv.append(csvField(item.details())).append(',');
+            csv.append(item.executionTimeMs()).append("\r\n");
+        }
+        return csv.toString();
+    }
+
+    private List<AuditLogResponse> toResponses(List<AuditLog> content) {
         Set<Long> actorIds = new HashSet<>();
         for (int i = 0; i < content.size(); i++) {
             Long actorId = content.get(i).getActorUserId();
@@ -159,8 +208,26 @@ public class AuditService {
             }
             items.add(AuditLogResponse.from(a, actorName));
         }
+        return items;
+    }
 
-        return PageResponse.of(result, items);
+    /** CSV ঘর: দরকার হলে উদ্ধৃতি দিই, আর Excel-এ সূত্র (formula) চালু হওয়া আটকাই। */
+    private static String csvField(String value) {
+        if (value == null) {
+            return "";
+        }
+        String text = value;
+        if (!text.isEmpty()) {
+            char first = text.charAt(0);
+            if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r') {
+                text = "'" + text;
+            }
+        }
+        if (text.indexOf(',') >= 0 || text.indexOf('"') >= 0
+                || text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0) {
+            text = '"' + text.replace("\"", "\"\"") + '"';
+        }
+        return text;
     }
 
     private Long currentUserId() {
