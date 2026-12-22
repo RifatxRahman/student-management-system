@@ -8,16 +8,6 @@ import { actionLabel, ENTITY_TYPE_OPTIONS, STATUS_OPTIONS } from '../utils/audit
 import { saveBlob } from '../utils/download.js'
 import { formatDateTime } from '../utils/format.js'
 
-const EMPTY_FILTERS = {
-  entityType: '',
-  entityId: '',
-  status: '',
-  action: '',
-  actor: '',
-  startDate: '',
-  endDate: '',
-}
-
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
 // URL থেকে ফিল্টার পড়ি, যাতে লিংক শেয়ার বা রিফ্রেশ করলেও একই ভিউ থাকে
@@ -41,6 +31,11 @@ function filtersFromParams(params) {
   }
 }
 
+function pageFromParams(params) {
+  const fromUrl = Number(params.get('page'))
+  return Number.isInteger(fromUrl) && fromUrl > 0 ? fromUrl : 0
+}
+
 // ফিল্টার ও পেজ URL-এ লিখি (লিংক কপি করলে ঠিক এই ভিউই খোলে)
 function filtersToSearchParams(filters, page) {
   const params = new URLSearchParams()
@@ -48,7 +43,8 @@ function filtersToSearchParams(filters, page) {
   if (filters.entityId) params.set('entityId', filters.entityId)
   if (filters.status) params.set('status', filters.status)
   if (filters.action) params.set('action', filters.action)
-  if (filters.actor.trim()) params.set('actor', filters.actor.trim())
+  // ব্যাবহারকারীর লেখা কাঁচা রাখি (মাঝে স্পেস টাইপ করা যায়); API-তে পাঠানোর সময় trim হয়
+  if (filters.actor.trim()) params.set('actor', filters.actor)
   if (filters.startDate) params.set('startDate', filters.startDate)
   if (filters.endDate) params.set('endDate', filters.endDate)
   if (page > 0) params.set('page', String(page))
@@ -79,11 +75,9 @@ function buildFilterParams(filters) {
 
 export default function AuditLogsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const [filters, setFilters] = useState(() => filtersFromParams(searchParams))
-  const [page, setPage] = useState(() => {
-    const fromUrl = Number(searchParams.get('page'))
-    return Number.isInteger(fromUrl) && fromUrl > 0 ? fromUrl : 0
-  })
+  // URL-ই ফিল্টার ও পেজের একমাত্র সূত্র, তাই Back/Forward-এ পর্দাও URL-এর মতো বদলায়
+  const filters = filtersFromParams(searchParams)
+  const page = pageFromParams(searchParams)
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState('')
   const [copied, setCopied] = useState(false)
@@ -94,19 +88,14 @@ export default function AuditLogsPage() {
 
   function update(patch) {
     const next = { ...filters, ...patch }
-    setFilters(next)
-    setPage(0)
     setSearchParams(filtersToSearchParams(next, 0), { replace: true })
   }
 
   function clearFilters() {
-    setFilters(EMPTY_FILTERS)
-    setPage(0)
     setSearchParams(new URLSearchParams(), { replace: true })
   }
 
   function changePage(nextPage) {
-    setPage(nextPage)
     setSearchParams(filtersToSearchParams(filters, nextPage), { replace: true })
   }
 
