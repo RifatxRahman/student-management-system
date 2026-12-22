@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import { useAuth } from '../auth/useAuth.js'
 import { Badge, Card, LoadState, PageHeader } from '../components/ui.jsx'
 import { useQuery } from '../hooks/useQuery.js'
-import { formatDate, formatInstantDate } from '../utils/format.js'
+import { bnNumber, formatDate, formatInstantDate } from '../utils/format.js'
 import ParentPortalPage from './ParentPortalPage.jsx'
 
 function StatCard({ title, value, subtitle, icon, to }) {
@@ -105,6 +105,55 @@ function AttendanceChart({ data }) {
         </span>
       </div>
     </div>
+  )
+}
+
+const MONTH_SHORT_BN = ['জানু', 'ফেব', 'মার্চ', 'এপ্রি', 'মে', 'জুন', 'জুলা', 'আগ', 'সেপ্ট', 'অক্টো', 'নভে', 'ডিসে']
+
+function monthShort(yearMonth) {
+  const month = Number(String(yearMonth ?? '').slice(5, 7))
+  return MONTH_SHORT_BN[month - 1] ?? yearMonth
+}
+
+// ছোট বার চার্ট (ভর্তি ও ফি আদায়ের মাসিক ধারা দেখানোর জন্য)
+function TrendBars({ title, subtitle, rows, valueKey, formatValue, emptyText }) {
+  const max = Math.max(...rows.map((row) => Number(row[valueKey] || 0)), 1)
+  return (
+    <Card className="p-6">
+      <div className="border-b border-hairline pb-4">
+        <h3 className="text-base font-bold text-primary font-display">{title}</h3>
+        <p className="text-xs text-muted mt-0.5">{subtitle}</p>
+      </div>
+      {rows.length === 0 ? (
+        <p className="py-8 text-center text-sm text-muted">{emptyText}</p>
+      ) : (
+        <div className="flex items-end justify-between gap-2 pt-6 pb-2 border-b border-hairline min-h-[160px]">
+          {rows.map((row) => {
+            const value = Number(row[valueKey] || 0)
+            const heightPercent = value > 0 ? Math.max((value / max) * 100, 6) : 0
+            return (
+              <div key={row.month} className="group relative flex flex-1 flex-col items-center gap-2">
+                <div className="absolute -top-9 hidden rounded-lg solid-panel px-2.5 py-1 text-xs font-mono text-primary group-hover:block z-20 whitespace-nowrap shadow-md">
+                  {formatValue(value)}
+                </div>
+                <div className="flex h-36 w-full max-w-[2.5rem] items-end rounded-t bg-subtle">
+                  {value > 0 ? (
+                    <div
+                      style={{ height: `${heightPercent}%` }}
+                      className="w-full rounded-t bg-primary transition-[height] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                    />
+                  ) : (
+                    <div className="w-full h-[2px] bg-hairline" />
+                  )}
+                </div>
+                <span className="text-[13px] font-medium text-muted">{monthShort(row.month)}</span>
+                <span className="text-[11px] text-muted font-mono tabular-nums">{formatValue(value)}</span>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </Card>
   )
 }
 
@@ -450,6 +499,28 @@ function StaffDashboard({ user }) {
                 </div>
               </Card>
             </div>
+
+            {/* ২ক. অ্যাডমিনের জন্য মাসিক ভর্তি ও ফি আদায়ের ছোট চার্ট */}
+            {isAdmin && (
+              <div className="grid gap-6 lg:grid-cols-2">
+                <TrendBars
+                  title="মাসিক ভর্তি (শেষ ৬ মাস)"
+                  subtitle="ভর্তির শুরুর তারিখ অনুযায়ী নতুন শিক্ষার্থীর সংখ্যা"
+                  rows={data.admissionTrend ?? []}
+                  valueKey="count"
+                  formatValue={(value) => `${bnNumber(value, 0, 0)} জন`}
+                  emptyText="ভর্তির তথ্য পাওয়া যায়নি।"
+                />
+                <TrendBars
+                  title="মাসিক ফি আদায় (শেষ ৬ মাস)"
+                  subtitle="বাতিল/রিফান্ড করা রসিদ বাদে মোট আদায়"
+                  rows={data.collectionTrend ?? []}
+                  valueKey="amount"
+                  formatValue={(value) => `৳ ${bnNumber(value, 0, 0)}`}
+                  emptyText="আদায়ের তথ্য পাওয়া যায়নি।"
+                />
+              </div>
+            )}
 
             {/* ৩. নিচের সেকশন: সাম্প্রতিক কার্যক্রম ও আসছে ছুটি */}
             <div className="grid gap-6 lg:grid-cols-2">

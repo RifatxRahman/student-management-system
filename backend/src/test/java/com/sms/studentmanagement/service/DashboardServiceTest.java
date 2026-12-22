@@ -12,6 +12,8 @@ import com.sms.studentmanagement.entity.AttendanceStatus;
 import com.sms.studentmanagement.repository.AcademicSessionRepository;
 import com.sms.studentmanagement.repository.AttendanceRepository;
 import com.sms.studentmanagement.repository.AuditLogRepository;
+import com.sms.studentmanagement.repository.EnrollmentRepository;
+import com.sms.studentmanagement.repository.FeePaymentRepository;
 import com.sms.studentmanagement.repository.HolidayRepository;
 import com.sms.studentmanagement.repository.SchoolClassRepository;
 import com.sms.studentmanagement.repository.StudentRepository;
@@ -58,6 +60,12 @@ class DashboardServiceTest {
     @Mock
     AttendanceCalendar calendar;
 
+    @Mock
+    EnrollmentRepository enrollmentRepository;
+
+    @Mock
+    FeePaymentRepository feePaymentRepository;
+
     @InjectMocks
     DashboardService service;
 
@@ -79,6 +87,8 @@ class DashboardServiceTest {
         when(auditLogRepository.findTop5ByOrderByCreatedAtDesc()).thenReturn(List.of());
         when(holidayRepository.findTop5ByHolidayDateGreaterThanEqualOrderByHolidayDateAsc(any()))
                 .thenReturn(List.of());
+        when(enrollmentRepository.findStartingBetween(any(), any())).thenReturn(List.of());
+        when(feePaymentRepository.findActiveByPaymentDateRange(any(), any())).thenReturn(List.of());
 
         DashboardSummaryResponse res = service.getSummary(null);
 
@@ -93,6 +103,10 @@ class DashboardServiceTest {
         assertEquals(40L, res.attendanceTrend().get(5).absent());
         assertEquals(today, res.attendanceTrend().get(6).date());
         assertEquals(100L, res.attendanceTrend().get(6).present());
+
+        assertEquals(6, res.admissionTrend().size());
+        assertEquals(6, res.collectionTrend().size());
+        assertEquals(java.time.YearMonth.from(today).toString(), res.admissionTrend().get(5).month());
 
         verify(attendanceRepository).countDailyByStatusBetween(any(), any());
         verify(attendanceRepository, never()).countSchoolWideOnDate(any());

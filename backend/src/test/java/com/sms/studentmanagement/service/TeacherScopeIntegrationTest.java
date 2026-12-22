@@ -44,6 +44,7 @@ import com.sms.studentmanagement.repository.ClassSubjectRepository;
 import com.sms.studentmanagement.repository.EnrollmentRepository;
 import com.sms.studentmanagement.repository.ExamRepository;
 import com.sms.studentmanagement.repository.ExamSubjectRepository;
+import com.sms.studentmanagement.repository.FeePaymentRepository;
 import com.sms.studentmanagement.repository.HolidayRepository;
 import com.sms.studentmanagement.repository.MarkRepository;
 import com.sms.studentmanagement.repository.MarkSubmissionRepository;
@@ -96,6 +97,7 @@ class TeacherScopeIntegrationTest {
     @Mock AttendanceCalendar calendar;
     @Mock ClassSubjectRepository classSubjectRepository;
     @Mock SubjectRepository subjectRepository;
+    @Mock FeePaymentRepository feePaymentRepository;
 
     MarksService marksService;
     ExamService examService;
@@ -130,7 +132,7 @@ class TeacherScopeIntegrationTest {
         dashboardService = new DashboardService(
                 studentRepository, teacherRepository, schoolClassRepository, sessionRepository,
                 attendanceRepository, holidayRepository, auditLogRepository, calendar,
-                access, assignmentRepository, enrollmentRepository);
+                access, assignmentRepository, enrollmentRepository, feePaymentRepository);
 
         session = new AcademicSession();
         session.setId(1L);

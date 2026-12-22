@@ -3,13 +3,17 @@ package com.sms.studentmanagement.service;
 import com.sms.studentmanagement.dto.AttendanceDayCount;
 import com.sms.studentmanagement.dto.DashboardDtos.AttendanceTrendItem;
 import com.sms.studentmanagement.dto.DashboardDtos.DashboardSummaryResponse;
+import com.sms.studentmanagement.dto.DashboardDtos.MonthlyAdmissionItem;
+import com.sms.studentmanagement.dto.DashboardDtos.MonthlyCollectionItem;
 import com.sms.studentmanagement.dto.DashboardDtos.RecentActivity;
 import com.sms.studentmanagement.dto.DashboardDtos.StatCards;
 import com.sms.studentmanagement.dto.DashboardDtos.UpcomingHolidayItem;
 import com.sms.studentmanagement.entity.AcademicSession;
 import com.sms.studentmanagement.entity.AttendanceStatus;
 import com.sms.studentmanagement.entity.AuditLog;
+import com.sms.studentmanagement.entity.Enrollment;
 import com.sms.studentmanagement.entity.EnrollmentStatus;
+import com.sms.studentmanagement.entity.FeePayment;
 import com.sms.studentmanagement.entity.Holiday;
 import com.sms.studentmanagement.entity.Teacher;
 import com.sms.studentmanagement.entity.TeacherAssignment;
@@ -17,6 +21,7 @@ import com.sms.studentmanagement.repository.AcademicSessionRepository;
 import com.sms.studentmanagement.repository.AttendanceRepository;
 import com.sms.studentmanagement.repository.AuditLogRepository;
 import com.sms.studentmanagement.repository.EnrollmentRepository;
+import com.sms.studentmanagement.repository.FeePaymentRepository;
 import com.sms.studentmanagement.repository.HolidayRepository;
 import com.sms.studentmanagement.repository.SchoolClassRepository;
 import com.sms.studentmanagement.repository.StudentRepository;
@@ -26,7 +31,11 @@ import com.sms.studentmanagement.security.Actor;
 import com.sms.studentmanagement.util.AttendanceMath;
 import com.sms.studentmanagement.util.DhakaTime;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.ZoneId;
 import java.time.format.TextStyle;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -55,6 +64,7 @@ public class DashboardService {
     private final AttendanceAccess access;
     private final TeacherAssignmentRepository assignmentRepository;
     private final EnrollmentRepository enrollmentRepository;
+    private final FeePaymentRepository feePaymentRepository;
 
     @Transactional(readOnly = true)
     public DashboardSummaryResponse getSummary(Actor actor) {
@@ -166,7 +176,46 @@ public class DashboardService {
             upcoming.add(new UpcomingHolidayItem(h.getId(), h.getHolidayDate(), h.getName()));
         }
 
-        return new DashboardSummaryResponse(stats, trend, activities, upcoming);
+        // ৫. শেষ ৬ মাসের ভর্তি ও ফি আদায়ের ধারা (শিক্ষকের ড্যাশবোর্ডে দেখানো হয় না)
+        List<MonthlyAdmissionItem> admissionTrend = new ArrayList<>();
+        List<MonthlyCollectionItem> collectionTrend = new ArrayList<>();
+        if (!teacherScope) {
+            ZoneId dhaka = ZoneId.of("Asia/Dhaka");
+            YearMonth currentMonth = YearMonth.from(today);
+            YearMonth startMonth = currentMonth.minusMonths(5);
+            LocalDate monthStartDate = startMonth.atDay(1);
+            Instant fromInstant = monthStartDate.atStartOfDay(dhaka).toInstant();
+            Instant toInstant = currentMonth.plusMonths(1).atDay(1).atStartOfDay(dhaka).toInstant();
+
+            Map<YearMonth, Long> admissionsByMonth = new HashMap<>();
+            List<Enrollment> newEnrollments = enrollmentRepository.findStartingBetween(
+                    monthStartDate, currentMonth.atEndOfMonth());
+            for (int i = 0; i < newEnrollments.size(); i++) {
+                Enrollment e = newEnrollments.get(i);
+                if (e.getStartDate() != null) {
+                    admissionsByMonth.merge(YearMonth.from(e.getStartDate()), 1L, Long::sum);
+                }
+            }
+
+            Map<YearMonth, BigDecimal> collectedByMonth = new HashMap<>();
+            List<FeePayment> payments = feePaymentRepository.findActiveByPaymentDateRange(fromInstant, toInstant);
+            for (int i = 0; i < payments.size(); i++) {
+                FeePayment p = payments.get(i);
+                YearMonth month = YearMonth.from(p.getPaymentDate().atZone(dhaka));
+                collectedByMonth.merge(month, p.getAmount(), BigDecimal::add);
+            }
+
+            for (YearMonth month = startMonth; !month.isAfter(currentMonth); month = month.plusMonths(1)) {
+                admissionTrend.add(new MonthlyAdmissionItem(
+                        month.toString(), admissionsByMonth.getOrDefault(month, 0L)));
+                BigDecimal amount = collectedByMonth.getOrDefault(month, BigDecimal.ZERO)
+                        .setScale(2, RoundingMode.HALF_UP);
+                collectionTrend.add(new MonthlyCollectionItem(month.toString(), amount));
+            }
+        }
+
+        return new DashboardSummaryResponse(
+                stats, trend, activities, upcoming, admissionTrend, collectionTrend);
     }
 
     private static void addStatusCount(long[] counts, AttendanceDayCount row) {

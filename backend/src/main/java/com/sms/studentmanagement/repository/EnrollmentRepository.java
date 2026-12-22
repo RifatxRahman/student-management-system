@@ -122,4 +122,10 @@ public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
             @Param("sessionId") Long sessionId,
             @Param("sectionIds") Collection<Long> sectionIds,
             @Param("status") EnrollmentStatus status);
+
+    /** নির্দিষ্ট তারিখের মধ্যে যাদের ভর্তি (শুরু) হয়েছে (ড্যাশবোর্ডের মাসিক ভর্তি চার্টের জন্য)। */
+    @Query("select e from Enrollment e where e.startDate between :from and :to")
+    List<Enrollment> findStartingBetween(
+            @Param("from") LocalDate from,
+            @Param("to") LocalDate to);
 }

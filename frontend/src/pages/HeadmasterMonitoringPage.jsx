@@ -66,6 +66,65 @@ export default function HeadmasterMonitoringPage() {
               </Card>
             </div>
 
+            {d.branchComparison?.length > 0 && (
+              <Card className="p-5 space-y-4">
+                <div className="flex items-center justify-between border-b border-hairline pb-3">
+                  <div>
+                    <h2 className="text-sm font-bold text-primary">শাখাভিত্তিক তুলনা</h2>
+                    <p className="mt-0.5 text-xs text-muted">
+                      প্রতিটি শাখার সক্রিয় সেকশন, শিক্ষার্থী, আজকের উপস্থিতি ও বকেয়া ফি এক নজরে
+                    </p>
+                  </div>
+                  <Link to="/fee-collection" className="text-xs font-semibold text-muted hover:text-primary">
+                    ফি আদায় পাতা →
+                  </Link>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm text-left">
+                    <thead>
+                      <tr className="border-b border-hairline text-xs text-muted">
+                        <th className="py-2 pr-3">শাখা</th>
+                        <th className="py-2 pr-3 text-right">সক্রিয় সেকশন</th>
+                        <th className="py-2 pr-3 text-right">শিক্ষার্থী</th>
+                        <th className="py-2 pr-3 text-right">আজ হাজিরা</th>
+                        <th className="py-2 pr-3 text-right">উপস্থিতির হার</th>
+                        <th className="py-2 text-right">মোট বকেয়া</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-hairline tabular-nums">
+                      {d.branchComparison.map((b) => (
+                        <tr key={b.institutionId ?? 'unassigned'}>
+                          <td className="py-2.5 pr-3 font-medium text-primary">
+                            {b.institutionName}
+                            {b.institutionCode && (
+                              <span className="ml-1.5 font-mono text-[11px] text-muted">{b.institutionCode}</span>
+                            )}
+                          </td>
+                          <td className="py-2.5 pr-3 text-right">{b.activeSections}</td>
+                          <td className="py-2.5 pr-3 text-right">{b.totalStudents}</td>
+                          <td className="py-2.5 pr-3 text-right">
+                            {b.markedSections} / {b.activeSections} সেকশন
+                          </td>
+                          <td className="py-2.5 pr-3 text-right">
+                            {b.markedSections > 0 ? (
+                              <Badge tone={Number(b.todayAttendancePercent) >= 75 ? 'green' : 'amber'}>
+                                {Number(b.todayAttendancePercent).toFixed(1)}%
+                              </Badge>
+                            ) : (
+                              <Badge tone="gray">নেওয়া হয়নি</Badge>
+                            )}
+                          </td>
+                          <td className="py-2.5 text-right font-medium text-primary">
+                            ৳ {Number(b.dueAmount || 0).toLocaleString('en-US')}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+            )}
+
             <div className="grid gap-6 lg:grid-cols-3">
               <Card className="p-5 lg:col-span-2 space-y-4">
                 <div className="flex items-center justify-between border-b border-hairline pb-3">

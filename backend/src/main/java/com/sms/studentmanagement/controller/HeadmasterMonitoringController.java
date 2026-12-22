@@ -6,6 +6,8 @@ import com.sms.studentmanagement.entity.AttendanceStatus;
 import com.sms.studentmanagement.entity.Enrollment;
 import com.sms.studentmanagement.entity.EnrollmentStatus;
 import com.sms.studentmanagement.entity.Exam;
+import com.sms.studentmanagement.entity.Institution;
+import com.sms.studentmanagement.entity.Invoice;
 import com.sms.studentmanagement.entity.LeaveStatus;
 import com.sms.studentmanagement.entity.Section;
 import com.sms.studentmanagement.entity.Teacher;
@@ -15,6 +17,7 @@ import com.sms.studentmanagement.repository.AcademicSessionRepository;
 import com.sms.studentmanagement.repository.AttendanceRepository;
 import com.sms.studentmanagement.repository.EnrollmentRepository;
 import com.sms.studentmanagement.repository.ExamRepository;
+import com.sms.studentmanagement.repository.InstitutionRepository;
 import com.sms.studentmanagement.repository.InvoiceRepository;
 import com.sms.studentmanagement.repository.LeaveApplicationRepository;
 import com.sms.studentmanagement.repository.SectionRepository;
@@ -47,6 +50,7 @@ public class HeadmasterMonitoringController {
     private final LeaveApplicationRepository leaveRepository;
     private final ExamRepository examRepository;
     private final InvoiceRepository invoiceRepository;
+    private final InstitutionRepository institutionRepository;
 
     public record TeacherTodaySummary(
             int totalActive,
@@ -77,6 +81,17 @@ public class HeadmasterMonitoringController {
             boolean locked) {
     }
 
+    public record BranchComparison(
+            Long institutionId,
+            String institutionName,
+            String institutionCode,
+            int activeSections,
+            int totalStudents,
+            int markedSections,
+            BigDecimal todayAttendancePercent,
+            BigDecimal dueAmount) {
+    }
+
     public record HeadmasterMonitoringResponse(
             LocalDate date,
             String activeSessionName,
@@ -84,7 +99,8 @@ public class HeadmasterMonitoringController {
             int pendingLeaveApplications,
             BigDecimal totalUnpaidDues,
             List<SectionAttendanceToday> sectionAttendances,
-            List<ExamStatusItem> recentExams) {
+            List<ExamStatusItem> recentExams,
+            List<BranchComparison> branchComparison) {
     }
 
     @GetMapping
@@ -130,10 +146,10 @@ public class HeadmasterMonitoringController {
                 .orElse(null);
 
         List<SectionAttendanceToday> sectionRows = new ArrayList<>();
+        List<Section> sections = sectionRepository.findAll().stream()
+                .filter(Section::isActive)
+                .toList();
         if (activeSession != null) {
-            List<Section> sections = sectionRepository.findAll().stream()
-                    .filter(Section::isActive)
-                    .toList();
             for (Section sec : sections) {
                 List<Enrollment> enrollments = enrollmentRepository.findBySessionIdAndSectionIdAndStatus(
                         activeSession.getId(), sec.getId(), EnrollmentStatus.ACTIVE);
@@ -178,6 +194,90 @@ public class HeadmasterMonitoringController {
             totalDues = BigDecimal.ZERO;
         }
 
+        // শাখা (Institution) অনুযায়ী এক নজরে তুলনা: সেকশনগুলো institution_id দিয়ে যুক্ত
+        Map<Long, SectionAttendanceToday> rowBySection = new HashMap<>();
+        for (int i = 0; i < sectionRows.size(); i++) {
+            rowBySection.put(sectionRows.get(i).sectionId(), sectionRows.get(i));
+        }
+        Map<Long, BigDecimal> duesBySection = new HashMap<>();
+        List<Invoice> unpaidInvoices = invoiceRepository.findUnpaidForAging();
+        for (int i = 0; i < unpaidInvoices.size(); i++) {
+            Invoice inv = unpaidInvoices.get(i);
+            if (inv.getSection() != null && inv.getDueAmount() != null) {
+                duesBySection.merge(inv.getSection().getId(), inv.getDueAmount(), BigDecimal::add);
+            }
+        }
+        List<BranchComparison> branchRows = new ArrayList<>();
+        List<Institution> institutions = institutionRepository.findAllByOrderByDefaultInstitutionDescIdAsc();
+        for (int i = 0; i < institutions.size(); i++) {
+            Institution inst = institutions.get(i);
+            int activeSectionCount = 0;
+            int students = 0;
+            int markedSections = 0;
+            long presentSum = 0;
+            long baseSum = 0;
+            BigDecimal dues = BigDecimal.ZERO;
+            for (int j = 0; j < sections.size(); j++) {
+                Section sec = sections.get(j);
+                if (sec.getInstitution() == null || !inst.getId().equals(sec.getInstitution().getId())) {
+                    continue;
+                }
+                activeSectionCount++;
+                SectionAttendanceToday row = rowBySection.get(sec.getId());
+                if (row != null) {
+                    students += row.totalEnrolled();
+                    if (row.marked()) {
+                        markedSections++;
+                        presentSum += row.present() + row.late();
+                        baseSum += row.present() + row.late() + row.absent();
+                    }
+                }
+                dues = dues.add(duesBySection.getOrDefault(sec.getId(), BigDecimal.ZERO));
+            }
+            if (activeSectionCount == 0) {
+                continue;
+            }
+            BigDecimal pct = baseSum > 0
+                    ? BigDecimal.valueOf(presentSum * 100.0 / baseSum).setScale(1, RoundingMode.HALF_UP)
+                    : BigDecimal.ZERO;
+            branchRows.add(new BranchComparison(
+                    inst.getId(), inst.getName(), inst.getCode(), activeSectionCount,
+                    students, markedSections, pct, dues.setScale(2, RoundingMode.HALF_UP)));
+        }
+        // কোনো শাখা (Institution) নির্ধারিত না থাকা সেকশনগুলো একটি আলাদা সারিতে দেখানো হয়
+        List<Section> unassignedSections = new ArrayList<>();
+        for (int j = 0; j < sections.size(); j++) {
+            if (sections.get(j).getInstitution() == null) {
+                unassignedSections.add(sections.get(j));
+            }
+        }
+        if (!unassignedSections.isEmpty()) {
+            int students = 0;
+            int markedSections = 0;
+            long presentSum = 0;
+            long baseSum = 0;
+            BigDecimal dues = BigDecimal.ZERO;
+            for (int j = 0; j < unassignedSections.size(); j++) {
+                Section sec = unassignedSections.get(j);
+                SectionAttendanceToday row = rowBySection.get(sec.getId());
+                if (row != null) {
+                    students += row.totalEnrolled();
+                    if (row.marked()) {
+                        markedSections++;
+                        presentSum += row.present() + row.late();
+                        baseSum += row.present() + row.late() + row.absent();
+                    }
+                }
+                dues = dues.add(duesBySection.getOrDefault(sec.getId(), BigDecimal.ZERO));
+            }
+            BigDecimal pct = baseSum > 0
+                    ? BigDecimal.valueOf(presentSum * 100.0 / baseSum).setScale(1, RoundingMode.HALF_UP)
+                    : BigDecimal.ZERO;
+            branchRows.add(new BranchComparison(
+                    null, "শাখা নির্ধারিত নেই", null, unassignedSections.size(),
+                    students, markedSections, pct, dues.setScale(2, RoundingMode.HALF_UP)));
+        }
+
         List<ExamStatusItem> recentExams = examRepository.search(null, null).stream()
                 .limit(6)
                 .map((Exam e) -> new ExamStatusItem(
@@ -195,6 +295,7 @@ public class HeadmasterMonitoringController {
                 pendingLeaves,
                 totalDues,
                 sectionRows,
-                recentExams);
+                recentExams,
+                branchRows);
     }
 }

@@ -44,10 +44,18 @@ public final class DashboardDtos {
             String name) {
     }
 
+    public record MonthlyAdmissionItem(String month, long count) {
+    }
+
+    public record MonthlyCollectionItem(String month, BigDecimal amount) {
+    }
+
     public record DashboardSummaryResponse(
             StatCards stats,
             List<AttendanceTrendItem> attendanceTrend,
             List<RecentActivity> recentActivities,
-            List<UpcomingHolidayItem> upcomingHolidays) {
+            List<UpcomingHolidayItem> upcomingHolidays,
+            List<MonthlyAdmissionItem> admissionTrend,
+            List<MonthlyCollectionItem> collectionTrend) {
     }
 }

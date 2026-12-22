@@ -13,6 +13,7 @@ import com.sms.studentmanagement.repository.AcademicSessionRepository;
 import com.sms.studentmanagement.repository.AttendanceRepository;
 import com.sms.studentmanagement.repository.EnrollmentRepository;
 import com.sms.studentmanagement.repository.ExamRepository;
+import com.sms.studentmanagement.repository.InstitutionRepository;
 import com.sms.studentmanagement.repository.InvoiceRepository;
 import com.sms.studentmanagement.repository.LeaveApplicationRepository;
 import com.sms.studentmanagement.repository.SectionRepository;
@@ -35,6 +36,7 @@ class HeadmasterMonitoringControllerTest {
         LeaveApplicationRepository leaveRepo = mock(LeaveApplicationRepository.class);
         ExamRepository exRepo = mock(ExamRepository.class);
         InvoiceRepository invRepo = mock(InvoiceRepository.class);
+        InstitutionRepository instRepo = mock(InstitutionRepository.class);
 
         AcademicSession sess = new AcademicSession();
         sess.setId(1L);
@@ -51,10 +53,12 @@ class HeadmasterMonitoringControllerTest {
         when(taRepo.findByAttendanceDateWithTeacher(any())).thenReturn(List.of());
         when(leaveRepo.findByStatusWithTeacher(LeaveStatus.PENDING)).thenReturn(List.of());
         when(invRepo.sumTotalUnpaidDues()).thenReturn(new BigDecimal("1500.00"));
+        when(invRepo.findUnpaidForAging()).thenReturn(List.of());
+        when(instRepo.findAllByOrderByDefaultInstitutionDescIdAsc()).thenReturn(List.of());
         when(exRepo.search(null, null)).thenReturn(List.of());
 
         HeadmasterMonitoringController controller = new HeadmasterMonitoringController(
-                sessRepo, secRepo, enRepo, attRepo, tRepo, taRepo, leaveRepo, exRepo, invRepo);
+                sessRepo, secRepo, enRepo, attRepo, tRepo, taRepo, leaveRepo, exRepo, invRepo, instRepo);
         HeadmasterMonitoringResponse res = controller.overview();
 
         assertEquals("2026", res.activeSessionName());
