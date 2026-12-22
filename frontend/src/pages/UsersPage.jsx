@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { api } from '../api/client.js'
 import { useAuth } from '../auth/useAuth.js'
 import EntityForm from '../components/EntityForm.jsx'
-import { Alert, Badge, Button, Card, EmptyState, LoadState, Modal, PageHeader, Table, Td } from '../components/ui.jsx'
+import { Alert, Badge, Button, Card, EmptyState, LoadState, Modal, PageHeader, SelectField, Table, Td } from '../components/ui.jsx'
 import { useFetch } from '../hooks/useFetch.js'
 import { formatDateTime, roleLabel } from '../utils/format.js'
 
@@ -26,6 +26,28 @@ const FIELDS = [
       { value: 'STAFF', label: 'অফিস সহকারী' },
     ],
   },
+]
+
+const STALE_DAYS = 90
+const STALE_MS = STALE_DAYS * 24 * 60 * 60 * 1000
+
+// শেষ লগইন ৯০ দিনের পুরনো হলে সতর্কতা দেখাই
+function isStale(lastLoginAt) {
+  if (!lastLoginAt) return false
+  return Date.now() - new Date(lastLoginAt).getTime() > STALE_MS
+}
+
+const LOGIN_FILTER_OPTIONS = [
+  { value: '', label: 'সব ইউজার' },
+  { value: 'stale', label: `${STALE_DAYS} দিনে লগইন করেনি` },
+  { value: 'never', label: 'কখনো লগইন করেনি' },
+]
+
+const USER_SORT_OPTIONS = [
+  { value: 'name', label: 'নাম অনুযায়ী' },
+  { value: 'loginDesc', label: 'শেষ লগইন — নতুন আগে' },
+  { value: 'loginAsc', label: 'শেষ লগইন — পুরনো আগে' },
+  { value: 'role', label: 'ভূমিকা অনুযায়ী' },
 ]
 
 const MODULE_LABELS = {
@@ -423,6 +445,28 @@ export default function UsersPage() {
   const [passwordInfo, setPasswordInfo] = useState(null)
   const [actionError, setActionError] = useState('')
   const [selectedUserForPerms, setSelectedUserForPerms] = useState(null)
+  const [loginFilter, setLoginFilter] = useState('')
+  const [sortBy, setSortBy] = useState('name')
+
+  // ফিল্টার ও sort ক্লায়েন্টেই করি, কারণ ইউজারের তালিকা ছোট ও পুরোটাই একবারে আসে
+  const visibleUsers = (data ?? [])
+    .filter((u) => {
+      if (loginFilter === 'never') return !u.lastLoginAt
+      if (loginFilter === 'stale') return isStale(u.lastLoginAt)
+      return true
+    })
+    .sort((a, b) => {
+      if (sortBy === 'loginDesc' || sortBy === 'loginAsc') {
+        const at = a.lastLoginAt ? new Date(a.lastLoginAt).getTime() : 0
+        const bt = b.lastLoginAt ? new Date(b.lastLoginAt).getTime() : 0
+        if (at !== bt) return sortBy === 'loginDesc' ? bt - at : at - bt
+        return a.fullName.localeCompare(b.fullName, 'bn')
+      }
+      if (sortBy === 'role') {
+        return a.role.localeCompare(b.role) || a.fullName.localeCompare(b.fullName, 'bn')
+      }
+      return a.fullName.localeCompare(b.fullName, 'bn')
+    })
 
   async function run(action) {
     setActionError('')
@@ -512,12 +556,35 @@ export default function UsersPage() {
 
       {activeTab === 'users' ? (
         <Card>
+          <div className="flex flex-wrap items-end gap-3 border-b border-hairline p-4">
+            <div className="w-full sm:w-56">
+              <SelectField
+                label="লগইন অনুযায়ী ফিল্টার"
+                options={LOGIN_FILTER_OPTIONS}
+                value={loginFilter}
+                onChange={(event) => setLoginFilter(event.target.value)}
+              />
+            </div>
+            <div className="w-full sm:w-64">
+              <SelectField
+                label="সাজানোর ক্রম"
+                options={USER_SORT_OPTIONS}
+                value={sortBy}
+                onChange={(event) => setSortBy(event.target.value)}
+              />
+            </div>
+            <span className="pb-2 text-xs text-muted">
+              মোট <span className="num font-semibold text-primary">{visibleUsers.length}</span> জন
+            </span>
+          </div>
           <LoadState loading={loading} error={error}>
-            {data?.length === 0 ? (
-              <EmptyState>কোনো ইউজার নেই।</EmptyState>
+            {visibleUsers.length === 0 ? (
+              <EmptyState>
+                {data?.length === 0 ? 'কোনো ইউজার নেই।' : 'এই ফিল্টারে কোনো ইউজার নেই।'}
+              </EmptyState>
             ) : (
               <Table headers={['নাম', 'ইউজারনেম', 'ভূমিকা', 'অবস্থা', 'শেষ লগইন', 'পারমিশন', 'কাজ']}>
-                {data?.map((u) => (
+                {visibleUsers.map((u) => (
                   <tr key={u.id}>
                     <Td className="font-medium text-[var(--ink-primary)]">{u.fullName}</Td>
                     <Td className="font-mono text-[var(--ink-primary)]">{u.username}</Td>
@@ -536,7 +603,12 @@ export default function UsersPage() {
                     </Td>
                     <Td className="whitespace-nowrap text-xs text-[var(--ink-secondary)]">
                       {u.lastLoginAt ? (
-                        formatDateTime(u.lastLoginAt)
+                        <div className="flex flex-col gap-1">
+                          <span>{formatDateTime(u.lastLoginAt)}</span>
+                          {u.status === 'ACTIVE' && isStale(u.lastLoginAt) && (
+                            <Badge tone="amber">{STALE_DAYS}+ দিন লগইন নেই</Badge>
+                          )}
+                        </div>
                       ) : (
                         <span className="text-[var(--ink-tertiary)]">কখনো নয়</span>
                       )}

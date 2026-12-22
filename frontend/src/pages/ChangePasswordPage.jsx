@@ -8,9 +8,27 @@ export default function ChangePasswordPage() {
   const [form, setForm] = useState({ current: '', next: '', confirm: '' })
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  // কোন পাসওয়ার্ড ঘরে Caps Lock চালু আছে (একসাথে একটাই দেখাই)
+  const [capsField, setCapsField] = useState('')
 
   function handleChange(field) {
     return (event) => setForm((current) => ({ ...current, [field]: event.target.value }))
+  }
+
+  function checkCapsLock(field) {
+    return (event) => {
+      const on = typeof event.getModifierState === 'function' && event.getModifierState('CapsLock')
+      setCapsField(on ? field : '')
+    }
+  }
+
+  function capsWarning(field) {
+    if (capsField !== field) return null
+    return (
+      <p role="status" className="mt-1 text-xs font-medium text-status-warn">
+        ক্যাপস লক (Caps Lock) চালু আছে
+      </p>
+    )
   }
 
   async function handleSubmit(event) {
@@ -52,31 +70,49 @@ export default function ChangePasswordPage() {
             )}
             {error && <Alert>{error}</Alert>}
 
-            <TextField
-              label="বর্তমান পাসওয়ার্ড"
-              type="password"
-              value={form.current}
-              onChange={handleChange('current')}
-              autoComplete="current-password"
-              required
-            />
-            <TextField
-              label="নতুন পাসওয়ার্ড"
-              type="password"
-              hint="কমপক্ষে ৮ অক্ষর, অক্ষর ও সংখ্যা দুটোই থাকতে হবে"
-              value={form.next}
-              onChange={handleChange('next')}
-              autoComplete="new-password"
-              required
-            />
-            <TextField
-              label="নতুন পাসওয়ার্ড আবার"
-              type="password"
-              value={form.confirm}
-              onChange={handleChange('confirm')}
-              autoComplete="new-password"
-              required
-            />
+            <div>
+              <TextField
+                label="বর্তমান পাসওয়ার্ড"
+                type="password"
+                value={form.current}
+                onChange={handleChange('current')}
+                onKeyUp={checkCapsLock('current')}
+                onKeyDown={checkCapsLock('current')}
+                onBlur={() => setCapsField('')}
+                autoComplete="current-password"
+                required
+              />
+              {capsWarning('current')}
+            </div>
+            <div>
+              <TextField
+                label="নতুন পাসওয়ার্ড"
+                type="password"
+                hint="কমপক্ষে ৮ অক্ষর, অক্ষর ও সংখ্যা দুটোই থাকতে হবে"
+                value={form.next}
+                onChange={handleChange('next')}
+                onKeyUp={checkCapsLock('next')}
+                onKeyDown={checkCapsLock('next')}
+                onBlur={() => setCapsField('')}
+                autoComplete="new-password"
+                required
+              />
+              {capsWarning('next')}
+            </div>
+            <div>
+              <TextField
+                label="নতুন পাসওয়ার্ড আবার"
+                type="password"
+                value={form.confirm}
+                onChange={handleChange('confirm')}
+                onKeyUp={checkCapsLock('confirm')}
+                onKeyDown={checkCapsLock('confirm')}
+                onBlur={() => setCapsField('')}
+                autoComplete="new-password"
+                required
+              />
+              {capsWarning('confirm')}
+            </div>
 
             <Button type="submit" className="w-full" disabled={submitting}>
               {submitting ? 'অপেক্ষা করুন...' : 'পাসওয়ার্ড বদলান'}

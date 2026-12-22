@@ -95,7 +95,12 @@ export default function DueListPage() {
       ...(hasOtherDue ? [''] : []),
       plain(report.data.grandTotalDue ?? 0),
     ])
-    downloadCsv(headers, dataRows, `due-list_${todayISO()}.csv`)
+    // ফাইলের নামে শ্রেণি ও সেকশন রাখি, যাতে একাধিক তালিকা আলাদা চেনা যায়
+    const safePart = (text) => String(text ?? '').trim().replace(/[\\/:*?"<>|\s]+/g, '-')
+    const className = safePart(report.data.className)
+    const sectionName = safePart(report.data.sectionName)
+    const nameParts = ['due-list', className, sectionName].filter(Boolean)
+    downloadCsv(headers, dataRows, `${nameParts.join('_')}_${todayISO()}.csv`)
   }
 
   const toolbarExtra = (

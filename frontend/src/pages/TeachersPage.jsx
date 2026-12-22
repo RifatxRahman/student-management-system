@@ -5,6 +5,26 @@ import EntityForm from '../components/EntityForm.jsx'
 import TeacherPhoto from '../components/TeacherPhoto.jsx'
 import { Alert, Badge, Button, Card, EmptyState, LoadState, Modal, PageHeader, Table, Td } from '../components/ui.jsx'
 import { useQuery } from '../hooks/useQuery.js'
+import { downloadCsv } from '../utils/csv.js'
+import { todayISO } from '../utils/format.js'
+
+// পর্দার শিক্ষক তালিকাই CSV-তে নামাই
+function handleExportCsv(teachers) {
+  if (!teachers || teachers.length === 0) return
+  const headers = ['কর্মচারী আইডি', 'নাম', 'ফোন', 'ইমেইল', 'পদবি', 'যোগ্যতা', 'যোগদানের তারিখ', 'লগইন ইউজার', 'অবস্থা']
+  const rows = teachers.map((t) => [
+    t.employeeId ?? '',
+    t.fullName,
+    t.phone ?? '',
+    t.email ?? '',
+    t.designation ?? '',
+    t.qualification ?? '',
+    t.joiningDate ?? '',
+    t.username ?? '',
+    t.active ? 'সক্রিয়' : 'নিষ্ক্রিয়',
+  ])
+  downloadCsv(headers, rows, `teachers_${todayISO()}.csv`)
+}
 
 export default function TeachersPage() {
   const navigate = useNavigate()
@@ -75,7 +95,14 @@ export default function TeachersPage() {
       <PageHeader
         title="শিক্ষক"
         subtitle="হাজিরা নিতে শিক্ষকের একটা লগইন ইউজার যুক্ত থাকতে হবে"
-        action={<Button onClick={() => setModal({})}>নতুন শিক্ষক</Button>}
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => handleExportCsv(teachers.data)} disabled={!teachers.data?.length}>
+              CSV ডাউনলোড
+            </Button>
+            <Button onClick={() => setModal({})}>নতুন শিক্ষক</Button>
+          </div>
+        }
       />
 
       {actionError && (
