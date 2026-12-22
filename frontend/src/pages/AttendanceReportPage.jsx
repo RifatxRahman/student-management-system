@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Badge, Alert, Card, EmptyState, LoadState, PageHeader, SelectField, Table, Td } from '../components/ui.jsx'
+import { Badge, Alert, Button, Card, EmptyState, LoadState, PageHeader, SelectField, Table, Td } from '../components/ui.jsx'
 import { useQuery } from '../hooks/useQuery.js'
+import { downloadCsv } from '../utils/csv.js'
 import { formatMonth, todayISO } from '../utils/format.js'
 
 const MONTH_NAMES = [
@@ -64,9 +65,40 @@ export default function AttendanceReportPage() {
   const monthOptions = MONTH_NAMES.map((name, index) => ({ value: String(index + 1), label: name }))
   const yearOptions = [thisYear - 2, thisYear - 1, thisYear].map((y) => ({ value: String(y), label: String(y) }))
 
+  // পর্দার রিপোর্টই CSV-তে নামাই
+  function handleExportCsv() {
+    const data = report.data
+    if (!data || data.students.length === 0) return
+    const headers = ['রোল', 'নাম', 'শিক্ষার্থী আইডি', 'উপস্থিত', 'দেরি', 'অনুপস্থিত', 'ছুটি', 'উপস্থিতির হার (%)']
+    const rows = data.students.map((s) => [
+      s.rollNumber,
+      s.studentName,
+      s.studentCode,
+      s.present,
+      s.late,
+      s.absent,
+      s.leave,
+      s.percentage === null || s.percentage === undefined ? '' : Number(s.percentage).toFixed(2),
+    ])
+    const safe = (text) => String(text ?? '').trim().replace(/[\\/:*?"<>|\s]+/g, '-')
+    downloadCsv(headers, rows, `attendance_${safe(data.className)}_${safe(data.sectionName)}_${data.month}.csv`)
+  }
+
   return (
     <>
-      <PageHeader title="মাসিক হাজিরা রিপোর্ট" subtitle="সেকশন ও মাস বেছে প্রতিজনের উপস্থিতির হার দেখুন" />
+      <PageHeader
+        title="মাসিক হাজিরা রিপোর্ট"
+        subtitle="সেকশন ও মাস বেছে প্রতিজনের উপস্থিতির হার দেখুন"
+        action={
+          <Button
+            variant="secondary"
+            onClick={handleExportCsv}
+            disabled={!report.data || report.data.students.length === 0}
+          >
+            CSV ডাউনলোড
+          </Button>
+        }
+      />
 
       <Card className="mb-4 p-4">
         <div className="grid gap-3 sm:grid-cols-3">

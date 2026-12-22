@@ -18,7 +18,7 @@ function fmtInitial(val) {
   return val === null || val === undefined ? '' : String(Number(val))
 }
 
-function MarksEditor({ sheet, onSaved, onReload, isAdmin }) {
+function MarksEditor({ sheet, onSaved, onReload, isAdmin, previous }) {
   const [baselineRows, setBaselineRows] = useState(() => sheet.rows)
   const rows = baselineRows
   const full = Number(sheet.fullMarks)
@@ -471,6 +471,13 @@ function MarksEditor({ sheet, onSaved, onReload, isAdmin }) {
                     clean(current.practicalMarks) !== ''
                   : clean(current.marks) !== ''
                 const willFail = !problem && (current.absent || (hasAnyInput && totalValue < pass))
+                // আগের পরীক্ষার নম্বরের সঙ্গে পার্থক্য (শুধু দুটোতেই নম্বর থাকলে)
+                const prevRow = previous?.rows?.[row.enrollmentId]
+                let prevDelta = null
+                if (prevRow && !prevRow.absent && !current.absent && hasAnyInput) {
+                  const prevMarks = Number(prevRow.marks)
+                  if (Number.isFinite(prevMarks)) prevDelta = totalValue - prevMarks
+                }
 
                 return (
                   <li key={row.enrollmentId} className="px-4 py-3">
@@ -565,6 +572,27 @@ function MarksEditor({ sheet, onSaved, onReload, isAdmin }) {
                       </div>
                     </div>
                     {problem && <p className="mt-1.5 text-xs text-primary font-medium">{problem}</p>}
+                    {prevRow && previous && (
+                      <p className="mt-1.5 text-xs text-[var(--ink-secondary)]">
+                        আগের পরীক্ষা ({previous.examName}): {prevRow.absent ? 'অনুপস্থিত' : plain(prevRow.marks)}
+                        {current.absent
+                          ? ' · এবার অনুপস্থিত'
+                          : prevDelta !== null && (
+                              <span
+                                className={`ml-1.5 font-semibold ${
+                                  prevDelta > 0
+                                    ? 'text-status-ok'
+                                    : prevDelta < 0
+                                      ? 'text-status-bad'
+                                      : 'text-muted'
+                                }`}
+                              >
+                                {prevDelta > 0 ? `+${plain(prevDelta)}` : plain(prevDelta)}{' '}
+                                ({prevDelta > 0 ? 'উন্নতি' : prevDelta < 0 ? 'অবনতি' : 'একই'})
+                              </span>
+                            )}
+                      </p>
+                    )}
                     {willFail && (
                       <p className="mt-1.5 text-xs text-muted font-medium">
                         {current.absent ? 'অনুপস্থিত মানে এই বিষয়ে ফেল' : `পাস মার্কসের (${plain(sheet.passMarks)}) নিচে, ফেল ধরা হবে`}
@@ -653,6 +681,39 @@ export default function MarksEntryPage() {
       ? `/api/marks/sheet?examId=${examId}&sectionId=${sectionId}&subjectId=${subjectId}`
       : null,
   )
+
+  // একই শ্রেণি ও সেশনের আগের পরীক্ষা খুঁজি, যাতে নম্বরের অগ্রগতি তুলনা করা যায়
+  const allExams = useQuery('/api/exams')
+  const previousExam = useMemo(() => {
+    const cur = exam.data?.exam
+    const list = allExams.data
+    if (!cur || !list) return null
+    const candidates = list.filter(
+      (ex) => ex.id !== cur.id && ex.classId === cur.classId && ex.sessionId === cur.sessionId,
+    )
+    const earlier = candidates.filter((ex) => {
+      if (cur.startDate && ex.startDate) {
+        return ex.startDate < cur.startDate || (ex.startDate === cur.startDate && ex.id < cur.id)
+      }
+      return ex.id < cur.id
+    })
+    earlier.sort((a, b) => (b.startDate || '').localeCompare(a.startDate || '') || b.id - a.id)
+    return earlier[0] || null
+  }, [exam.data, allExams.data])
+
+  const prevSheet = useQuery(
+    previousExam && sectionId && subjectId
+      ? `/api/marks/sheet?examId=${previousExam.id}&sectionId=${sectionId}&subjectId=${subjectId}`
+      : null,
+  )
+  const previousInfo = useMemo(() => {
+    if (!previousExam || !prevSheet.data) return null
+    const rows = {}
+    for (const row of prevSheet.data.rows ?? []) {
+      rows[row.enrollmentId] = row
+    }
+    return { examName: previousExam.name, rows }
+  }, [previousExam, prevSheet.data])
 
   function pickSection(nextSection) {
     setSavedNotice('')
@@ -760,6 +821,7 @@ export default function MarksEntryPage() {
               onSaved={saved}
               onReload={sheet.reload}
               isAdmin={isAdmin}
+              previous={previousInfo}
             />
           )}
         </LoadState>
