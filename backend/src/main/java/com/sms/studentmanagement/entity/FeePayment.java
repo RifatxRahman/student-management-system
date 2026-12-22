@@ -53,4 +53,18 @@ public class FeePayment extends BaseEntity {
 
     @Column(length = 255)
     private String notes;
+
+    // রসিদ বাতিল/রিফান্ড হলে এই তিনটি ঘর ভরে; তখন এটি আদায় হিসাবে গোনা হয় না
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
+
+    @Column(name = "cancelled_by", length = 100)
+    private String cancelledBy;
+
+    @Column(name = "cancel_reason", length = 255)
+    private String cancelReason;
+
+    public boolean isCancelled() {
+        return cancelledAt != null;
+    }
 }

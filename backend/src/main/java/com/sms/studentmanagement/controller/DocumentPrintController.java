@@ -8,11 +8,15 @@ import com.sms.studentmanagement.dto.DocumentPrintDtos.IdCardBundleResponse;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.MarksheetBundleResponse;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.ResultSummaryResponse;
 import com.sms.studentmanagement.dto.DocumentPrintDtos.TeacherMonthlyReportResponse;
+import com.sms.studentmanagement.dto.FeeCollectionDtos.DueListSmsRequest;
+import com.sms.studentmanagement.dto.FeeCollectionDtos.DueListSmsResponse;
 import com.sms.studentmanagement.entity.DocumentType;
 import com.sms.studentmanagement.entity.ExamType;
 import com.sms.studentmanagement.security.Actor;
 import com.sms.studentmanagement.service.DocumentPrintService;
+import com.sms.studentmanagement.service.DueListSmsService;
 import com.sms.studentmanagement.service.StudentPhotoService;
+import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
@@ -21,6 +25,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -32,6 +38,7 @@ public class DocumentPrintController {
 
     private final DocumentPrintService printService;
     private final StudentPhotoService studentPhotoService;
+    private final DueListSmsService dueListSmsService;
 
     @GetMapping("/exams/{examId}/marksheet-bundle")
     public MarksheetBundleResponse marksheetBundle(
@@ -90,6 +97,11 @@ public class DocumentPrintController {
             @RequestParam(required = false) Long institutionId,
             @RequestParam(required = false) Long templateId) {
         return printService.getDueList(sessionId, classId, sectionId, year, onlyWithDue, institutionId, templateId);
+    }
+
+    @PostMapping("/due-list/sms-reminders")
+    public DueListSmsResponse dueListSmsReminders(@Valid @RequestBody DueListSmsRequest request) {
+        return dueListSmsService.sendDueReminders(request);
     }
 
     @GetMapping("/invoices/{invoiceId}/receipt-bundle")

@@ -21,7 +21,7 @@ import {
   TextField,
 } from '../components/ui.jsx'
 import { useQuery } from '../hooks/useQuery.js'
-import { plain } from '../utils/format.js'
+import { formatDate, formatDateTime, plain } from '../utils/format.js'
 
 /** PERF-02: ইনভয়েস তালিকা এক পাতায় কতটি। */
 const INVOICE_PAGE_SIZE = 50
@@ -266,8 +266,32 @@ function LateFineModal({ invoice, onDone, onClose }) {
 }
 
 // ----------------- Modal: Invoice Detail -----------------
-function InvoiceDetailModal({ invoiceId, onClose }) {
-  const { data: inv, loading, error } = useQuery(`/api/invoices/${invoiceId}`)
+function InvoiceDetailModal({ invoiceId, canManage, onClose }) {
+  const { data: inv, loading, error, reload } = useQuery(`/api/invoices/${invoiceId}`)
+  const [cancelError, setCancelError] = useState('')
+  const [cancellingId, setCancellingId] = useState(null)
+
+  // রসিদ বাতিল/রিফান্ড: কারণ নিয়ে backend-এ পাঠাই, তারপর ইনভয়েস আবার লোড করি
+  async function handleCancelPayment(p) {
+    const reason = window.prompt(
+      `${p.receiptNumber} রসিদটি বাতিল/রিফান্ড করবেন? কারণ লিখুন:`,
+      'ভুল রসিদ / রিফান্ড',
+    )
+    if (!reason || !reason.trim()) return
+    setCancelError('')
+    setCancellingId(p.paymentId)
+    try {
+      await api(`/api/fee-payments/${p.paymentId}/cancel`, {
+        method: 'POST',
+        body: { reason: reason.trim() },
+      })
+      reload()
+    } catch (err) {
+      setCancelError(err.message)
+    } finally {
+      setCancellingId(null)
+    }
+  }
 
   return (
     <Modal title="ইনভয়েস ও রসিদ বিবরণী" onClose={onClose}>
@@ -353,24 +377,51 @@ function InvoiceDetailModal({ invoiceId, onClose }) {
             </div>
 
             {/* Payment Receipts History */}
+            {cancelError && <Alert>{cancelError}</Alert>}
             {inv.payments && inv.payments.length > 0 && (
               <div>
                 <h5 className="font-semibold text-[var(--ink-primary)] mb-2">পরিশোধের ইতিহাস ({inv.payments.length})</h5>
                 <div className="space-y-2">
-                  {inv.payments.map((p) => (
-                    <div key={p.paymentId} className="flex justify-between items-center rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-2.5 text-xs">
-                      <div>
-                        <p className="font-semibold text-[var(--ink-primary)]">
-                          ৳ {plain(p.amount)} ({p.paymentMethodBangla})
-                        </p>
-                        <p className="text-[var(--ink-secondary)] font-mono">রসিদ: {p.receiptNumber}</p>
+                  {inv.payments.map((p) => {
+                    const cancelled = Boolean(p.cancelledAt)
+                    return (
+                      <div
+                        key={p.paymentId}
+                        className={`flex flex-wrap justify-between items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] p-2.5 text-xs ${cancelled ? 'opacity-70' : ''}`}
+                      >
+                        <div>
+                          <p className="font-semibold text-[var(--ink-primary)] flex flex-wrap items-center gap-1.5">
+                            ৳ {plain(p.amount)} ({p.paymentMethodBangla})
+                            {cancelled && <Badge tone="gray">বাতিল / রিফান্ড</Badge>}
+                          </p>
+                          <p className="text-[var(--ink-secondary)] font-mono">রসিদ: {p.receiptNumber}</p>
+                          {cancelled && (
+                            <p className="mt-1 text-[11px] text-[var(--ink-secondary)]">
+                              বাতিল: {formatDateTime(p.cancelledAt)}
+                              {p.cancelledBy ? ` — ${p.cancelledBy}` : ''}
+                              {p.cancelReason ? ` | কারণ: ${p.cancelReason}` : ''}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2 text-right text-[var(--ink-secondary)]">
+                          <div>
+                            <p>{new Date(p.paymentDate).toLocaleDateString('bn-BD')}</p>
+                            <p>আদায়কারী: {p.collectedBy}</p>
+                          </div>
+                          {canManage && !cancelled && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              disabled={cancellingId === p.paymentId}
+                              onClick={() => handleCancelPayment(p)}
+                            >
+                              {cancellingId === p.paymentId ? 'বাতিল হচ্ছে...' : 'বাতিল / রিফান্ড'}
+                            </Button>
+                          )}
+                        </div>
                       </div>
-                      <div className="text-right text-[var(--ink-secondary)]">
-                        <p>{new Date(p.paymentDate).toLocaleDateString('bn-BD')}</p>
-                        <p>আদায়কারী: {p.collectedBy}</p>
-                      </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               </div>
             )}
@@ -512,7 +563,7 @@ export default function FeeCollectionPage() {
   const navigate = useNavigate()
   const canManage = ['ADMIN', 'ACCOUNTANT', 'STAFF'].includes(user.role)
 
-  const [activeTab, setActiveTab] = useState('invoices') // 'invoices' | 'bulk' | 'waivers'
+  const [activeTab, setActiveTab] = useState('invoices') // 'invoices' | 'summary' | 'bulk' | 'waivers'
 
   // Master Data
   const { data: sessions } = useQuery('/api/lookups/sessions')
@@ -545,6 +596,11 @@ export default function FeeCollectionPage() {
     `/api/fee-waivers?page=${waiverPage}&size=${WAIVER_PAGE_SIZE}`,
   )
   const waiverItems = waivers?.items ?? []
+  const summary = useQuery('/api/fee-payments/summary')
+  const cancelled = useQuery('/api/fee-payments/cancelled')
+  const summaryData = summary.data
+  const dailyRows = summaryData?.dailyRows ?? []
+  const dueAges = summaryData?.dueAges
 
   // Modals state
   const [payModal, setPayModal] = useState({ open: false, invoice: null })
@@ -636,6 +692,9 @@ export default function FeeCollectionPage() {
         subtitle="মাসিক ও সাময়িক ইনভয়েস তৈরি, ফি আদায়, রশিদ প্রিন্ট এবং ওয়েভার পলিসি"
         action={
           <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setActiveTab('summary')}>
+              আজকের / মাসের আদায়
+            </Button>
             <Button variant="secondary" onClick={() => navigate('/documents/due-list')}>
               ১২ মাসের বকেয়া তালিকা (Due List)
             </Button>
@@ -665,6 +724,17 @@ export default function FeeCollectionPage() {
           }`}
         >
           ইনভয়েস ও ফি আদায় ({invoiceTotal})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('summary')}
+          className={`border-b-2 px-5 py-2.5 text-sm font-semibold transition ${
+            activeTab === 'summary'
+              ? 'border-primary text-primary'
+              : 'border-transparent text-muted hover:border-hairline hover:text-primary'
+          }`}
+        >
+          আদায় সারসংক্ষেপ ও বকেয়ার বয়স
         </button>
         <button
           type="button"
@@ -906,6 +976,118 @@ export default function FeeCollectionPage() {
         </div>
       )}
 
+      {/* TAB: Collection Summary, Due Aging & Cancelled Receipts */}
+      {activeTab === 'summary' && (
+        <div className="space-y-6">
+          <LoadState loading={summary.loading} error={summary.error}>
+            {summaryData && (
+              <>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <Card className="p-4">
+                    <p className="text-xs font-semibold text-muted">আজকের আদায় (সব শ্রেণি)</p>
+                    <p className="mt-1 text-2xl font-bold text-primary font-display tabular-nums">
+                      ৳ {plain(summaryData.todayAmount)}
+                    </p>
+                    <p className="mt-1 text-xs text-muted">
+                      {summaryData.today} · <span className="num">{summaryData.todayCount}</span> টি রসিদ
+                    </p>
+                  </Card>
+                  <Card className="p-4">
+                    <p className="text-xs font-semibold text-muted">
+                      এই মাসের আদায় ({summaryData.monthLabel})
+                    </p>
+                    <p className="mt-1 text-2xl font-bold text-primary font-display tabular-nums">
+                      ৳ {plain(summaryData.monthAmount)}
+                    </p>
+                    <p className="mt-1 text-xs text-muted">
+                      <span className="num">{summaryData.monthCount}</span> টি রসিদ (বাতিল বাদে)
+                    </p>
+                  </Card>
+                </div>
+
+                {dueAges && (
+                  <Card className="p-4">
+                    <h3 className="font-semibold text-primary">বকেয়ার বয়স (Aging)</h3>
+                    <p className="mt-1 text-xs text-muted">
+                      ইনভয়েসের পরিশোধের শেষ তারিখ (Due Date) পেরোনোর দিন অনুযায়ী সব বকেয়ার ভাগ।
+                    </p>
+                    <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                      {[
+                        { label: 'মেয়াদ শেষ হয়নি', value: dueAges.notDue },
+                        { label: '০–৩০ দিন', value: dueAges.days0to30 },
+                        { label: '৩১–৬০ দিন', value: dueAges.days31to60 },
+                        { label: '৬০+ দিন', value: dueAges.days60plus },
+                        { label: 'মোট বকেয়া', value: dueAges.total },
+                      ].map((item) => (
+                        <div
+                          key={item.label}
+                          className="rounded-xl border border-hairline bg-subtle p-3"
+                        >
+                          <p className="text-[11px] font-semibold text-muted">{item.label}</p>
+                          <p className="mt-1 text-lg font-bold text-primary tabular-nums">
+                            ৳ {plain(item.value ?? 0)}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </Card>
+                )}
+
+                <Card>
+                  <div className="border-b border-hairline px-4 py-3">
+                    <h3 className="font-semibold text-primary">দৈনিক আদায় ({summaryData.monthLabel})</h3>
+                  </div>
+                  {dailyRows.length === 0 ? (
+                    <EmptyState>এই মাসে এখনো কোনো আদায় হয়নি।</EmptyState>
+                  ) : (
+                    <Table headers={['তারিখ', 'রসিদ সংখ্যা', 'আদায়ের টাকা']}>
+                      {dailyRows.map((row) => (
+                        <tr key={row.date}>
+                          <Td>{formatDate(row.date)}</Td>
+                          <Td className="tabular-nums">{row.count}</Td>
+                          <Td className="font-semibold tabular-nums">৳ {plain(row.amount)}</Td>
+                        </tr>
+                      ))}
+                    </Table>
+                  )}
+                </Card>
+              </>
+            )}
+          </LoadState>
+
+          <Card>
+            <div className="border-b border-hairline px-4 py-3">
+              <h3 className="font-semibold text-primary">বাতিল / রিফান্ড করা রসিদ</h3>
+              <p className="mt-1 text-xs text-muted">
+                ইনভয়েস বিবরণীর পরিশোধের ইতিহাস থেকে রসিদ বাতিল/রিফান্ড করা যায়।
+              </p>
+            </div>
+            <LoadState loading={cancelled.loading} error={cancelled.error}>
+              {(cancelled.data ?? []).length === 0 ? (
+                <EmptyState>কোনো বাতিল বা রিফান্ড করা রসিদ নেই।</EmptyState>
+              ) : (
+                <Table headers={['রসিদ নং', 'শিক্ষার্থী', 'ইনভয়েস', 'টাকা', 'বাতিলের সময়', 'বাতিলকারী', 'কারণ']}>
+                  {(cancelled.data ?? []).map((p) => (
+                    <tr key={p.paymentId}>
+                      <Td className="font-mono text-xs">{p.receiptNumber}</Td>
+                      <Td>
+                        <p className="font-medium text-primary">{p.studentName}</p>
+                        <p className="font-mono text-xs text-muted">{p.studentCode}</p>
+                      </Td>
+                      <Td className="font-mono text-xs">{p.invoiceNumber}</Td>
+                      <Td className="font-semibold tabular-nums">৳ {plain(p.amount)}</Td>
+                      <Td className="text-xs">{formatDateTime(p.cancelledAt)}</Td>
+                      <Td className="text-xs">{p.cancelledBy ?? '—'}</Td>
+                      <Td className="text-xs">{p.cancelReason ?? '—'}</Td>
+                    </tr>
+                  ))}
+                </Table>
+              )}
+            </LoadState>
+          </Card>
+        </div>
+      )}
+
       {/* TAB 2: Bulk Invoice Generator */}
       {activeTab === 'bulk' && (
         <Card className="max-w-2xl p-6">
@@ -1086,7 +1268,13 @@ export default function FeeCollectionPage() {
       {detailModal.open && (
         <InvoiceDetailModal
           invoiceId={detailModal.invoiceId}
-          onClose={() => setDetailModal({ open: false, invoiceId: null })}
+          canManage={canManage}
+          onClose={() => {
+            setDetailModal({ open: false, invoiceId: null })
+            reloadInvoices()
+            summary.reload()
+            cancelled.reload()
+          }}
         />
       )}
 

@@ -1,14 +1,18 @@
 import { useState } from 'react'
+import { api } from '../api/client.js'
 import PrintFrame from '../components/print/PrintFrame.jsx'
 import PrintStudentPhoto from '../components/print/PrintStudentPhoto.jsx'
 import { parseTemplateConfig, useInstitutionAssets } from '../components/print/printUtils.js'
-import { Card, EmptyState, LoadState } from '../components/ui.jsx'
+import { Alert, Button, Card, EmptyState, LoadState, Modal } from '../components/ui.jsx'
 import { useQuery } from '../hooks/useQuery.js'
 import { downloadCsv } from '../utils/csv.js'
 import { bnNumber, plain, toBanglaDigits, todayISO } from '../utils/format.js'
 
 const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const MONTHS_BN = ['জানু', 'ফেব্রু', 'মার্চ', 'এপ্রি', 'মে', 'জুন', 'জুলাই', 'আগ', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে']
+
+const DEFAULT_SMS_MESSAGE =
+  'প্রিয় অভিভাবক, {student_name} ({class_name}, রোল {roll_no})-এর মোট বকেয়া ৳{due_amount}। অনুগ্রহ করে দ্রুত পরিশোধ করুন। — {school_name}'
 
 const DEFAULT_CFG = {
   language: 'BILINGUAL',
@@ -31,6 +35,11 @@ export default function DueListPage() {
   const [onlyWithDue, setOnlyWithDue] = useState(false)
   const [institutionId, setInstitutionId] = useState('')
   const [templateId, setTemplateId] = useState('')
+  const [smsOpen, setSmsOpen] = useState(false)
+  const [smsMessage, setSmsMessage] = useState(DEFAULT_SMS_MESSAGE)
+  const [smsBusy, setSmsBusy] = useState(false)
+  const [smsError, setSmsError] = useState('')
+  const [smsResult, setSmsResult] = useState(null)
 
   const activeSessionId = sessionId || String(sessions.data?.find((s) => s.active)?.id || '')
   const activeClassId = classId || String(classes.data?.find((c) => c.active)?.id || '')
@@ -64,6 +73,34 @@ export default function DueListPage() {
   const rows = report.data?.rows ?? []
   const monthlyTotals = report.data?.monthlyTotals ?? []
   const hasOtherDue = rows.some((r) => Number(r.otherDue || 0) > 0)
+  const dueRows = rows.filter((r) => Number(r.totalDue || 0) > 0)
+
+  async function handleSendSms() {
+    if (!smsMessage.trim()) {
+      setSmsError('এসএমএস-এর লেখা দিন')
+      return
+    }
+    setSmsBusy(true)
+    setSmsError('')
+    setSmsResult(null)
+    try {
+      const result = await api('/api/documents/due-list/sms-reminders', {
+        method: 'POST',
+        body: {
+          sessionId: Number(activeSessionId),
+          classId: Number(activeClassId),
+          sectionId: sectionId ? Number(sectionId) : null,
+          year: year.trim() || null,
+          message: smsMessage.trim(),
+        },
+      })
+      setSmsResult(result)
+    } catch (err) {
+      setSmsError(err.message || 'SMS পাঠাতে সমস্যা হয়েছে')
+    } finally {
+      setSmsBusy(false)
+    }
+  }
 
   // পর্দার তালিকাই CSV-তে নামাই: একই কলাম, একই ফিল্টার, শেষে সর্বমোট
   function handleExportCsv() {
@@ -216,10 +253,24 @@ export default function DueListPage() {
       >
         CSV ডাউনলোড
       </button>
+
+      <button
+        type="button"
+        onClick={() => {
+          setSmsOpen(true)
+          setSmsError('')
+          setSmsResult(null)
+        }}
+        disabled={dueRows.length === 0}
+        className="rounded-lg border border-hairline bg-surface px-3 py-1.5 font-medium text-primary transition hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        বকেয়া SMS রিমাইন্ডার ({dueRows.length} জন)
+      </button>
     </div>
   )
 
   return (
+    <>
     <PrintFrame
       title="১২ মাসের বকেয়া তালিকা (Jan–Dec Due List)"
       orientation="landscape"
@@ -353,5 +404,52 @@ export default function DueListPage() {
         </LoadState>
       </div>
     </PrintFrame>
+
+      {smsOpen && (
+        <Modal title="বকেয়া ফি SMS রিমাইন্ডার" onClose={() => setSmsOpen(false)}>
+          <div className="space-y-4">
+            <Alert type="info">
+              বকেয়া আছে এমন {dueRows.length} জন শিক্ষার্থীর অভিভাবককে SMS যাবে। লেখায় এগুলো বসাতে পারেন:{' '}
+              <span className="font-mono text-xs">
+                {'{student_name}'} {'{class_name}'} {'{section_name}'} {'{roll_no}'} {'{due_amount}'}{' '}
+                {'{school_name}'} {'{date}'}
+              </span>
+            </Alert>
+            {smsError && <Alert>{smsError}</Alert>}
+            {smsResult && (
+              <Alert type="success">
+                মোট {smsResult.total} জনের মধ্যে পাঠানো হয়েছে {smsResult.sent} টি, ব্যর্থ {smsResult.failed} টি,
+                ফোন বা অভিভাবক না থাকায় বাদ {smsResult.skipped} টি।
+                {smsResult.demo ? ' (ডেমো মোড: আসল SMS পাঠানো হয়নি, শুধু লগ হয়েছে।)' : ''}
+              </Alert>
+            )}
+            <div>
+              <label htmlFor="due-sms-message" className="mb-1.5 block text-[13px] font-semibold text-primary">
+                এসএমএস-এর লেখা
+              </label>
+              <textarea
+                id="due-sms-message"
+                rows={5}
+                maxLength={500}
+                value={smsMessage}
+                onChange={(event) => setSmsMessage(event.target.value)}
+                className="w-full rounded-[7px] border border-hairline bg-surface px-3 py-2 text-sm text-primary outline-none focus:border-[var(--accent)] focus-ring"
+              />
+              <p className="mt-1 text-xs text-muted">
+                {smsMessage.length}/৫০০ অক্ষর — প্রতিটি শিক্ষার্থীর নাম, শ্রেণি ও বকেয়া বসে আলাদা বার্তা হবে।
+              </p>
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setSmsOpen(false)} disabled={smsBusy}>
+                বন্ধ করুন
+              </Button>
+              <Button onClick={handleSendSms} disabled={smsBusy || dueRows.length === 0}>
+                {smsBusy ? 'পাঠানো হচ্ছে...' : 'SMS পাঠান'}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </>
   )
 }

@@ -3,7 +3,9 @@ package com.sms.studentmanagement.controller;
 import com.sms.studentmanagement.dto.FeeCollectionDtos.ApplyFineRequest;
 import com.sms.studentmanagement.dto.FeeCollectionDtos.BulkInvoiceRequest;
 import com.sms.studentmanagement.dto.FeeCollectionDtos.BulkInvoiceResponse;
+import com.sms.studentmanagement.dto.FeeCollectionDtos.CancelPaymentRequest;
 import com.sms.studentmanagement.dto.FeeCollectionDtos.CustomInvoiceRequest;
+import com.sms.studentmanagement.dto.FeeCollectionDtos.FeeCollectionSummaryResponse;
 import com.sms.studentmanagement.dto.FeeCollectionDtos.InvoiceResponse;
 import com.sms.studentmanagement.dto.FeeCollectionDtos.PaymentCollectionRequest;
 import com.sms.studentmanagement.dto.FeeCollectionDtos.PaymentReceiptResponse;
@@ -131,8 +133,27 @@ public class FeeCollectionController {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.collectPayment(request, username));
     }
 
+    @GetMapping("/fee-payments/summary")
+    public FeeCollectionSummaryResponse collectionSummary() {
+        return service.getCollectionSummary();
+    }
+
+    @GetMapping("/fee-payments/cancelled")
+    public List<PaymentReceiptResponse> cancelledPayments() {
+        return service.listCancelledPayments();
+    }
+
     @GetMapping("/fee-payments/{id}/receipt")
     public PaymentReceiptResponse getPaymentReceipt(@PathVariable Long id) {
         return service.getPaymentReceipt(id);
+    }
+
+    @PostMapping("/fee-payments/{id}/cancel")
+    public PaymentReceiptResponse cancelPayment(
+            @PathVariable Long id,
+            @Valid @RequestBody CancelPaymentRequest request,
+            Authentication authentication) {
+        String username = authentication != null ? authentication.getName() : "ADMIN";
+        return service.cancelPayment(id, request.reason(), username);
     }
 }

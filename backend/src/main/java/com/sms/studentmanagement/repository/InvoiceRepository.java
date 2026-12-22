@@ -119,4 +119,8 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
         GROUP BY i.student.id
     """)
     List<Object[]> sumUnpaidDuesByStudentIds(@Param("studentIds") List<Long> studentIds);
+
+    // বকেয়ার বয়স (aging) হিসাবের জন্য: বাতিল নয় ও বকেয়া আছে এমন সব ইনভয়েস
+    @Query("SELECT i FROM Invoice i WHERE i.status != com.sms.studentmanagement.entity.InvoiceStatus.CANCELLED AND i.dueAmount > 0")
+    List<Invoice> findUnpaidForAging();
 }

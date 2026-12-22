@@ -142,7 +142,10 @@ public final class FeeCollectionDtos {
             BigDecimal invoicePaidAmountTotal,
             BigDecimal remainingDueAmount,
             InvoiceStatus invoiceStatus,
-            String invoiceStatusBangla
+            String invoiceStatusBangla,
+            Instant cancelledAt,
+            String cancelledBy,
+            String cancelReason
     ) {
         public static PaymentReceiptResponse from(FeePayment p) {
             return from(p, s -> s);
@@ -173,7 +176,10 @@ public final class FeeCollectionDtos {
                     inv.getPaidAmount(),
                     inv.getDueAmount(),
                     inv.getStatus(),
-                    inv.getStatus().getBanglaLabel()
+                    inv.getStatus().getBanglaLabel(),
+                    p.getCancelledAt(),
+                    p.getCancelledBy() != null ? actorName.apply(p.getCancelledBy()) : null,
+                    p.getCancelReason()
             );
         }
     }
@@ -283,5 +289,52 @@ public final class FeeCollectionDtos {
             @DecimalMin(value = "0.00", message = "ফাইন ঋণাত্মক হতে পারে না")
             BigDecimal fineAmount,
             String reason
+    ) {}
+
+    // ==================== Payment Cancel / Refund ====================
+
+    public record CancelPaymentRequest(
+            @NotBlank(message = "বাতিল বা রিফান্ডের কারণ আবশ্যক") String reason
+    ) {}
+
+    // ==================== Collection Summary & Due Aging ====================
+
+    public record DailyCollectionRow(LocalDate date, long count, BigDecimal amount) {}
+
+    public record DueAgeBuckets(
+            BigDecimal notDue,
+            BigDecimal days0to30,
+            BigDecimal days31to60,
+            BigDecimal days60plus,
+            BigDecimal total
+    ) {}
+
+    public record FeeCollectionSummaryResponse(
+            LocalDate today,
+            BigDecimal todayAmount,
+            long todayCount,
+            String monthLabel,
+            BigDecimal monthAmount,
+            long monthCount,
+            List<DailyCollectionRow> dailyRows,
+            DueAgeBuckets dueAges
+    ) {}
+
+    // ==================== Due List SMS Reminder ====================
+
+    public record DueListSmsRequest(
+            @NotNull(message = "সেশন আবশ্যক") Long sessionId,
+            @NotNull(message = "শ্রেণি আবশ্যক") Long classId,
+            Long sectionId,
+            String year,
+            @NotBlank(message = "এসএমএস-এর লেখা আবশ্যক") String message
+    ) {}
+
+    public record DueListSmsResponse(
+            int total,
+            int sent,
+            int failed,
+            int skipped,
+            boolean demo
     ) {}
 }

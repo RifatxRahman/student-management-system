@@ -248,7 +248,7 @@ public class AccountsService {
         } else {
             totalIncome = totalIncome.setScale(2, RoundingMode.HALF_UP);
         }
-        long incomeTxnCount = paymentRepository.countByPaymentDateBetween(startInstant, endInstant);
+        long incomeTxnCount = paymentRepository.countByPaymentDateBetweenAndCancelledAtIsNull(startInstant, endInstant);
 
         // ২. মোট ব্যয় (পরিচালন খরচ)
         BigDecimal totalExpense = expenseRepository.sumExpenseBetween(start, end);

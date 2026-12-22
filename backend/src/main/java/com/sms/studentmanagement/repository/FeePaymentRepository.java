@@ -36,17 +36,27 @@ public interface FeePaymentRepository extends JpaRepository<FeePayment, Long> {
     @Query("SELECT p FROM FeePayment p JOIN FETCH p.invoice i JOIN FETCH i.student JOIN FETCH i.schoolClass WHERE p.paymentDate BETWEEN :start AND :end ORDER BY p.paymentDate DESC")
     List<FeePayment> findByPaymentDateRange(@Param("start") Instant start, @Param("end") Instant end);
 
-    @Query("SELECT COALESCE(SUM(p.amount), 0) FROM FeePayment p WHERE p.paymentDate BETWEEN :start AND :end")
+    // বাতিলকৃত রসিদ বাদ দিয়ে তারিখের সীমার আদায় (সারসংক্ষেপের জন্য)
+    @Query("SELECT p FROM FeePayment p WHERE p.cancelledAt IS NULL AND p.paymentDate BETWEEN :start AND :end ORDER BY p.paymentDate ASC")
+    List<FeePayment> findActiveByPaymentDateRange(@Param("start") Instant start, @Param("end") Instant end);
+
+    @Query("SELECT p FROM FeePayment p JOIN FETCH p.invoice i JOIN FETCH i.student JOIN FETCH i.schoolClass JOIN FETCH i.section WHERE p.cancelledAt IS NOT NULL ORDER BY p.cancelledAt DESC")
+    List<FeePayment> findCancelledWithDetails();
+
+    @Query("SELECT COALESCE(SUM(p.amount), 0) FROM FeePayment p WHERE p.cancelledAt IS NULL AND p.paymentDate BETWEEN :start AND :end")
     java.math.BigDecimal sumIncomeBetween(@Param("start") Instant start, @Param("end") Instant end);
 
     @Query("""
         SELECT p.paymentMethod, COALESCE(SUM(p.amount), 0)
         FROM FeePayment p
-        WHERE p.paymentDate BETWEEN :start AND :end
+        WHERE p.cancelledAt IS NULL AND p.paymentDate BETWEEN :start AND :end
         GROUP BY p.paymentMethod
         ORDER BY SUM(p.amount) DESC
     """)
     List<Object[]> sumIncomeByMethod(@Param("start") Instant start, @Param("end") Instant end);
 
-    long countByPaymentDateBetween(Instant start, Instant end);
+    long countByPaymentDateBetweenAndCancelledAtIsNull(Instant start, Instant end);
+
+    @Query("SELECT COUNT(p) FROM FeePayment p WHERE p.cancelledAt IS NULL AND p.paymentDate BETWEEN :start AND :end")
+    long countActiveByPaymentDateBetween(@Param("start") Instant start, @Param("end") Instant end);
 }

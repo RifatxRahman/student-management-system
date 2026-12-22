@@ -5,6 +5,9 @@ import com.sms.studentmanagement.dto.FeeCollectionDtos.BulkInvoiceRequest;
 import com.sms.studentmanagement.dto.FeeCollectionDtos.BulkInvoiceResponse;
 import com.sms.studentmanagement.dto.FeeCollectionDtos.CustomInvoiceItemRequest;
 import com.sms.studentmanagement.dto.FeeCollectionDtos.CustomInvoiceRequest;
+import com.sms.studentmanagement.dto.FeeCollectionDtos.DailyCollectionRow;
+import com.sms.studentmanagement.dto.FeeCollectionDtos.DueAgeBuckets;
+import com.sms.studentmanagement.dto.FeeCollectionDtos.FeeCollectionSummaryResponse;
 import com.sms.studentmanagement.dto.FeeCollectionDtos.InvoiceResponse;
 import com.sms.studentmanagement.dto.FeeCollectionDtos.PaymentCollectionRequest;
 import com.sms.studentmanagement.dto.FeeCollectionDtos.PaymentReceiptResponse;
@@ -42,10 +45,15 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -534,5 +542,130 @@ public class FeeCollectionService {
                         + ", student=" + studentId + ", status=" + status + ", month=" + billingMonth);
         // ARC-01: Excel বানানোর কাজ InvoiceExcelExporter-এ
         return InvoiceExcelExporter.toExcel(list);
+    }
+
+    // ==================== 7. Payment Cancel / Refund ====================
+
+    /**
+     * একটি রসিদ বাতিল/রিফান্ড করা হয়। রসিদ মুছি না—বাতিলের তথ্য রেখে দিই, আর
+     * ইনভয়েসের পরিশোধিত/বকেয়া আগের অবস্থায় ফিরিয়ে আনি।
+     */
+    @Transactional
+    public PaymentReceiptResponse cancelPayment(Long paymentId, String reason, String currentUsername) {
+        FeePayment payment = paymentRepository.findByIdWithDetails(paymentId)
+                .orElseThrow(() -> new NotFoundException("পেমেন্ট রসিদ পাওয়া যায়নি: " + paymentId));
+        if (payment.isCancelled()) {
+            throw new ApiException(HttpStatus.CONFLICT, "এই রসিদ আগেই বাতিল করা হয়েছে।");
+        }
+        Invoice invoice = invoiceRepository.lockById(payment.getInvoice().getId())
+                .orElseThrow(() -> new NotFoundException("ইনভয়েস পাওয়া যায়নি: " + payment.getInvoice().getId()));
+        if (invoice.getStatus() == InvoiceStatus.CANCELLED) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "বাতিলকৃত ইনভয়েসের রসিদ বাতিল করা যায় না।");
+        }
+
+        BigDecimal amount = payment.getAmount();
+        BigDecimal updatedPaid = invoice.getPaidAmount().subtract(amount);
+        if (updatedPaid.signum() < 0) {
+            updatedPaid = BigDecimal.ZERO;
+        }
+        updatedPaid = updatedPaid.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal updatedDue = invoice.getNetAmount().subtract(updatedPaid).setScale(2, RoundingMode.HALF_UP);
+
+        invoice.setPaidAmount(updatedPaid);
+        invoice.setDueAmount(updatedDue);
+        if (updatedDue.signum() <= 0) {
+            invoice.setStatus(InvoiceStatus.PAID);
+        } else if (updatedPaid.signum() <= 0) {
+            invoice.setStatus(InvoiceStatus.UNPAID);
+        } else {
+            invoice.setStatus(InvoiceStatus.PARTIAL);
+        }
+        invoiceRepository.save(invoice);
+
+        payment.setCancelledAt(Instant.now());
+        payment.setCancelledBy(actorNameResolver.resolve(currentUsername != null ? currentUsername : "ADMIN"));
+        payment.setCancelReason(reason != null ? reason.trim() : null);
+        FeePayment saved = paymentRepository.save(payment);
+
+        auditService.log("FEE_PAYMENT_CANCELLED", "FEE_PAYMENT", saved.getId(),
+                invoice.getStudent().getFullName() + " (" + invoice.getStudent().getStudentCode() + ")"
+                        + " | রসিদ নং: " + saved.getReceiptNumber() + " | ৳" + amount
+                        + " | কারণ: " + saved.getCancelReason());
+        return PaymentReceiptResponse.from(saved, actorNameResolver::resolve);
+    }
+
+    @Transactional(readOnly = true)
+    public List<PaymentReceiptResponse> listCancelledPayments() {
+        List<FeePayment> list = paymentRepository.findCancelledWithDetails();
+        List<PaymentReceiptResponse> responses = new ArrayList<>();
+        for (int i = 0; i < list.size(); i++) {
+            responses.add(PaymentReceiptResponse.from(list.get(i), actorNameResolver::resolve));
+        }
+        return responses;
+    }
+
+    // ==================== 8. Collection Summary & Due Aging ====================
+
+    /** আজ ও চলতি মাসের আদায় (বাতিল বাদে) এবং বকেয়ার বয়সের ভাগ একসঙ্গে দেয়। */
+    @Transactional(readOnly = true)
+    public FeeCollectionSummaryResponse getCollectionSummary() {
+        ZoneId dhaka = ZoneId.of("Asia/Dhaka");
+        LocalDate today = LocalDate.now(dhaka);
+        LocalDate monthStart = today.withDayOfMonth(1);
+        Instant monthStartInstant = monthStart.atStartOfDay(dhaka).toInstant();
+        Instant monthEndInstant = monthStart.plusMonths(1).atStartOfDay(dhaka).toInstant();
+
+        List<FeePayment> payments = paymentRepository.findActiveByPaymentDateRange(monthStartInstant, monthEndInstant);
+        Map<LocalDate, BigDecimal> amountByDay = new TreeMap<>();
+        Map<LocalDate, Long> countByDay = new HashMap<>();
+        BigDecimal monthAmount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        for (int i = 0; i < payments.size(); i++) {
+            FeePayment p = payments.get(i);
+            LocalDate day = p.getPaymentDate().atZone(dhaka).toLocalDate();
+            amountByDay.merge(day, p.getAmount(), BigDecimal::add);
+            countByDay.merge(day, 1L, Long::sum);
+            monthAmount = monthAmount.add(p.getAmount());
+        }
+
+        List<DailyCollectionRow> dailyRows = new ArrayList<>();
+        for (Map.Entry<LocalDate, BigDecimal> entry : amountByDay.entrySet()) {
+            dailyRows.add(new DailyCollectionRow(
+                    entry.getKey(), countByDay.getOrDefault(entry.getKey(), 0L), entry.getValue()));
+        }
+
+        BigDecimal todayAmount = amountByDay.getOrDefault(today, BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
+        long todayCount = countByDay.getOrDefault(today, 0L);
+
+        BigDecimal notDue = BigDecimal.ZERO;
+        BigDecimal days0to30 = BigDecimal.ZERO;
+        BigDecimal days31to60 = BigDecimal.ZERO;
+        BigDecimal days60plus = BigDecimal.ZERO;
+        List<Invoice> unpaid = invoiceRepository.findUnpaidForAging();
+        for (int i = 0; i < unpaid.size(); i++) {
+            Invoice inv = unpaid.get(i);
+            BigDecimal due = inv.getDueAmount();
+            long daysPastDue = ChronoUnit.DAYS.between(inv.getDueDate(), today);
+            if (daysPastDue < 0) {
+                notDue = notDue.add(due);
+            } else if (daysPastDue <= 30) {
+                days0to30 = days0to30.add(due);
+            } else if (daysPastDue <= 60) {
+                days31to60 = days31to60.add(due);
+            } else {
+                days60plus = days60plus.add(due);
+            }
+        }
+        BigDecimal agingTotal = notDue.add(days0to30).add(days31to60).add(days60plus);
+        DueAgeBuckets buckets = new DueAgeBuckets(notDue, days0to30, days31to60, days60plus, agingTotal);
+
+        return new FeeCollectionSummaryResponse(
+                today,
+                todayAmount,
+                todayCount,
+                today.format(DateTimeFormatter.ofPattern("yyyy-MM")),
+                monthAmount.setScale(2, RoundingMode.HALF_UP),
+                payments.size(),
+                dailyRows,
+                buckets);
     }
 }

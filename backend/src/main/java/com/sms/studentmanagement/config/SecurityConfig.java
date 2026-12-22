@@ -111,7 +111,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/documents/exams/*/admit-bundle").hasRole("ADMIN")
                         .requestMatchers("/api/documents/students/*/photo")
                         .hasAnyRole("ADMIN", "TEACHER", "STAFF", "ACCOUNTANT")
-                        .requestMatchers("/api/documents/due-list", "/api/documents/invoices/*/receipt-bundle")
+                        .requestMatchers("/api/documents/due-list", "/api/documents/due-list/sms-reminders",
+                                "/api/documents/invoices/*/receipt-bundle")
                         .hasAnyRole("ADMIN", "ACCOUNTANT", "STAFF")
                         .requestMatchers("/api/documents/id-cards")
                         .hasAnyRole("ADMIN", "TEACHER", "STAFF")
