@@ -307,6 +307,17 @@ public final class PeopleDtos {
             StudentResponse student, List<GuardianLink> guardians, List<EnrollmentResponse> enrollments) {
     }
 
+    // ---------- শিক্ষার্থীর পোর্টাল অ্যাকাউন্ট ----------
+    public record StudentPortalInfo(Long userId, String username, String status) {
+    }
+
+    public record StudentPortalAccountRequest(@Size(max = 50) String username) {
+    }
+
+    public record StudentPortalCredentialsResponse(
+            Long userId, String username, String revealToken, long expiresInSeconds, String status) {
+    }
+
     // ---------- ভর্তি (Enrollment) ----------
     public record EnrollRequest(
             @NotNull Long sessionId,

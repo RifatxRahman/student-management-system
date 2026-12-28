@@ -4,6 +4,7 @@ const ROLE_LABELS = {
   ACCOUNTANT: 'হিসাবরক্ষক',
   STAFF: 'অফিস সহকারী',
   GUARDIAN: 'অভিভাবক',
+  STUDENT: 'শিক্ষার্থী',
 }
 
 export function roleLabel(role) {

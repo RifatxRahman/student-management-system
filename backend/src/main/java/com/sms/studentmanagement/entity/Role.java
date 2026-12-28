@@ -10,7 +10,8 @@ public enum Role {
     TEACHER("শিক্ষক"),
     ACCOUNTANT("হিসাবরক্ষক"),
     STAFF("অফিস সহকারী"),
-    GUARDIAN("অভিভাবক");
+    GUARDIAN("অভিভাবক"),
+    STUDENT("শিক্ষার্থী");
 
     private final String banglaLabel;
 }

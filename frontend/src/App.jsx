@@ -16,6 +16,7 @@ const ClassesPage = lazy(() => import('./pages/ClassesPage.jsx'))
 const DeletedStudentsPage = lazy(() => import('./pages/DeletedStudentsPage.jsx'))
 const ExamDetailPage = lazy(() => import('./pages/ExamDetailPage.jsx'))
 const ExamsPage = lazy(() => import('./pages/ExamsPage.jsx'))
+const ExamRoutinePage = lazy(() => import('./pages/ExamRoutinePage.jsx'))
 const GradeScalePage = lazy(() => import('./pages/GradeScalePage.jsx'))
 const GuardianDetailPage = lazy(() => import('./pages/GuardianDetailPage.jsx'))
 const GuardiansPage = lazy(() => import('./pages/GuardiansPage.jsx'))
@@ -287,6 +288,14 @@ export default function App() {
           element={
             <Only roles={ATTENDANCE_ROLES}>
               <ExamsPage />
+            </Only>
+          }
+        />
+        <Route
+          path="exam-routine"
+          element={
+            <Only roles={ATTENDANCE_ROLES}>
+              <ExamRoutinePage />
             </Only>
           }
         />

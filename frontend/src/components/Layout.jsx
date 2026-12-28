@@ -6,7 +6,7 @@ import { Alert, Button, Modal, TextField } from './ui.jsx'
 import Sidebar from './Sidebar.jsx'
 
 // যেসব ভূমিকার মোবাইল নম্বর users টেবিলেই থাকে (শিক্ষক/অভিভাবকের নম্বর তাঁদের প্রোফাইলে থাকে)
-const PHONE_BANNER_ROLES = ['ADMIN', 'ACCOUNTANT', 'STAFF']
+const PHONE_BANNER_ROLES = ['ADMIN', 'ACCOUNTANT', 'STAFF', 'STUDENT']
 
 function PhoneSetupModal({ onClose }) {
   const { updatePhone } = useAuth()

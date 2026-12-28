@@ -1,10 +1,15 @@
 package com.sms.studentmanagement.service;
 
+import com.sms.studentmanagement.dto.AdminUserDtos.CreatedUserResponse;
+import com.sms.studentmanagement.dto.AdminUserDtos.TemporaryPasswordResponse;
 import com.sms.studentmanagement.dto.PageResponse;
 import com.sms.studentmanagement.dto.PeopleDtos.EnrollmentResponse;
 import com.sms.studentmanagement.dto.PeopleDtos.GuardianLink;
 import com.sms.studentmanagement.dto.PeopleDtos.StudentCreateRequest;
 import com.sms.studentmanagement.dto.PeopleDtos.StudentDetail;
+import com.sms.studentmanagement.dto.PeopleDtos.StudentPortalAccountRequest;
+import com.sms.studentmanagement.dto.PeopleDtos.StudentPortalCredentialsResponse;
+import com.sms.studentmanagement.dto.PeopleDtos.StudentPortalInfo;
 import com.sms.studentmanagement.dto.PeopleDtos.StudentResponse;
 import com.sms.studentmanagement.dto.PeopleDtos.StudentSummary;
 import com.sms.studentmanagement.dto.PeopleDtos.StudentUpdateRequest;
@@ -14,9 +19,12 @@ import com.sms.studentmanagement.entity.EnrollmentStatus;
 import com.sms.studentmanagement.entity.Gender;
 import com.sms.studentmanagement.entity.Guardian;
 import com.sms.studentmanagement.entity.GuardianRelation;
+import com.sms.studentmanagement.entity.Role;
 import com.sms.studentmanagement.entity.Student;
 import com.sms.studentmanagement.entity.StudentGuardian;
 import com.sms.studentmanagement.entity.StudentStatus;
+import com.sms.studentmanagement.entity.User;
+import com.sms.studentmanagement.entity.UserStatus;
 import com.sms.studentmanagement.exception.ApiException;
 import com.sms.studentmanagement.exception.NotFoundException;
 import com.sms.studentmanagement.repository.AcademicSessionRepository;
@@ -24,6 +32,8 @@ import com.sms.studentmanagement.repository.EnrollmentRepository;
 import com.sms.studentmanagement.repository.GuardianRepository;
 import com.sms.studentmanagement.repository.StudentGuardianRepository;
 import com.sms.studentmanagement.repository.StudentRepository;
+import com.sms.studentmanagement.repository.UserRepository;
+import com.sms.studentmanagement.dto.UserResponse;
 import com.sms.studentmanagement.util.Changes;
 import com.sms.studentmanagement.util.DhakaTime;
 import com.sms.studentmanagement.util.PhoneNumbers;
@@ -53,6 +63,8 @@ public class StudentService {
     private final AcademicSessionRepository sessionRepository;
     private final StudentCodeGenerator codeGenerator;
     private final AuditService auditService;
+    private final UserRepository userRepository;
+    private final AdminUserService adminUserService;
 
     // ---------- খোঁজা ----------
     @Transactional(readOnly = true)
@@ -359,6 +371,82 @@ public class StudentService {
 
         auditService.log("PRIMARY_GUARDIAN_CHANGED", "STUDENT", studentId, "অভিভাবক নম্বর " + guardianId);
         return toDetail(student);
+    }
+
+    // ---------- শিক্ষার্থীর পোর্টাল অ্যাকাউন্ট ----------
+    @Transactional(readOnly = true)
+    public StudentPortalInfo getPortalAccount(Long studentId) {
+        User user = find(studentId).getUser();
+        return user == null
+                ? new StudentPortalInfo(null, null, null)
+                : new StudentPortalInfo(user.getId(), user.getUsername(), user.getStatus().name());
+    }
+
+    @Transactional
+    public StudentPortalCredentialsResponse createPortalAccount(Long studentId, StudentPortalAccountRequest request) {
+        Student student = find(studentId);
+        if (student.getUser() != null) {
+            throw new ApiException(HttpStatus.CONFLICT, "এই শিক্ষার্থীর পোর্টাল অ্যাকাউন্ট আগে থেকেই আছে");
+        }
+        String username = (request != null && request.username() != null && !request.username().isBlank())
+                ? request.username().trim()
+                : (student.getStudentCode() == null ? null : student.getStudentCode().trim());
+        if (username == null || username.isBlank()) {
+            throw bad("পোর্টাল ইউজারনেম বা শিক্ষার্থী আইডি প্রয়োজন");
+        }
+        String phone = student.getPhone();
+        if (phone == null || phone.isBlank()) {
+            List<com.sms.studentmanagement.entity.StudentGuardian> links =
+                    studentGuardianRepository.findAllWithGuardian(studentId);
+            for (int i = 0; i < links.size(); i++) {
+                if (links.get(i).isPrimaryContact() && links.get(i).getGuardian().getPhone() != null) {
+                    phone = links.get(i).getGuardian().getPhone();
+                    break;
+                }
+            }
+            if (phone == null && !links.isEmpty()) {
+                phone = links.get(0).getGuardian().getPhone();
+            }
+        }
+
+        CreatedUserResponse created = adminUserService.create(username, student.getFullName(), Role.STUDENT, phone);
+        User user = userRepository.findById(created.user().id())
+                .orElseThrow(() -> new NotFoundException("ব্যবহারকারী পাওয়া যায়নি"));
+        student.setUser(user);
+        studentRepository.saveAndFlush(student);
+        auditService.log("STUDENT_PORTAL_CREATED", "STUDENT", studentId, user.getUsername());
+        return new StudentPortalCredentialsResponse(
+                user.getId(), user.getUsername(), created.revealToken(),
+                created.expiresInSeconds(), user.getStatus().name());
+    }
+
+    @Transactional
+    public StudentPortalCredentialsResponse resetPortalPassword(Long studentId) {
+        Student student = find(studentId);
+        User user = student.getUser();
+        if (user == null) {
+            throw bad("এই শিক্ষার্থীর কোনো পোর্টাল অ্যাকাউন্ট নেই");
+        }
+        TemporaryPasswordResponse ticket = adminUserService.resetPassword(user.getId());
+        auditService.log("STUDENT_PORTAL_PASSWORD_RESET", "STUDENT", studentId, user.getUsername());
+        return new StudentPortalCredentialsResponse(
+                user.getId(), user.getUsername(), ticket.revealToken(),
+                ticket.expiresInSeconds(), user.getStatus().name());
+    }
+
+    @Transactional
+    public StudentPortalInfo togglePortalStatus(Long studentId) {
+        Student student = find(studentId);
+        User user = student.getUser();
+        if (user == null) {
+            throw bad("এই শিক্ষার্থীর কোনো পোর্টাল অ্যাকাউন্ট নেই");
+        }
+        UserResponse updated = user.getStatus() == UserStatus.ACTIVE
+                ? adminUserService.deactivate(user.getId(), -1L)
+                : adminUserService.activate(user.getId());
+        auditService.log("STUDENT_PORTAL_STATUS_CHANGED", "STUDENT", studentId,
+                user.getUsername() + " -> " + updated.status().name());
+        return new StudentPortalInfo(updated.id(), updated.username(), updated.status().name());
     }
 
     // ---------- ভেতরের সাহায্যকারী ----------

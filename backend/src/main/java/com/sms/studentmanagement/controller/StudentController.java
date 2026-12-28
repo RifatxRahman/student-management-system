@@ -7,15 +7,22 @@ import com.sms.studentmanagement.dto.PeopleDtos.LinkGuardianRequest;
 import com.sms.studentmanagement.dto.PeopleDtos.StatusRequest;
 import com.sms.studentmanagement.dto.PeopleDtos.StudentCreateRequest;
 import com.sms.studentmanagement.dto.PeopleDtos.StudentDetail;
+import com.sms.studentmanagement.dto.PeopleDtos.StudentPortalAccountRequest;
+import com.sms.studentmanagement.dto.PeopleDtos.StudentPortalCredentialsResponse;
+import com.sms.studentmanagement.dto.PeopleDtos.StudentPortalInfo;
 import com.sms.studentmanagement.dto.PeopleDtos.StudentSummary;
 import com.sms.studentmanagement.dto.PeopleDtos.StudentUpdateRequest;
+import com.sms.studentmanagement.dto.AdminUserDtos.RevealedPasswordResponse;
 import com.sms.studentmanagement.entity.Gender;
 import com.sms.studentmanagement.entity.StudentStatus;
+import com.sms.studentmanagement.security.TemporaryPasswordStore;
 import com.sms.studentmanagement.service.EnrollmentService;
 import com.sms.studentmanagement.service.StudentService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,6 +42,7 @@ public class StudentController {
 
     private final StudentService studentService;
     private final EnrollmentService enrollmentService;
+    private final TemporaryPasswordStore temporaryPasswordStore;
 
     @GetMapping
     public PageResponse<StudentSummary> search(
@@ -110,6 +118,38 @@ public class StudentController {
     @PostMapping("/{id}/guardians/{guardianId}/primary")
     public StudentDetail setPrimary(@PathVariable Long id, @PathVariable Long guardianId) {
         return studentService.setPrimaryGuardian(id, guardianId);
+    }
+
+    // ---------- শিক্ষার্থীর পোর্টাল অ্যাকাউন্ট ----------
+    @GetMapping("/{id}/portal-account")
+    public StudentPortalInfo getPortalAccount(@PathVariable Long id) {
+        return studentService.getPortalAccount(id);
+    }
+
+    @PostMapping("/{id}/portal-account")
+    @ResponseStatus(HttpStatus.CREATED)
+    public StudentPortalCredentialsResponse createPortalAccount(
+            @PathVariable Long id,
+            @RequestBody(required = false) @Valid StudentPortalAccountRequest request) {
+        return studentService.createPortalAccount(id, request);
+    }
+
+    @PostMapping("/{id}/portal-account/reset-password")
+    public StudentPortalCredentialsResponse resetPortalPassword(@PathVariable Long id) {
+        return studentService.resetPortalPassword(id);
+    }
+
+    @PostMapping("/{id}/portal-account/toggle-status")
+    public StudentPortalInfo togglePortalStatus(@PathVariable Long id) {
+        return studentService.togglePortalStatus(id);
+    }
+
+    /** একবার ব্যবহারযোগ্য token দিয়ে শিক্ষার্থীর temporary password মাত্র একবার দেখা যায়। */
+    @PostMapping("/portal-credentials/{token}")
+    public ResponseEntity<RevealedPasswordResponse> revealTemporaryPassword(@PathVariable String token) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(new RevealedPasswordResponse(temporaryPasswordStore.consume(token)));
     }
 
     // ---------- ভর্তি ----------

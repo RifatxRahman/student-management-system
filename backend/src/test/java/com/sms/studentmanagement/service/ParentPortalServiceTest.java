@@ -112,7 +112,8 @@ class ParentPortalServiceTest {
         when(invRepo.findByStudentId(20L)).thenReturn(List.of(inv));
 
         ParentPortalService service = new ParentPortalService(
-                guardianRepo, sgRepo, enRepo, sessRepo, attRepo, invRepo, resultService, noticeRepo);
+                guardianRepo, sgRepo, enRepo, sessRepo, attRepo, invRepo, resultService, noticeRepo,
+                mock(ExamRoutineService.class));
 
         PortalMeResponse me = service.getMe(100L);
         assertEquals(1, me.children().size());

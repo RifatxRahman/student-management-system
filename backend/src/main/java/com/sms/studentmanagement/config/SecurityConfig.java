@@ -85,8 +85,10 @@ public class SecurityConfig {
                         .hasAnyRole("ADMIN", "ACCOUNTANT", "STAFF")
                         // ৩) শিক্ষক শুধু নিজের তথ্য দেখতে পারেন
                         .requestMatchers("/api/teachers/me/**").authenticated()
-                        // ৩খ) অভিভাবক পোর্টাল: শুধু GUARDIAN
+                        // ৩খ) অভিভাবক পোর্টাল: শুধু GUARDIAN; শিক্ষার্থী পোর্টাল: শুধু STUDENT
                         .requestMatchers("/api/portal/**").hasRole("GUARDIAN")
+                        .requestMatchers("/api/student/**").hasRole("STUDENT")
+                        .requestMatchers("/api/exam-routine/**").hasAnyRole("ADMIN", "TEACHER")
                         // ৩খ) শিক্ষক নিজের হাজিরা ও ছুটির আবেদন
                         .requestMatchers("/api/teacher-attendance/me", "/api/teacher-attendance/me/**",
                                 "/api/leaves/me", "/api/leaves/me/**").authenticated()
@@ -147,7 +149,8 @@ public class SecurityConfig {
                         // ৫খ) ফি ও একাউন্টস: দেখা শুধু Admin, Accountant ও Staff (শিক্ষকের নয়), বদলানো permission-ভিত্তিক
                         .requestMatchers(HttpMethod.GET, "/api/fee-heads/**", "/api/fee-structures/**",
                                 "/api/invoices/**", "/api/fee-payments/**", "/api/fee-waivers/**",
-                                "/api/expense-categories/**", "/api/expenses/**", "/api/accounts/**")
+                                "/api/expense-categories/**", "/api/expenses/**", "/api/accounts/**",
+                                "/api/reports/export/**")
                         .hasAnyRole("ADMIN", "ACCOUNTANT", "STAFF")
                         .requestMatchers("/api/expenses/**", "/api/expense-categories/**")
                         .hasAnyAuthority("ROLE_ADMIN", EXPENSE_MANAGE)

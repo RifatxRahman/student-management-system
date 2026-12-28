@@ -294,9 +294,14 @@ export default function StudentDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { data, error, loading, reload } = useQuery(`/api/students/${id}`)
+  const portalRes = useQuery(`/api/students/${id}/portal-account`)
   const [tab, setTab] = useState('overview')
   const [modal, setModal] = useState(null)
   const [actionError, setActionError] = useState('')
+  const [portalBusy, setPortalBusy] = useState(false)
+  const [portalErr, setPortalErr] = useState('')
+  const [creds, setCreds] = useState(null)
+  const [copied, setCopied] = useState(false)
 
   function close() {
     setModal(null)
@@ -332,10 +337,65 @@ export default function StudentDetailPage() {
     done()
   }
 
+  async function createStudentPortal() {
+    setPortalBusy(true)
+    setPortalErr('')
+    try {
+      const res = await api(`/api/students/${id}/portal-account`, { method: 'POST', body: {} })
+      const revealed = await api(`/api/students/portal-credentials/${res.revealToken}`, { method: 'POST' })
+      setCopied(false)
+      setCreds({ ...res, temporaryPassword: revealed.temporaryPassword })
+      portalRes.reload()
+    } catch (err) {
+      setPortalErr(err.message || 'পোর্টাল অ্যাকাউন্ট তৈরি করা যায়নি')
+    } finally {
+      setPortalBusy(false)
+    }
+  }
+
+  async function resetStudentPortalPassword() {
+    setPortalBusy(true)
+    setPortalErr('')
+    try {
+      const res = await api(`/api/students/${id}/portal-account/reset-password`, { method: 'POST' })
+      const revealed = await api(`/api/students/portal-credentials/${res.revealToken}`, { method: 'POST' })
+      setCopied(false)
+      setCreds({ ...res, temporaryPassword: revealed.temporaryPassword })
+    } catch (err) {
+      setPortalErr(err.message || 'পাসওয়ার্ড রিসেট করা যায়নি')
+    } finally {
+      setPortalBusy(false)
+    }
+  }
+
+  async function toggleStudentPortal() {
+    setPortalBusy(true)
+    setPortalErr('')
+    try {
+      await api(`/api/students/${id}/portal-account/toggle-status`, { method: 'POST' })
+      portalRes.reload()
+    } catch (err) {
+      setPortalErr(err.message || 'অবস্থা পরিবর্তন করা যায়নি')
+    } finally {
+      setPortalBusy(false)
+    }
+  }
+
+  async function copyPassword() {
+    if (!creds?.temporaryPassword) return
+    try {
+      await navigator.clipboard.writeText(creds.temporaryPassword)
+      setCopied(true)
+    } catch {
+      setCopied(false)
+    }
+  }
+
   const student = data?.student
   const status = student ? studentStatusInfo(student.status) : null
   const activeEnrollment = (data?.enrollments ?? []).find((e) => e.status === 'ACTIVE') ?? data?.enrollments?.[0]
   const primaryGuardian = (data?.guardians ?? []).find((g) => g.primary) ?? data?.guardians?.[0]
+  const studentPortal = portalRes.data?.userId ? portalRes.data : null
   const activeTabLabel = TABS.find(([k]) => k === tab)?.[1] ?? 'সারসংক্ষেপ'
 
   return (
@@ -476,6 +536,41 @@ export default function StudentDetailPage() {
                       )}
                     </dl>
                   </div>
+                </Card>
+
+                {/* শিক্ষার্থীর নিজের পোর্টাল */}
+                <Card className="space-y-3 p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-base font-bold text-primary">শিক্ষার্থী পোর্টাল অ্যাক্সেস</h2>
+                      <p className="text-xs text-muted">
+                        শিক্ষার্থী নিজে লগইন করে হাজিরা, প্রকাশিত ফলাফল, বকেয়া ফি, ক্লাস ও পরীক্ষার রুটিন দেখতে পারবে।
+                      </p>
+                    </div>
+                    {studentPortal ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge tone={studentPortal.status === 'ACTIVE' ? 'green' : 'red'}>
+                          {studentPortal.status === 'ACTIVE' ? 'সক্রিয়' : 'নিষ্ক্রিয়'}
+                        </Badge>
+                        <Button size="sm" variant="secondary" disabled={portalBusy} onClick={resetStudentPortalPassword}>
+                          পাসওয়ার্ড রিসেট
+                        </Button>
+                        <Button size="sm" variant="secondary" disabled={portalBusy} onClick={toggleStudentPortal}>
+                          {studentPortal.status === 'ACTIVE' ? 'নিষ্ক্রিয় করুন' : 'সক্রিয় করুন'}
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button size="sm" disabled={portalBusy} onClick={createStudentPortal}>
+                        {portalBusy ? 'তৈরি হচ্ছে...' : 'পোর্টাল অ্যাকাউন্ট তৈরি করুন'}
+                      </Button>
+                    )}
+                  </div>
+                  {studentPortal && (
+                    <p className="text-xs text-muted">
+                      ইউজারনেম: <strong className="num text-primary">{studentPortal.username}</strong>
+                    </p>
+                  )}
+                  {portalErr && <Alert tone="red">{portalErr}</Alert>}
                 </Card>
 
                 {/* অভিভাবক */}
@@ -630,6 +725,29 @@ export default function StudentDetailPage() {
             )}
             {modal?.type === 'withdraw' && (
               <WithdrawModal enrollment={modal.enrollment} onDone={done} onClose={close} />
+            )}
+            {creds && (
+              <Modal title="শিক্ষার্থী পোর্টাল লগইন তথ্য" onClose={() => setCreds(null)} dismissible={false}>
+                <div className="space-y-4">
+                  <Alert type="info">
+                    এই অস্থায়ী পাসওয়ার্ডটি শুধু একবারই দেখা যাবে। শিক্ষার্থীকে দিন; প্রথম লগইনেই পাসওয়ার্ড পরিবর্তন করতে হবে।
+                  </Alert>
+                  <div>
+                    <p className="text-sm text-muted">
+                      ইউজারনেম: <strong className="num text-primary">{creds.username}</strong>
+                    </p>
+                    <p className="mt-2 select-all rounded-lg border border-hairline bg-subtle px-4 py-3 text-center font-mono text-lg tracking-wider text-primary">
+                      {creds.temporaryPassword}
+                    </p>
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <Button variant="secondary" onClick={copyPassword}>
+                      {copied ? 'কপি হয়েছে ✓' : 'কপি করুন'}
+                    </Button>
+                    <Button onClick={() => setCreds(null)}>বন্ধ করুন</Button>
+                  </div>
+                </div>
+              </Modal>
             )}
           </>
         )}

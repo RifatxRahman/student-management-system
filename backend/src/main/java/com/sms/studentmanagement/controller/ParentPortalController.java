@@ -4,7 +4,9 @@ import com.sms.studentmanagement.dto.ParentPortalDtos.PortalChildAttendanceRespo
 import com.sms.studentmanagement.dto.ParentPortalDtos.PortalChildFeesResponse;
 import com.sms.studentmanagement.dto.ParentPortalDtos.PortalChildResultsResponse;
 import com.sms.studentmanagement.dto.ParentPortalDtos.PortalMeResponse;
+import com.sms.studentmanagement.dto.StudentPortalDtos.ExamRoutineItem;
 import com.sms.studentmanagement.service.ParentPortalService;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -46,5 +48,12 @@ public class ParentPortalController {
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable Long studentId) {
         return parentPortalService.getChildFees(Long.valueOf(jwt.getSubject()), studentId);
+    }
+
+    @GetMapping("/children/{studentId}/exam-routine")
+    public List<ExamRoutineItem> childExamRoutine(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long studentId) {
+        return parentPortalService.getChildExamRoutine(Long.valueOf(jwt.getSubject()), studentId);
     }
 }

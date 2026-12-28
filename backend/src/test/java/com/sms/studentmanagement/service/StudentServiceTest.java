@@ -16,6 +16,7 @@ import com.sms.studentmanagement.repository.EnrollmentRepository;
 import com.sms.studentmanagement.repository.GuardianRepository;
 import com.sms.studentmanagement.repository.StudentGuardianRepository;
 import com.sms.studentmanagement.repository.StudentRepository;
+import com.sms.studentmanagement.repository.UserRepository;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -49,6 +50,12 @@ class StudentServiceTest {
     @Mock
     AuditService auditService;
 
+    @Mock
+    UserRepository userRepository;
+
+    @Mock
+    AdminUserService adminUserService;
+
     StudentService service;
     Student student;
 
@@ -56,7 +63,8 @@ class StudentServiceTest {
     void setUp() {
         service = new StudentService(
                 studentRepository, guardianRepository, studentGuardianRepository,
-                enrollmentRepository, sessionRepository, codeGenerator, auditService);
+                enrollmentRepository, sessionRepository, codeGenerator, auditService,
+                userRepository, adminUserService);
 
         student = new Student();
         student.setId(1L);

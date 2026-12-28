@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Badge, Card, EmptyState, LoadState, PageHeader, Table, Td } from '../components/ui.jsx'
+import ExamRoutineList from '../components/ExamRoutineList.jsx'
 import { useQuery } from '../hooks/useQuery.js'
 import { formatDate, relationLabel } from '../utils/format.js'
 
@@ -49,6 +50,9 @@ export default function ParentPortalPage() {
   )
   const feesQuery = useQuery(
     childId && tab === 'fees' ? `/api/portal/children/${childId}/fees` : null,
+  )
+  const examRoutineQuery = useQuery(
+    childId && tab === 'exam-routine' ? `/api/portal/children/${childId}/exam-routine` : null,
   )
 
   return (
@@ -137,6 +141,7 @@ export default function ParentPortalPage() {
                     { key: 'attendance', label: 'হাজিরা (Attendance)' },
                     { key: 'results', label: 'ফলাফল (Results)' },
                     { key: 'fees', label: 'ফি ও বকেয়া (Fees)' },
+                    { key: 'exam-routine', label: 'পরীক্ষার রুটিন' },
                   ].map((item) => (
                     <button
                       key={item.key}
@@ -290,6 +295,13 @@ export default function ParentPortalPage() {
                       )}
                     </LoadState>
                   </Card>
+                )}
+
+                {/* ৪. পরীক্ষার রুটিন ট্যাব */}
+                {tab === 'exam-routine' && (
+                  <LoadState loading={examRoutineQuery.loading} error={examRoutineQuery.error}>
+                    <ExamRoutineList items={examRoutineQuery.data} />
+                  </LoadState>
                 )}
               </div>
             )}

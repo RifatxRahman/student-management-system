@@ -10,6 +10,7 @@ import com.sms.studentmanagement.dto.ParentPortalDtos.PortalGuardianProfile;
 import com.sms.studentmanagement.dto.ParentPortalDtos.PortalInvoiceItem;
 import com.sms.studentmanagement.dto.ParentPortalDtos.PortalMeResponse;
 import com.sms.studentmanagement.dto.ParentPortalDtos.PortalNoticeItem;
+import com.sms.studentmanagement.dto.StudentPortalDtos.ExamRoutineItem;
 import com.sms.studentmanagement.dto.StudentResultDtos.StudentResultSummary;
 import com.sms.studentmanagement.entity.AcademicSession;
 import com.sms.studentmanagement.entity.Attendance;
@@ -56,6 +57,7 @@ public class ParentPortalService {
     private final InvoiceRepository invoiceRepository;
     private final StudentResultService studentResultService;
     private final ScrollingNoticeRepository scrollingNoticeRepository;
+    private final ExamRoutineService examRoutineService;
 
     @Transactional(readOnly = true)
     public PortalMeResponse getMe(Long userId) {
@@ -218,6 +220,24 @@ public class ParentPortalService {
         }
 
         return new PortalChildFeesResponse(studentId, student.getFullName(), totalDue, totalPaid, items);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ExamRoutineItem> getChildExamRoutine(Long userId, Long studentId) {
+        Student student = requireLinkedStudent(userId, studentId);
+        Long activeSessionId = sessionRepository.findByActiveTrue()
+                .map(AcademicSession::getId)
+                .orElse(null);
+        if (activeSessionId == null) {
+            return List.of();
+        }
+        List<Enrollment> active = enrollmentRepository.findForStudents(
+                List.of(student.getId()), activeSessionId, EnrollmentStatus.ACTIVE);
+        if (active.isEmpty()) {
+            return List.of();
+        }
+        Enrollment en = active.get(0);
+        return examRoutineService.forClass(activeSessionId, en.getSchoolClass().getId());
     }
 
     private Guardian requireGuardianForUser(Long userId) {
