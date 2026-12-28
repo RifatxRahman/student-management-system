@@ -11,6 +11,10 @@ public interface TeacherAssignmentRepository extends JpaRepository<TeacherAssign
 
     boolean existsBySessionIdAndSectionIdAndSubjectId(Long sessionId, Long sectionId, Long subjectId);
 
+    /** শাখার সেকশনগুলোতে বরাদ্দ থাকা আলাদা শিক্ষকের সংখ্যা (শাখাভিত্তিক ড্যাশবোর্ডের জন্য)। */
+    @Query("select count(distinct ta.teacher.id) from TeacherAssignment ta where ta.section.id in :sectionIds")
+    long countDistinctTeachersBySectionIds(@Param("sectionIds") java.util.Collection<Long> sectionIds);
+
     java.util.Optional<TeacherAssignment> findBySessionIdAndSectionIdAndSubjectId(
             Long sessionId, Long sectionId, Long subjectId);
 

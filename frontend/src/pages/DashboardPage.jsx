@@ -1,9 +1,11 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/useAuth.js'
 import { Badge, Card, LoadState, PageHeader } from '../components/ui.jsx'
 import { useQuery } from '../hooks/useQuery.js'
 import { bnNumber, formatDate, formatInstantDate } from '../utils/format.js'
 import ParentPortalPage from './ParentPortalPage.jsx'
+import StudentPortalPage from './StudentPortalPage.jsx'
 
 function StatCard({ title, value, subtitle, icon, to }) {
   // If value is non-numeric status string (e.g. 'নেওয়া হয়নি' or 'আজ ছুটি'), size down gracefully
@@ -223,6 +225,9 @@ export default function DashboardPage() {
   if (user?.role === 'GUARDIAN') {
     return <ParentPortalPage />
   }
+  if (user?.role === 'STUDENT') {
+    return <StudentPortalPage />
+  }
   if (user?.role === 'STAFF' || user?.role === 'ACCOUNTANT') {
     return <StaffHome user={user} />
   }
@@ -230,10 +235,16 @@ export default function DashboardPage() {
 }
 
 function StaffDashboard({ user }) {
-  const { data, loading, error } = useQuery('/api/dashboard/summary')
-  const notices = useQuery('/api/notices/active')
   const isAdmin = user?.role === 'ADMIN'
+  const [institutionId, setInstitutionId] = useState('')
+  const institutions = useQuery(isAdmin ? '/api/institutions' : null)
+  const { data, loading, error } = useQuery(
+    `/api/dashboard/summary${institutionId ? `?institutionId=${institutionId}` : ''}`,
+  )
+  const notices = useQuery('/api/notices/active')
   const myAssignments = useQuery(user?.role === 'TEACHER' ? '/api/teachers/me/assignments' : null)
+  const branchOptions = institutions.data ?? []
+  const selectedBranch = branchOptions.find((b) => String(b.id) === institutionId)
 
   const stats = data?.stats
   const trend = data?.attendanceTrend ?? []
@@ -248,8 +259,28 @@ function StaffDashboard({ user }) {
         title={`স্বাগতম, ${user.fullName}`}
         subtitle={
           isAdmin
-            ? `সেশন: ${stats?.currentSessionName ?? '...'} · আজকের সম্পূর্ণ চিত্র`
+            ? `সেশন: ${stats?.currentSessionName ?? '...'} · ${selectedBranch ? `শাখা: ${selectedBranch.name}` : 'আজকের সম্পূর্ণ চিত্র'}`
             : `সেশন: ${stats?.currentSessionName ?? '...'} · আপনার বরাদ্দ ক্লাসের চিত্র`
+        }
+        action={
+          isAdmin && branchOptions.length > 1 ? (
+            <label className="flex items-center gap-2 text-xs text-muted">
+              শাখা:
+              <select
+                aria-label="শাখা বাছুন"
+                value={institutionId}
+                onChange={(event) => setInstitutionId(event.target.value)}
+                className="rounded-xl border border-hairline bg-surface px-3 py-2 text-sm text-primary focus-ring"
+              >
+                <option value="">সব শাখা</option>
+                {branchOptions.map((b) => (
+                  <option key={b.id} value={String(b.id)}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null
         }
       />
 

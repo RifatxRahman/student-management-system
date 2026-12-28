@@ -132,7 +132,8 @@ class TeacherScopeIntegrationTest {
         dashboardService = new DashboardService(
                 studentRepository, teacherRepository, schoolClassRepository, sessionRepository,
                 attendanceRepository, holidayRepository, auditLogRepository, calendar,
-                access, assignmentRepository, enrollmentRepository, feePaymentRepository);
+                access, assignmentRepository, enrollmentRepository, feePaymentRepository,
+                sectionRepository);
 
         session = new AcademicSession();
         session.setId(1L);

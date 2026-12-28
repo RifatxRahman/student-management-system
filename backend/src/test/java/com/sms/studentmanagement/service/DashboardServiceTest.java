@@ -16,7 +16,9 @@ import com.sms.studentmanagement.repository.EnrollmentRepository;
 import com.sms.studentmanagement.repository.FeePaymentRepository;
 import com.sms.studentmanagement.repository.HolidayRepository;
 import com.sms.studentmanagement.repository.SchoolClassRepository;
+import com.sms.studentmanagement.repository.SectionRepository;
 import com.sms.studentmanagement.repository.StudentRepository;
+import com.sms.studentmanagement.repository.TeacherAssignmentRepository;
 import com.sms.studentmanagement.repository.TeacherRepository;
 import com.sms.studentmanagement.util.DhakaTime;
 import java.time.LocalDate;
@@ -66,6 +68,12 @@ class DashboardServiceTest {
     @Mock
     FeePaymentRepository feePaymentRepository;
 
+    @Mock
+    SectionRepository sectionRepository;
+
+    @Mock
+    TeacherAssignmentRepository assignmentRepository;
+
     @InjectMocks
     DashboardService service;
 
@@ -110,5 +118,46 @@ class DashboardServiceTest {
 
         verify(attendanceRepository).countDailyByStatusBetween(any(), any());
         verify(attendanceRepository, never()).countSchoolWideOnDate(any());
+    }
+
+    @Test
+    void branchFilterUsesOnlyThatBranchsSections() {
+        LocalDate today = DhakaTime.today();
+        com.sms.studentmanagement.entity.Institution branch = new com.sms.studentmanagement.entity.Institution();
+        branch.setId(7L);
+        com.sms.studentmanagement.entity.SchoolClass cls = new com.sms.studentmanagement.entity.SchoolClass();
+        cls.setId(4L);
+        com.sms.studentmanagement.entity.Section sec = new com.sms.studentmanagement.entity.Section();
+        sec.setId(11L);
+        sec.setSchoolClass(cls);
+        sec.setInstitution(branch);
+
+        com.sms.studentmanagement.entity.AcademicSession session = new com.sms.studentmanagement.entity.AcademicSession();
+        session.setId(1L);
+        session.setName("2026");
+
+        when(sectionRepository.searchOrdered(null)).thenReturn(List.of(sec));
+        when(academicSessionRepository.findByActiveTrue()).thenReturn(Optional.of(session));
+        when(enrollmentRepository.countActiveInSections(any(), any(), any())).thenReturn(15L);
+        when(assignmentRepository.countDistinctTeachersBySectionIds(any())).thenReturn(3L);
+        when(attendanceRepository.countDailyByStatusBetweenForSections(any(), any(), any())).thenReturn(List.of(
+                new AttendanceDayCount(today, AttendanceStatus.PRESENT, 12L),
+                new AttendanceDayCount(today, AttendanceStatus.ABSENT, 3L)));
+        when(calendar.closedDays(any(), any())).thenReturn(Set.of());
+        when(auditLogRepository.findTop5ByOrderByCreatedAtDesc()).thenReturn(List.of());
+        when(holidayRepository.findTop5ByHolidayDateGreaterThanEqualOrderByHolidayDateAsc(any()))
+                .thenReturn(List.of());
+        when(enrollmentRepository.findStartingBetween(any(), any())).thenReturn(List.of());
+        when(feePaymentRepository.findActiveByPaymentDateRange(any(), any())).thenReturn(List.of());
+
+        DashboardSummaryResponse res = service.getSummary(null, 7L);
+
+        assertEquals(15L, res.stats().totalStudents());
+        assertEquals(3L, res.stats().totalTeachers());
+        assertEquals(1L, res.stats().totalClasses());
+        assertEquals(12L, res.stats().todayPresent());
+        assertEquals(3L, res.stats().todayAbsent());
+        verify(attendanceRepository).countDailyByStatusBetweenForSections(any(), any(), any());
+        verify(attendanceRepository, never()).countDailyByStatusBetween(any(), any());
     }
 }

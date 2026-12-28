@@ -148,7 +148,7 @@ public class ClassService {
         section.setShift(trimOrNull(shift));
         section.setMedium(trimOrNull(medium));
         section.setGroupName(trimOrNull(groupName));
-        section.setInstitution(resolveInstitution(institutionId));
+        section.setInstitution(resolveInstitutionOrDefault(institutionId));
         section.setCapacity(capacity);
         section.setClassTeacher(resolveTeacher(classTeacherId));
         section.setActive(true);
@@ -181,7 +181,7 @@ public class ClassService {
         section.setShift(trimOrNull(shift));
         section.setMedium(trimOrNull(medium));
         section.setGroupName(trimOrNull(groupName));
-        section.setInstitution(resolveInstitution(institutionId));
+        section.setInstitution(resolveInstitutionOrDefault(institutionId));
         section.setCapacity(capacity);
         section.setClassTeacher(resolveTeacher(classTeacherId));
         sectionRepository.flush();
@@ -212,6 +212,16 @@ public class ClassService {
         }
         return institutionRepository.findById(institutionId)
                 .orElseThrow(() -> new NotFoundException("প্রতিষ্ঠান/ব্রাঞ্চ পাওয়া যায়নি"));
+    }
+
+    /** শাখা না বাছলে ডিফল্ট (না থাকলে প্রথম সক্রিয়) প্রতিষ্ঠানে যুক্ত হয়, যাতে শাখাভিত্তিক হিসাব সবসময় কাজ করে। */
+    private Institution resolveInstitutionOrDefault(Long institutionId) {
+        if (institutionId != null) {
+            return resolveInstitution(institutionId);
+        }
+        return institutionRepository.findFirstByDefaultInstitutionTrueAndActiveTrueOrderByIdAsc()
+                .or(() -> institutionRepository.findFirstByActiveTrueOrderByIdAsc())
+                .orElse(null);
     }
 
     private static String trimOrNull(String value) {

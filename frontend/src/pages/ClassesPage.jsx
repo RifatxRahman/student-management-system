@@ -167,7 +167,7 @@ export default function ClassesPage() {
             {(allSections.data ?? []).length === 0 ? (
               <EmptyState>কোনো শাখা পাওয়া যায়নি।</EmptyState>
             ) : (
-              <Table headers={['শ্রেণি', 'শাখা', 'শিফট / বিভাগ', 'আসন', 'শ্রেণি শিক্ষক', 'অবস্থা']}>
+              <Table headers={['শ্রেণি', 'সেকশন', 'স্কুল / ব্রাঞ্চ', 'শিফট / বিভাগ', 'আসন', 'শ্রেণি শিক্ষক', 'অবস্থা']}>
                 {allSections.data.map((sec) => (
                   <tr key={sec.id}>
                     <Td className="font-medium">
@@ -176,6 +176,7 @@ export default function ClassesPage() {
                       </Link>
                     </Td>
                     <Td className="font-semibold">{sec.name}</Td>
+                    <Td className="text-xs text-muted">{sec.institutionName || '—'}</Td>
                     <Td className="text-xs text-muted">
                       {[sec.shift, sec.medium, sec.groupName].filter(Boolean).join(' · ') || '—'}
                     </Td>

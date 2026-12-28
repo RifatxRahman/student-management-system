@@ -15,6 +15,7 @@ import com.sms.studentmanagement.entity.Enrollment;
 import com.sms.studentmanagement.entity.EnrollmentStatus;
 import com.sms.studentmanagement.entity.FeePayment;
 import com.sms.studentmanagement.entity.Holiday;
+import com.sms.studentmanagement.entity.Section;
 import com.sms.studentmanagement.entity.Teacher;
 import com.sms.studentmanagement.entity.TeacherAssignment;
 import com.sms.studentmanagement.repository.AcademicSessionRepository;
@@ -24,6 +25,7 @@ import com.sms.studentmanagement.repository.EnrollmentRepository;
 import com.sms.studentmanagement.repository.FeePaymentRepository;
 import com.sms.studentmanagement.repository.HolidayRepository;
 import com.sms.studentmanagement.repository.SchoolClassRepository;
+import com.sms.studentmanagement.repository.SectionRepository;
 import com.sms.studentmanagement.repository.StudentRepository;
 import com.sms.studentmanagement.repository.TeacherAssignmentRepository;
 import com.sms.studentmanagement.repository.TeacherRepository;
@@ -65,12 +67,30 @@ public class DashboardService {
     private final TeacherAssignmentRepository assignmentRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final FeePaymentRepository feePaymentRepository;
+    private final SectionRepository sectionRepository;
 
     @Transactional(readOnly = true)
     public DashboardSummaryResponse getSummary(Actor actor) {
+        return getSummary(actor, null);
+    }
+
+    /** institutionId দিলে শুধু ওই শাখার (সেকশনের institution_id) তথ্য দেখানো হয়। */
+    @Transactional(readOnly = true)
+    public DashboardSummaryResponse getSummary(Actor actor, Long institutionId) {
         LocalDate today = DhakaTime.today();
         LocalDate windowStart = today.minusDays(25);
         boolean teacherScope = actor != null && !actor.admin();
+        boolean branchScope = !teacherScope && institutionId != null;
+        List<Long> branchSectionIds = new ArrayList<>();
+        if (branchScope) {
+            List<Section> allSections = sectionRepository.searchOrdered(null);
+            for (int i = 0; i < allSections.size(); i++) {
+                Section sec = allSections.get(i);
+                if (sec.getInstitution() != null && institutionId.equals(sec.getInstitution().getId())) {
+                    branchSectionIds.add(sec.getId());
+                }
+            }
+        }
 
         long totalStudents;
         long totalTeachers;
@@ -110,6 +130,37 @@ public class DashboardService {
                 addStatusCount(counts, row);
             }
             auditList = auditLogRepository.findTop5ByActorUserIdOrderByCreatedAtDesc(actor.userId());
+        } else if (branchScope) {
+            // শাখাভিত্তিক ড্যাশবোর্ড: শুধু ওই শাখার সেকশনে ভর্তি শিক্ষার্থী, হাজিরা ও শিক্ষক
+            java.util.Optional<AcademicSession> activeSession = academicSessionRepository.findByActiveTrue();
+            sessionName = activeSession.map(AcademicSession::getName)
+                    .orElse("কোনো সক্রিয় সেশন নেই");
+            java.util.Set<Long> classIds = new java.util.HashSet<>();
+            List<Section> allSections = sectionRepository.searchOrdered(null);
+            for (int i = 0; i < allSections.size(); i++) {
+                Section sec = allSections.get(i);
+                if (sec.getInstitution() != null && institutionId.equals(sec.getInstitution().getId())) {
+                    classIds.add(sec.getSchoolClass().getId());
+                }
+            }
+            totalClasses = classIds.size();
+            totalStudents = (activeSession.isPresent() && !branchSectionIds.isEmpty())
+                    ? enrollmentRepository.countActiveInSections(
+                            activeSession.get().getId(), branchSectionIds, EnrollmentStatus.ACTIVE)
+                    : 0L;
+            totalTeachers = branchSectionIds.isEmpty()
+                    ? 0L
+                    : assignmentRepository.countDistinctTeachersBySectionIds(branchSectionIds);
+            if (!branchSectionIds.isEmpty()) {
+                List<AttendanceDayCount> scopedCounts = attendanceRepository.countDailyByStatusBetweenForSections(
+                        windowStart, today, branchSectionIds);
+                for (int i = 0; i < scopedCounts.size(); i++) {
+                    AttendanceDayCount row = scopedCounts.get(i);
+                    long[] counts = countsByDate.computeIfAbsent(row.date(), k -> new long[3]);
+                    addStatusCount(counts, row);
+                }
+            }
+            auditList = auditLogRepository.findTop5ByOrderByCreatedAtDesc();
         } else {
             // PERF-03: গত ২৬ দিনের হাজিরা এক কুয়েরিতেই, প্রতিদিন আলাদা কুয়েরি নয়।
             totalStudents = studentRepository.count();
@@ -188,19 +239,31 @@ public class DashboardService {
             Instant toInstant = currentMonth.plusMonths(1).atDay(1).atStartOfDay(dhaka).toInstant();
 
             Map<YearMonth, Long> admissionsByMonth = new HashMap<>();
-            List<Enrollment> newEnrollments = enrollmentRepository.findStartingBetween(
-                    monthStartDate, currentMonth.atEndOfMonth());
+            List<Enrollment> newEnrollments = branchScope && branchSectionIds.isEmpty()
+                    ? List.of()
+                    : enrollmentRepository.findStartingBetween(
+                            monthStartDate, currentMonth.atEndOfMonth());
             for (int i = 0; i < newEnrollments.size(); i++) {
                 Enrollment e = newEnrollments.get(i);
+                if (branchScope && (e.getSection() == null
+                        || !branchSectionIds.contains(e.getSection().getId()))) {
+                    continue;
+                }
                 if (e.getStartDate() != null) {
                     admissionsByMonth.merge(YearMonth.from(e.getStartDate()), 1L, Long::sum);
                 }
             }
 
             Map<YearMonth, BigDecimal> collectedByMonth = new HashMap<>();
-            List<FeePayment> payments = feePaymentRepository.findActiveByPaymentDateRange(fromInstant, toInstant);
+            List<FeePayment> payments = branchScope && branchSectionIds.isEmpty()
+                    ? List.of()
+                    : feePaymentRepository.findActiveByPaymentDateRange(fromInstant, toInstant);
             for (int i = 0; i < payments.size(); i++) {
                 FeePayment p = payments.get(i);
+                if (branchScope && (p.getInvoice() == null || p.getInvoice().getSection() == null
+                        || !branchSectionIds.contains(p.getInvoice().getSection().getId()))) {
+                    continue;
+                }
                 YearMonth month = YearMonth.from(p.getPaymentDate().atZone(dhaka));
                 collectedByMonth.merge(month, p.getAmount(), BigDecimal::add);
             }
