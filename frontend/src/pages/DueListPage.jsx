@@ -415,6 +415,9 @@ export default function DueListPage() {
                 {'{school_name}'} {'{date}'}
               </span>
             </Alert>
+            <p className="text-xs text-muted">
+              প্রতি মাসের নির্দিষ্ট তারিখে নিজে থেকেই পাঠাতে SMS সেটিংস পাতায় “বকেয়া ফি অটো রিমাইন্ডার” চালু করুন।
+            </p>
             {smsError && <Alert>{smsError}</Alert>}
             {smsResult && (
               <Alert type="success">

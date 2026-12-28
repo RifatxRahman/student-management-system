@@ -1,6 +1,7 @@
 package com.sms.studentmanagement.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -190,6 +191,30 @@ class AuthServiceTest {
 
         verify(auditService).logForActor(eq(9L), eq("Teacher One"), eq("SECURITY_TOKEN_THEFT_DETECTED"),
                 eq("USER"), eq(9L), anyString(), eq("FAILED"), eq(0L));
+    }
+
+    @Test
+    void updateOwnPhoneNormalizesAndAudits() {
+        user.setId(9L);
+        user.setFullName("Teacher One");
+        when(userRepository.findById(9L)).thenReturn(Optional.of(user));
+
+        service.updateOwnPhone(9L, " 01712345678 ");
+
+        assertEquals("01712345678", user.getPhone());
+        verify(auditService).logForActor(eq(9L), eq("Teacher One"), eq("USER_PHONE_UPDATED"),
+                eq("USER"), eq(9L), anyString(), eq("SUCCESS"), eq(0L));
+    }
+
+    @Test
+    void updateOwnPhoneRejectsShortNumber() {
+        user.setId(9L);
+        when(userRepository.findById(9L)).thenReturn(Optional.of(user));
+
+        ApiException ex = assertThrows(ApiException.class, () -> service.updateOwnPhone(9L, "123"));
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
+        assertNull(user.getPhone());
     }
 
     @Test

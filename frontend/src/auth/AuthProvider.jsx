@@ -49,9 +49,16 @@ export function AuthProvider({ children }) {
 
   const clearNotice = useCallback(() => setNotice(''), [])
 
+  // লগইন করা অবস্থায় নিজের মোবাইল নম্বর বসানো (নিজে পাসওয়ার্ড রিসেটের SMS-এর জন্য)
+  const updatePhone = useCallback(async (phone) => {
+    const data = await api('/api/auth/me/phone', { method: 'PUT', body: { phone } })
+    setUser(data)
+    return data
+  }, [])
+
   const value = useMemo(
-    () => ({ user, loading, notice, login, logout, changePassword, clearNotice }),
-    [user, loading, notice, login, logout, changePassword, clearNotice],
+    () => ({ user, loading, notice, login, logout, changePassword, clearNotice, updatePhone }),
+    [user, loading, notice, login, logout, changePassword, clearNotice, updatePhone],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

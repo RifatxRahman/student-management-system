@@ -125,6 +125,8 @@ public final class AuditActionLabels {
             Map.entry("NOTIFICATION_RETRY", "বার্তা আবার চেষ্টা"),
             Map.entry("NOTIFICATION_CAMPAIGN_SENT", "ক্যাম্পেইন প্রেরণ"),
             Map.entry("FEE_DUE_SMS_SENT", "বকেয়া রিমাইন্ডার এসএমএস"),
+            Map.entry("FEE_DUE_AUTO_REMINDER_RUN", "বকেয়া অটো রিমাইন্ডার চালানো"),
+            Map.entry("FEE_REMINDER_SETTINGS_UPDATED", "বকেয়া অটো রিমাইন্ডার সেটিংস বদল"),
             Map.entry("NOTIFICATION_CAMPAIGN_DISPATCHED", "ক্যাম্পেইন প্রেরণ"),
             Map.entry("NOTIFICATION_TEMPLATE_CREATED", "বার্তা টেমপ্লেট তৈরি"),
             Map.entry("NOTIFICATION_TEMPLATE_UPDATED", "বার্তা টেমপ্লেট সম্পাদনা"),

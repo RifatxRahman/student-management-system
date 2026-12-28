@@ -4,7 +4,7 @@ import com.sms.studentmanagement.dto.AdminUserDtos.CreateUserRequest;
 import com.sms.studentmanagement.dto.AdminUserDtos.CreatedUserResponse;
 import com.sms.studentmanagement.dto.AdminUserDtos.RevealedPasswordResponse;
 import com.sms.studentmanagement.dto.AdminUserDtos.TemporaryPasswordResponse;
-import com.sms.studentmanagement.dto.AdminUserDtos.UpdateUserPhoneRequest;
+import com.sms.studentmanagement.dto.UpdatePhoneRequest;
 import com.sms.studentmanagement.dto.UserResponse;
 import com.sms.studentmanagement.security.TemporaryPasswordStore;
 import com.sms.studentmanagement.service.AdminUserService;
@@ -49,7 +49,7 @@ public class AdminUserController {
 
     @PutMapping("/{id}/phone")
     public UserResponse updatePhone(
-            @PathVariable Long id, @Valid @RequestBody UpdateUserPhoneRequest request) {
+            @PathVariable Long id, @Valid @RequestBody UpdatePhoneRequest request) {
         return adminUserService.updatePhone(id, request.phone());
     }
 

@@ -77,7 +77,7 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/prometheus").access((authentication, context) ->
                                 new AuthorizationDecision(clientIpResolver.isTrustedPeer(context.getRequest())))
                         // ২) লগইন করা যে কেউ
-                        .requestMatchers("/api/auth/me", "/api/auth/change-password").authenticated()
+                        .requestMatchers("/api/auth/me", "/api/auth/me/phone", "/api/auth/change-password").authenticated()
                         // পেমেন্ট ইতিহাস: শুধু ফি/হিসাব কর্তৃপক্ষ (অন্য শিক্ষার্থীর তথ্য দেখা বন্ধ)
                         .requestMatchers(HttpMethod.GET, "/api/payments/query/**", "/api/payments/invoice/**")
                         .hasAnyRole("ADMIN", "ACCOUNTANT", "STAFF")

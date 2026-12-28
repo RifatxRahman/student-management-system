@@ -61,6 +61,10 @@ app:
     edit-window-days: 3
     weekly-off-days: FRIDAY
 
+  fee-reminder:
+    # বকেয়া অটো SMS রিমাইন্ডার প্রতিদিন কখন চেক হবে (ঢাকা সময়); কোন তারিখে যাবে তা DB সেটিংসে।
+    cron: ${FEE_REMINDER_CRON:0 0 10 * * *}
+
   sms:
     enabled: false
     provider: greenweb

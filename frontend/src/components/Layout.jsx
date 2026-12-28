@@ -1,7 +1,84 @@
 import { useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
+import { useAuth } from '../auth/useAuth.js'
 import { useInstitutionName } from '../hooks/useInstitution.js'
+import { Alert, Button, Modal, TextField } from './ui.jsx'
 import Sidebar from './Sidebar.jsx'
+
+// যেসব ভূমিকার মোবাইল নম্বর users টেবিলেই থাকে (শিক্ষক/অভিভাবকের নম্বর তাঁদের প্রোফাইলে থাকে)
+const PHONE_BANNER_ROLES = ['ADMIN', 'ACCOUNTANT', 'STAFF']
+
+function PhoneSetupModal({ onClose }) {
+  const { updatePhone } = useAuth()
+  const [phone, setPhone] = useState('')
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  async function save(event) {
+    event.preventDefault()
+    setError('')
+    setSaving(true)
+    try {
+      await updatePhone(phone)
+      onClose()
+    } catch (err) {
+      setError(err.message)
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal title="মোবাইল নম্বর বসান" onClose={onClose}>
+      <form onSubmit={save} className="space-y-4">
+        {error && <Alert>{error}</Alert>}
+        <p className="text-sm text-[var(--ink-secondary)]">
+          পাসওয়ার্ড ভুলে গেলে লগইন পাতার “পাসওয়ার্ড ভুলে গেছেন?” দিয়ে নিজেই রিসেট করতে পারবেন।
+          রিসেটের ৬ সংখ্যার কোড এই নম্বরে SMS-এ যাবে।
+        </p>
+        <TextField
+          label="মোবাইল নম্বর"
+          value={phone}
+          onChange={(event) => setPhone(event.target.value)}
+          placeholder="01XXXXXXXXX"
+          hint="১১ সংখ্যার বাংলাদেশি নম্বর, যেমন: 01712345678"
+          autoFocus
+          required
+        />
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
+            পরে দেব
+          </Button>
+          <Button type="submit" disabled={saving || !phone.trim()}>
+            {saving ? 'সংরক্ষণ হচ্ছে...' : 'সংরক্ষণ করুন'}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
+function PhoneSetupBanner() {
+  const { user } = useAuth()
+  const [open, setOpen] = useState(false)
+
+  if (!user || user.phone || !PHONE_BANNER_ROLES.includes(user.role)) {
+    return null
+  }
+
+  return (
+    <>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-hairline bg-subtle px-4 py-3 print:hidden">
+        <p className="text-sm text-primary">
+          পাসওয়ার্ড ভুলে গেলে নিজে রিসেট করতে আপনার মোবাইল নম্বর দরকার — এখনো বসানো হয়নি।
+        </p>
+        <Button size="sm" onClick={() => setOpen(true)}>
+          মোবাইল নম্বর বসান
+        </Button>
+      </div>
+      {open && <PhoneSetupModal onClose={() => setOpen(false)} />}
+    </>
+  )
+}
 
 export default function Layout() {
   const [open, setOpen] = useState(false)
@@ -37,6 +114,7 @@ export default function Layout() {
 
         <main className="mx-auto max-w-6xl px-5 py-7 sm:px-8 lg:px-10">
           <div key={location.pathname} className="sms-page-enter">
+            <PhoneSetupBanner />
             <Outlet />
           </div>
         </main>

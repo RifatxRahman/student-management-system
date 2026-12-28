@@ -12,6 +12,7 @@ import com.sms.studentmanagement.repository.AuditLogRepository;
 import com.sms.studentmanagement.repository.RefreshTokenRepository;
 import com.sms.studentmanagement.repository.UserRepository;
 import com.sms.studentmanagement.security.TemporaryPasswordStore;
+import com.sms.studentmanagement.util.PhoneNumbers;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
@@ -66,7 +67,7 @@ public class AdminUserService {
         User user = new User();
         user.setUsername(normalized);
         user.setFullName(fullName.trim());
-        user.setPhone(normalizePhone(phone));
+        user.setPhone(PhoneNumbers.normalize(phone));
         user.setRole(role);
         user.setStatus(UserStatus.ACTIVE);
         user.setPasswordHash(passwordEncoder.encode(temporaryPassword));
@@ -105,7 +106,7 @@ public class AdminUserService {
     @Transactional
     public UserResponse updatePhone(Long targetId, String phone) {
         User user = find(targetId);
-        String normalized = normalizePhone(phone);
+        String normalized = PhoneNumbers.normalize(phone);
         user.setPhone(normalized);
         auditService.log("USER_PHONE_UPDATED", "USER", user.getId(),
                 user.getUsername() + (normalized == null ? " | নম্বর মুছে ফেলা হয়েছে" : " | নম্বর বদলানো হয়েছে"));
@@ -136,18 +137,6 @@ public class AdminUserService {
         user.setFailedLoginAttempts(0);
         user.setLockedUntil(null);
         return UserResponse.from(user);
-    }
-
-    private static String normalizePhone(String phone) {
-        if (phone == null || phone.isBlank()) {
-            return null;
-        }
-        String trimmed = phone.trim();
-        String digits = trimmed.replaceAll("[^0-9]", "");
-        if (digits.length() < 10 || digits.length() > 15) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "সঠিক মোবাইল নম্বর দিন");
-        }
-        return trimmed;
     }
 
     private User find(Long id) {

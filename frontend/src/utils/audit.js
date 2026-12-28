@@ -116,6 +116,8 @@ const ACTION_LABELS = {
   NOTIFICATION_RETRY: 'বার্তা আবার চেষ্টা',
   NOTIFICATION_CAMPAIGN_SENT: 'ক্যাম্পেইন প্রেরণ',
   FEE_DUE_SMS_SENT: 'বকেয়া রিমাইন্ডার এসএমএস',
+  FEE_DUE_AUTO_REMINDER_RUN: 'বকেয়া অটো রিমাইন্ডার চালানো',
+  FEE_REMINDER_SETTINGS_UPDATED: 'বকেয়া অটো রিমাইন্ডার সেটিংস বদল',
   NOTIFICATION_CAMPAIGN_DISPATCHED: 'ক্যাম্পেইন প্রেরণ',
   NOTIFICATION_TEMPLATE_CREATED: 'বার্তা টেমপ্লেট তৈরি',
   NOTIFICATION_TEMPLATE_UPDATED: 'বার্তা টেমপ্লেট সম্পাদনা',

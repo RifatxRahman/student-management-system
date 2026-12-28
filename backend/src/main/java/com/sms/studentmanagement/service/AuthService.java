@@ -9,6 +9,7 @@ import com.sms.studentmanagement.repository.RefreshTokenRepository;
 import com.sms.studentmanagement.repository.UserRepository;
 import com.sms.studentmanagement.security.ClientIpResolver;
 import com.sms.studentmanagement.security.LoginRateLimiter;
+import com.sms.studentmanagement.util.PhoneNumbers;
 import jakarta.annotation.PostConstruct;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -162,6 +163,19 @@ public class AuthService {
         bumpTokenVersion(user);
         refreshTokenRepository.revokeAllActive(userId, Instant.now());
         auditService.log("AUTH_PASSWORD_CHANGED", "USER", userId, "পাসওয়ার্ড সফলভাবে পরিবর্তন করা হয়েছে।");
+    }
+
+    /** লগইন করা ব্যবহারকারী নিজেই নিজের মোবাইল নম্বর বসাতে বা বদলাতে পারেন। */
+    @Transactional
+    public User updateOwnPhone(Long userId, String phone) {
+        User user = getUser(userId);
+        String normalized = PhoneNumbers.normalize(phone);
+        user.setPhone(normalized);
+        auditService.logForActor(user.getId(), ActorNameResolver.displayName(user), "USER_PHONE_UPDATED", "USER",
+                user.getId(), user.getUsername() + (normalized == null
+                        ? " | নিজের নম্বর মুছে ফেলা হয়েছে" : " | নিজের নম্বর বদলানো হয়েছে"),
+                "SUCCESS", 0L);
+        return user;
     }
 
     @Transactional(readOnly = true)

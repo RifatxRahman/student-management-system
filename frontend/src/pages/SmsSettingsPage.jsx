@@ -2,6 +2,184 @@ import { useState } from 'react'
 import { api } from '../api/client.js'
 import { Alert, Button, Card, LoadState, PageHeader, SelectField, TextField } from '../components/ui.jsx'
 import { useQuery } from '../hooks/useQuery.js'
+import { bnNumber, formatDateTime } from '../utils/format.js'
+
+const DAY_CHOICES = Array.from({ length: 31 }, (_, i) => i + 1)
+
+// বকেয়া ফি অটো রিমাইন্ডার: মাসের কোন তারিখে, কী লেখায় SMS যাবে
+function FeeReminderCard() {
+  const { data, loading, error, reload } = useQuery('/api/admin/fee-reminder-settings')
+  const [form, setForm] = useState(null)
+  const [synced, setSynced] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const [msg, setMsg] = useState('')
+  const [err, setErr] = useState('')
+  const [runBusy, setRunBusy] = useState(false)
+  const [runResult, setRunResult] = useState(null)
+
+  if (data && data !== synced) {
+    setSynced(data)
+    setForm({
+      enabled: Boolean(data.enabled),
+      sendDays: [...(data.sendDays || [])],
+      message: data.message || '',
+    })
+  }
+
+  function toggleDay(day) {
+    setForm((prev) => {
+      const has = prev.sendDays.includes(day)
+      if (has) return { ...prev, sendDays: prev.sendDays.filter((d) => d !== day) }
+      if (prev.sendDays.length >= 10) return prev
+      return { ...prev, sendDays: [...prev.sendDays, day].sort((a, b) => a - b) }
+    })
+  }
+
+  async function save(event) {
+    event.preventDefault()
+    setSaving(true)
+    setMsg('')
+    setErr('')
+    try {
+      await api('/api/admin/fee-reminder-settings', {
+        method: 'PUT',
+        body: { enabled: form.enabled, sendDays: form.sendDays, message: form.message },
+      })
+      setMsg('অটো রিমাইন্ডার সেটিংস সেভ হয়েছে।')
+      reload()
+    } catch (e) {
+      setErr(e.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function runNow() {
+    setRunBusy(true)
+    setRunResult(null)
+    setMsg('')
+    setErr('')
+    try {
+      const res = await api('/api/admin/fee-reminder-settings/run-now', { method: 'POST' })
+      setRunResult(res)
+      reload()
+    } catch (e) {
+      setErr(e.message)
+    } finally {
+      setRunBusy(false)
+    }
+  }
+
+  return (
+    <Card className="p-5 space-y-4">
+      <div>
+        <h2 className="text-base font-bold text-primary font-display">বকেয়া ফি অটো রিমাইন্ডার</h2>
+        <p className="mt-1 text-xs text-muted">
+          {data?.scheduleHint || 'মাসের বাছা তারিখে সক্রিয় সেশনের সব শ্রেণির বকেয়া শিক্ষার্থীর অভিভাবককে নিজে থেকেই SMS যায়।'}
+          {' '}একই শিক্ষার্থীকে একই দিনে দুইবার যায় না।
+        </p>
+      </div>
+
+      <LoadState loading={loading} error={error}>
+        {form && (
+          <form onSubmit={save} className="space-y-4">
+            {data?.demoMode && (
+              <Alert type="info">
+                এখন ডেমো মোডে চলছে — অটো রিমাইন্ডারের SMS আসল ফোনে যাবে না, শুধু লগ ও ইতিহাসে থাকবে।
+              </Alert>
+            )}
+            {err && <Alert>{err}</Alert>}
+            {msg && <Alert type="success">{msg}</Alert>}
+            {runResult && (
+              <Alert type="success">
+                {runResult.message}
+                {runResult.demo ? ' (ডেমো মোড: আসল SMS যায়নি)' : ''}
+              </Alert>
+            )}
+
+            <label className="flex items-center gap-2 text-sm text-primary">
+              <input
+                type="checkbox"
+                checked={form.enabled}
+                onChange={(e) => setForm((prev) => ({ ...prev, enabled: e.target.checked }))}
+              />
+              অটো রিমাইন্ডার চালু
+            </label>
+
+            <div>
+              <p className="mb-1.5 text-[13px] font-semibold text-primary">
+                মাসের কোন তারিখে যাবে (সর্বোচ্চ ১০টি)
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {DAY_CHOICES.map((day) => {
+                  const selected = form.sendDays.includes(day)
+                  return (
+                    <button
+                      key={day}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => toggleDay(day)}
+                      className={`h-8 w-8 rounded-lg border text-xs font-semibold tabular-nums transition ${
+                        selected
+                          ? 'border-transparent bg-accent text-white'
+                          : 'border-hairline bg-surface text-primary hover:bg-subtle'
+                      }`}
+                    >
+                      {bnNumber(day)}
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="mt-1 text-xs text-muted">
+                বাছা হয়েছে: {form.sendDays.length > 0 ? form.sendDays.map((d) => bnNumber(d)).join(', ') : 'কোনো তারিখ নয়'}
+                {' '}— যে মাসে এই তারিখ থাকে না, সে মাসে ওই দিন যায় না।
+              </p>
+            </div>
+
+            <div>
+              <label htmlFor="fee-reminder-message" className="mb-1.5 block text-[13px] font-semibold text-primary">
+                এসএমএস-এর লেখা
+              </label>
+              <textarea
+                id="fee-reminder-message"
+                rows={4}
+                maxLength={500}
+                value={form.message}
+                onChange={(e) => setForm((prev) => ({ ...prev, message: e.target.value }))}
+                className="w-full rounded-[7px] border border-hairline bg-surface px-3 py-2 text-sm text-primary outline-none focus:border-[var(--accent)] focus-ring"
+              />
+              <p className="mt-1 text-xs text-muted">
+                {form.message.length}/৫০০ অক্ষর — বসাতে পারেন:{' '}
+                <span className="font-mono text-xs">
+                  {'{student_name}'} {'{class_name}'} {'{section_name}'} {'{roll_no}'} {'{due_amount}'}{' '}
+                  {'{school_name}'} {'{date}'}
+                </span>
+              </p>
+            </div>
+
+            {data?.lastRunAt && (
+              <p className="rounded-lg border border-hairline bg-subtle px-3 py-2 text-xs text-[var(--ink-secondary)]">
+                শেষ চালানো: {formatDateTime(data.lastRunAt)} — বকেয়া {bnNumber(data.lastTotal ?? 0)} জন,
+                পাঠানো {bnNumber(data.lastSent ?? 0)}, ব্যর্থ {bnNumber(data.lastFailed ?? 0)},
+                বাদ {bnNumber(data.lastSkipped ?? 0)}
+                {data.lastDemo ? ' (ডেমো মোড)' : ''}
+              </p>
+            )}
+
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={runNow} disabled={runBusy || saving}>
+                {runBusy ? 'পাঠানো হচ্ছে...' : 'এখনই একবার চালান'}
+              </Button>
+              <Button type="submit" disabled={saving || runBusy || !form.message.trim() || form.sendDays.length === 0}>
+                {saving ? 'সেভ হচ্ছে...' : 'অটো রিমাইন্ডার সেভ করুন'}
+              </Button>
+            </div>
+          </form>
+        )}
+      </LoadState>
+    </Card>
+  )
+}
 
 // CUS-03: SMS গেটওয়ের সেটিংস — শুধু ADMIN। টোকেন কখনো plain দেখানো হয় না।
 export default function SmsSettingsPage() {
@@ -184,6 +362,8 @@ export default function SmsSettingsPage() {
                 </Button>
               </div>
             </Card>
+
+            <FeeReminderCard />
           </div>
         )}
       </LoadState>

@@ -7,6 +7,7 @@ import com.sms.studentmanagement.dto.LoginResponse;
 import com.sms.studentmanagement.dto.PasswordResetDtos.ForgotPasswordRequest;
 import com.sms.studentmanagement.dto.PasswordResetDtos.ForgotPasswordResponse;
 import com.sms.studentmanagement.dto.PasswordResetDtos.ResetPasswordRequest;
+import com.sms.studentmanagement.dto.UpdatePhoneRequest;
 import com.sms.studentmanagement.dto.UserResponse;
 import com.sms.studentmanagement.service.AuthService;
 import com.sms.studentmanagement.service.PasswordResetService;
@@ -24,6 +25,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -86,6 +88,14 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
         passwordResetService.resetPassword(request.username(), request.otp(), request.newPassword());
+    }
+
+    /** লগইন করা ব্যবহারকারী নিজের মোবাইল নম্বর বসায় (নিজে পাসওয়ার্ড রিসেটের SMS এখানে যাবে)। */
+    @PutMapping("/me/phone")
+    public UserResponse updateOwnPhone(
+            @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody UpdatePhoneRequest request) {
+        return UserResponse.from(
+                authService.updateOwnPhone(Long.valueOf(jwt.getSubject()), request.phone()));
     }
 
     @PostMapping("/change-password")
