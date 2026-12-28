@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { api } from '../api/client.js'
+import { api, apiBlob } from '../api/client.js'
 import ClassSectionFields from '../components/ClassSectionFields.jsx'
 import GuardianFormModal from '../components/GuardianFormModal.jsx'
 import { Alert, Badge, Button, Card, EmptyState, LoadState, Modal, PageHeader, SelectField, Table, TextField, Td } from '../components/ui.jsx'
 import { useDebounce } from '../hooks/useDebounce.js'
 import { useQuery } from '../hooks/useQuery.js'
-import { relationLabel } from '../utils/format.js'
+import { relationLabel, todayISO } from '../utils/format.js'
+import { saveBlob } from '../utils/download.js'
 
 function SendSmsModal({ guardian, onClose, onSent }) {
   const [message, setMessage] = useState('')
@@ -67,7 +68,21 @@ export default function GuardiansPage() {
   const [filters, setFilters] = useState({ q: '', sessionId: '', classId: '', sectionId: '' })
   const [modal, setModal] = useState(null)
   const [notice, setNotice] = useState('')
+  const [excelBusy, setExcelBusy] = useState(false)
   const q = useDebounce(filters.q.trim())
+
+  async function handleExportExcel() {
+    setExcelBusy(true)
+    try {
+      const blob = await apiBlob('/api/reports/export/guardians')
+      saveBlob(blob, `guardians_${todayISO()}.xlsx`)
+    } catch (err) {
+      setNotice('')
+      alert(err.message || 'এক্সেল তৈরি করা যায়নি')
+    } finally {
+      setExcelBusy(false)
+    }
+  }
 
   const sessions = useQuery('/api/sessions')
 
@@ -99,7 +114,14 @@ export default function GuardiansPage() {
       <PageHeader
         title="অভিভাবক তালিকা (Guardian Directory)"
         subtitle="অভিভাবকের নাম, মোবাইল নম্বর অথবা শিক্ষার্থীর নাম ও রোল দিয়ে দ্রুত খুঁজুন"
-        action={<Button onClick={() => setModal({ type: 'form' })}>নতুন অভিভাবক</Button>}
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={handleExportExcel} disabled={excelBusy}>
+              {excelBusy ? 'তৈরি...' : '📥 এক্সেল'}
+            </Button>
+            <Button onClick={() => setModal({ type: 'form' })}>নতুন অভিভাবক</Button>
+          </div>
+        }
       />
 
       {notice && (

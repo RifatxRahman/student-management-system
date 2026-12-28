@@ -271,6 +271,22 @@ export default function AccountsPage() {
   const [catModal, setCatModal] = useState({ open: false, item: null })
   const [voucherModal, setVoucherModal] = useState({ open: false, item: null })
   const [exporting, setExporting] = useState(false)
+  const [statementExporting, setStatementExporting] = useState(false)
+
+  async function handleExportStatement() {
+    try {
+      setStatementExporting(true)
+      const params = new URLSearchParams()
+      if (startDate) params.set('startDate', startDate)
+      if (endDate) params.set('endDate', endDate)
+      const blob = await apiBlob(`/api/reports/export/monthly-statement?${params.toString()}`)
+      saveBlob(blob, `monthly_statement_${startDate}_to_${endDate}.xlsx`)
+    } catch (err) {
+      alert(err.message || 'এক্সপোর্ট করতে সমস্যা হয়েছে')
+    } finally {
+      setStatementExporting(false)
+    }
+  }
 
   async function handleExportExpenses() {
     try {
@@ -414,6 +430,9 @@ export default function AccountsPage() {
                 </Button>
                 <Button variant="secondary" size="sm" onClick={() => setPresetRange('THIS_YEAR')}>
                   চলতি বছর
+                </Button>
+                <Button size="sm" variant="secondary" onClick={handleExportStatement} disabled={statementExporting}>
+                  {statementExporting ? 'তৈরি...' : '📥 মাসিক স্টেটমেন্ট এক্সেল'}
                 </Button>
                 <Button size="sm" onClick={reloadSummary}>
                   আপডেট দেখুন

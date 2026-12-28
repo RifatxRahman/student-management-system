@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { api } from '../api/client.js'
+import { api, apiBlob } from '../api/client.js'
 import PrintFrame from '../components/print/PrintFrame.jsx'
 import PrintStudentPhoto from '../components/print/PrintStudentPhoto.jsx'
 import { parseTemplateConfig, useInstitutionAssets } from '../components/print/printUtils.js'
 import { Alert, Button, Card, EmptyState, LoadState, Modal } from '../components/ui.jsx'
 import { useQuery } from '../hooks/useQuery.js'
 import { downloadCsv } from '../utils/csv.js'
+import { saveBlob } from '../utils/download.js'
 import { bnNumber, plain, toBanglaDigits, todayISO } from '../utils/format.js'
 
 const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -40,6 +41,7 @@ export default function DueListPage() {
   const [smsBusy, setSmsBusy] = useState(false)
   const [smsError, setSmsError] = useState('')
   const [smsResult, setSmsResult] = useState(null)
+  const [excelBusy, setExcelBusy] = useState(false)
 
   const activeSessionId = sessionId || String(sessions.data?.find((s) => s.active)?.id || '')
   const activeClassId = classId || String(classes.data?.find((c) => c.active)?.id || '')
@@ -99,6 +101,24 @@ export default function DueListPage() {
       setSmsError(err.message || 'SMS পাঠাতে সমস্যা হয়েছে')
     } finally {
       setSmsBusy(false)
+    }
+  }
+
+  async function handleExportExcel() {
+    if (!activeSessionId || !activeClassId) return
+    setExcelBusy(true)
+    try {
+      const params = new URLSearchParams()
+      params.set('sessionId', activeSessionId)
+      params.set('classId', activeClassId)
+      if (sectionId) params.set('sectionId', sectionId)
+      if (year.trim()) params.set('yearFilter', year.trim())
+      const blob = await apiBlob(`/api/reports/export/due-list?${params.toString()}`)
+      saveBlob(blob, `due_list_${todayISO()}.xlsx`)
+    } catch (err) {
+      alert(err.message || 'এক্সেল তৈরি করা যায়নি')
+    } finally {
+      setExcelBusy(false)
     }
   }
 
@@ -252,6 +272,15 @@ export default function DueListPage() {
         className="rounded-lg border border-hairline bg-surface px-3 py-1.5 font-medium text-primary transition hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-40"
       >
         CSV ডাউনলোড
+      </button>
+
+      <button
+        type="button"
+        onClick={handleExportExcel}
+        disabled={!report.data || excelBusy}
+        className="rounded-lg border border-hairline bg-surface px-3 py-1.5 font-medium text-primary transition hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        {excelBusy ? 'তৈরি...' : '📥 এক্সেল'}
       </button>
 
       <button

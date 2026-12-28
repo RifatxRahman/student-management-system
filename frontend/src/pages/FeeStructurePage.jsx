@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { api } from '../api/client.js'
+import { api, apiBlob } from '../api/client.js'
 import { useAuth } from '../auth/useAuth.js'
 import { FormActions } from '../components/extra.jsx'
 import {
@@ -18,6 +18,7 @@ import {
 } from '../components/ui.jsx'
 import { useQuery } from '../hooks/useQuery.js'
 import { plain } from '../utils/format.js'
+import { saveBlob } from '../utils/download.js'
 
 const FREQUENCY_OPTIONS = [
   { value: 'MONTHLY', label: 'মাসিক (প্রতি মাসে নিয়মিত প্রদেয়)', tone: 'brand' },
@@ -301,6 +302,22 @@ export default function FeeStructurePage() {
   const [cloneOverwrite, setCloneOverwrite] = useState(false)
   const [cloneBusy, setCloneBusy] = useState(false)
   const [cloneMsg, setCloneMsg] = useState(null)
+  const [exporting, setExporting] = useState(false)
+
+  async function exportExcel() {
+    if (!currentSessionId || !currentClassId) return
+    setExporting(true)
+    try {
+      const blob = await apiBlob(
+        `/api/reports/export/fee-structures?sessionId=${currentSessionId}&classId=${currentClassId}`,
+      )
+      saveBlob(blob, `fee_structures_${currentClassId}.xlsx`)
+    } catch (err) {
+      alert(err.message || 'এক্সপোর্ট করা যায়নি')
+    } finally {
+      setExporting(false)
+    }
+  }
 
   async function handleClone(e) {
     e.preventDefault()
@@ -354,7 +371,14 @@ export default function FeeStructurePage() {
         subtitle="শ্রেণিভিত্তিক বেতন ও অন্যান্য ফি নির্ধারণ, ফ্রিকোয়েন্সি এবং সেশন কপি পলিসি"
         action={
           canManage && (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="secondary"
+                disabled={!currentSessionId || !currentClassId || exporting}
+                onClick={exportExcel}
+              >
+                {exporting ? 'তৈরি...' : '📥 এক্সেল'}
+              </Button>
               <Button variant="secondary" onClick={() => setHeadModal({ open: true, item: null })}>
                 + নতুন ফি খাত
               </Button>

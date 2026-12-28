@@ -1,0 +1,292 @@
+package com.sms.studentmanagement.service;
+
+import com.sms.studentmanagement.dto.AccountDtos.AccountsSummaryResponse;
+import com.sms.studentmanagement.dto.AccountDtos.CategoryExpenseSummary;
+import com.sms.studentmanagement.dto.AccountDtos.MethodIncomeSummary;
+import com.sms.studentmanagement.dto.DocumentPrintDtos.DueListResponse;
+import com.sms.studentmanagement.dto.DocumentPrintDtos.DueListStudentRow;
+import com.sms.studentmanagement.dto.FeeDtos.FeeStructureResponse;
+import com.sms.studentmanagement.dto.PeopleDtos.GuardianResponse;
+import com.sms.studentmanagement.dto.PeopleDtos.TeacherResponse;
+import com.sms.studentmanagement.entity.Guardian;
+import com.sms.studentmanagement.exception.ApiException;
+import com.sms.studentmanagement.repository.GuardianRepository;
+import java.io.ByteArrayOutputStream;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.apache.poi.ss.usermodel.BorderStyle;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.FillPatternType;
+import org.apache.poi.ss.usermodel.Font;
+import org.apache.poi.ss.usermodel.IndexedColors;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.VerticalAlignment;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** এক্সেল (XLSX) রিপোর্ট এক্সপোর্ট: ফি স্ট্রাকচার, বকেয়া তালিকা, মাসিক আয়-ব্যয়, শিক্ষক ও অভিভাবক তালিকা। */
+@Service
+@RequiredArgsConstructor
+public class ReportExportService {
+
+    private static final String[] MONTH_BN = {
+            "জানুয়ারি", "ফেব্রুয়ারি", "মার্চ", "এপ্রিল", "মে", "জুন",
+            "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"
+    };
+
+    private final FeeStructureService feeStructureService;
+    private final DocumentPrintService documentPrintService;
+    private final AccountsService accountsService;
+    private final TeacherService teacherService;
+    private final GuardianRepository guardianRepository;
+
+    @Transactional(readOnly = true)
+    public byte[] exportFeeStructures(Long sessionId, Long classId) {
+        List<FeeStructureResponse> list = feeStructureService.listFeeStructures(sessionId, classId);
+        List<String[]> rows = new ArrayList<>();
+        for (int i = 0; i < list.size(); i++) {
+            FeeStructureResponse f = list.get(i);
+            rows.add(new String[] {
+                    String.valueOf(i + 1),
+                    f.sessionName() == null ? "" : f.sessionName(),
+                    f.className() == null ? "" : f.className(),
+                    f.feeHeadName() == null ? "" : f.feeHeadName(),
+                    f.feeHeadCode() == null ? "" : f.feeHeadCode(),
+                    f.amount() == null ? "0" : f.amount().toPlainString(),
+                    f.frequencyBangla() == null ? "" : f.frequencyBangla(),
+                    String.valueOf(f.dueDay()),
+                    f.description() == null ? "" : f.description(),
+                    f.active() ? "সক্রিয়" : "নিষ্ক্রিয়"
+            });
+        }
+        return buildWorkbook("ফি স্ট্রাকচার",
+                new String[] {"ক্রম", "সেশন", "শ্রেণি", "ফি খাত", "কোড", "টাকা (৳)", "ফ্রিকোয়েন্সি", "মাসের দিন", "বিবরণ", "অবস্থা"},
+                rows);
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] exportDueList(Long sessionId, Long classId, Long sectionId, String yearFilter) {
+        DueListResponse due = documentPrintService.getDueList(
+                sessionId, classId, sectionId, yearFilter, true, null, null);
+        String[] headers = new String[7 + 12];
+        headers[0] = "ক্রম";
+        headers[1] = "রোল";
+        headers[2] = "শিক্ষার্থী আইডি";
+        headers[3] = "শিক্ষার্থীর নাম";
+        headers[4] = "শাখা";
+        headers[5] = "অভিভাবকের মোবাইল";
+        headers[6] = "মাস অনুযায়ী বকেয়া (৳)";
+        for (int i = 0; i < 12; i++) {
+            headers[7 + i] = MONTH_BN[i];
+        }
+        // শেষ দুটি কলামের জায়গা: অন্যান্য বকেয়া ও মোট বকেয়া (হেডার প্রসারিত করি)
+        String[] fullHeaders = new String[headers.length + 2];
+        System.arraycopy(headers, 0, fullHeaders, 0, headers.length);
+        fullHeaders[headers.length] = "অন্যান্য বকেয়া (৳)";
+        fullHeaders[headers.length + 1] = "মোট বকেয়া (৳)";
+
+        List<String[]> rows = new ArrayList<>();
+        List<DueListStudentRow> list = due.rows();
+        for (int i = 0; i < list.size(); i++) {
+            DueListStudentRow r = list.get(i);
+            String[] row = new String[fullHeaders.length];
+            row[0] = String.valueOf(i + 1);
+            row[1] = String.valueOf(r.rollNumber());
+            row[2] = r.studentCode() == null ? "" : r.studentCode();
+            row[3] = r.studentName() == null ? "" : r.studentName();
+            row[4] = r.sectionName() == null ? "" : r.sectionName();
+            row[5] = r.phone() == null ? "" : r.phone();
+            row[6] = "";
+            for (int m = 0; m < 12; m++) {
+                BigDecimal v = r.monthlyDues() != null && m < r.monthlyDues().size()
+                        ? r.monthlyDues().get(m) : BigDecimal.ZERO;
+                row[7 + m] = v == null ? "0" : v.toPlainString();
+            }
+            row[headers.length] = r.otherDue() == null ? "0" : r.otherDue().toPlainString();
+            row[headers.length + 1] = r.totalDue() == null ? "0" : r.totalDue().toPlainString();
+            rows.add(row);
+        }
+        String[] total = new String[fullHeaders.length];
+        total[0] = "সর্বমোট";
+        for (int i = 1; i < total.length; i++) {
+            total[i] = "";
+        }
+        List<BigDecimal> monthlyTotals = due.monthlyTotals();
+        for (int m = 0; m < 12 && monthlyTotals != null && m < monthlyTotals.size(); m++) {
+            total[7 + m] = monthlyTotals.get(m) == null ? "0" : monthlyTotals.get(m).toPlainString();
+        }
+        BigDecimal otherTotal = BigDecimal.ZERO;
+        for (int i = 0; i < list.size(); i++) {
+            if (list.get(i).otherDue() != null) {
+                otherTotal = otherTotal.add(list.get(i).otherDue());
+            }
+        }
+        total[headers.length] = otherTotal.toPlainString();
+        total[headers.length + 1] = due.grandTotalDue() == null ? "0" : due.grandTotalDue().toPlainString();
+        rows.add(total);
+
+        return buildWorkbook(
+                "বকেয়া তালিকা — " + nvl(due.className()) + " " + nvl(due.sectionName()) + " (" + nvl(due.sessionName()) + ")",
+                fullHeaders, rows);
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] exportMonthlyStatement(LocalDate startDate, LocalDate endDate) {
+        AccountsSummaryResponse s = accountsService.getAccountsSummary(startDate, endDate);
+        List<String[]> rows = new ArrayList<>();
+        rows.add(new String[] {"সময়কাল", nvl(s.startDate() == null ? "" : s.startDate().toString())
+                + " থেকে " + nvl(s.endDate() == null ? "" : s.endDate().toString())});
+        rows.add(new String[] {"মোট আয় (৳)", money(s.totalIncome())});
+        rows.add(new String[] {"মোট ব্যয় (৳)", money(s.totalExpense())});
+        rows.add(new String[] {s.isSurplus() ? "উদ্বৃত্ত (৳)" : "ঘাটতি (৳)", money(s.netSurplus())});
+        rows.add(new String[] {"মোট বকেয়া (৳)", money(s.totalOutstandingDues())});
+        rows.add(new String[] {"আয়ের লেনদেন সংখ্যা", String.valueOf(s.totalIncomeTransactions())});
+        rows.add(new String[] {"ব্যয়ের ভাউচার সংখ্যা", String.valueOf(s.totalExpenseVouchers())});
+        rows.add(new String[] {"", ""});
+        rows.add(new String[] {"আয়ের খাত (মাধ্যম)", "টাকা (৳)", "শতাংশ"});
+        if (s.incomeBreakdown() != null) {
+            for (MethodIncomeSummary m : s.incomeBreakdown()) {
+                rows.add(new String[] {
+                        nvl(m.methodBangla() == null ? String.valueOf(m.method()) : m.methodBangla()),
+                        money(m.amount()), pct(m.percentage())});
+            }
+        }
+        rows.add(new String[] {"", ""});
+        rows.add(new String[] {"ব্যয়ের খাত", "টাকা (৳)", "শতাংশ"});
+        if (s.expenseBreakdown() != null) {
+            for (CategoryExpenseSummary c : s.expenseBreakdown()) {
+                rows.add(new String[] {nvl(c.categoryName()), money(c.amount()), pct(c.percentage())});
+            }
+        }
+        return buildWorkbook("মাসিক আয়-ব্যয় স্টেটমেন্ট", new String[] {"বিবরণ", "মান", "শতাংশ"}, rows);
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] exportTeachers() {
+        List<TeacherResponse> list = teacherService.list();
+        List<String[]> rows = new ArrayList<>();
+        for (int i = 0; i < list.size(); i++) {
+            TeacherResponse t = list.get(i);
+            rows.add(new String[] {
+                    String.valueOf(i + 1),
+                    nvl(t.employeeId()),
+                    nvl(t.fullName()),
+                    nvl(t.designation()),
+                    nvl(t.phone()),
+                    nvl(t.email()),
+                    nvl(t.qualification()),
+                    t.joiningDate() == null ? "" : t.joiningDate().toString(),
+                    nvl(t.address()),
+                    t.active() ? "সক্রিয়" : "নিষ্ক্রিয়"
+            });
+        }
+        return buildWorkbook("শিক্ষক তালিকা",
+                new String[] {"ক্রম", "কর্মচারী আইডি", "নাম", "পদবি", "মোবাইল", "ইমেইল", "শিক্ষাগত যোগ্যতা", "যোগদানের তারিখ", "ঠিকানা", "অবস্থা"},
+                rows);
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] exportGuardians() {
+        List<Guardian> list = guardianRepository.findAll(Sort.by("fullName").and(Sort.by("id")));
+        List<String[]> rows = new ArrayList<>();
+        for (int i = 0; i < list.size(); i++) {
+            GuardianResponse g = GuardianResponse.from(list.get(i));
+            rows.add(new String[] {
+                    String.valueOf(i + 1),
+                    nvl(g.fullName()),
+                    nvl(g.fullNameEn()),
+                    nvl(g.phone()),
+                    nvl(g.altPhone()),
+                    nvl(g.email()),
+                    nvl(g.occupation()),
+                    nvl(g.nid()),
+                    nvl(g.address())
+            });
+        }
+        return buildWorkbook("অভিভাবক তালিকা",
+                new String[] {"ক্রম", "নাম", "ইংরেজি নাম", "মোবাইল", "বিকল্প মোবাইল", "ইমেইল", "পেশা", "এনআইডি", "ঠিকানা"},
+                rows);
+    }
+
+    // ---------- Excel বানানোর সাধারণ অংশ ----------
+
+    private byte[] buildWorkbook(String sheetName, String[] headers, List<String[]> rows) {
+        try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet sheet = workbook.createSheet(sheetName.length() > 31 ? sheetName.substring(0, 31) : sheetName);
+
+            CellStyle headerStyle = workbook.createCellStyle();
+            Font headerFont = workbook.createFont();
+            headerFont.setBold(true);
+            headerFont.setColor(IndexedColors.WHITE.getIndex());
+            headerStyle.setFont(headerFont);
+            headerStyle.setFillForegroundColor(IndexedColors.DARK_TEAL.getIndex());
+            headerStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+            headerStyle.setVerticalAlignment(VerticalAlignment.CENTER);
+            setBorders(headerStyle);
+
+            CellStyle dataStyle = workbook.createCellStyle();
+            dataStyle.setVerticalAlignment(VerticalAlignment.CENTER);
+            dataStyle.setWrapText(true);
+            setBorders(dataStyle);
+
+            Row headerRow = sheet.createRow(0);
+            headerRow.setHeightInPoints(26);
+            for (int i = 0; i < headers.length; i++) {
+                Cell cell = headerRow.createCell(i);
+                cell.setCellValue(headers[i]);
+                cell.setCellStyle(headerStyle);
+            }
+
+            for (int r = 0; r < rows.size(); r++) {
+                Row row = sheet.createRow(r + 1);
+                row.setHeightInPoints(20);
+                String[] values = rows.get(r);
+                for (int c = 0; c < headers.length; c++) {
+                    Cell cell = row.createCell(c);
+                    cell.setCellValue(c < values.length && values[c] != null ? values[c] : "");
+                    cell.setCellStyle(dataStyle);
+                }
+            }
+
+            for (int c = 0; c < headers.length; c++) {
+                sheet.autoSizeColumn(c);
+                int width = sheet.getColumnWidth(c);
+                sheet.setColumnWidth(c, Math.min(Math.max(width + 800, 2800), 12000));
+            }
+
+            workbook.write(out);
+            return out.toByteArray();
+        } catch (Exception ex) {
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR,
+                    "এক্সেল ফাইল তৈরিতে ব্যর্থ হয়েছে: " + ex.getMessage());
+        }
+    }
+
+    private static void setBorders(CellStyle style) {
+        style.setBorderTop(BorderStyle.THIN);
+        style.setBorderBottom(BorderStyle.THIN);
+        style.setBorderLeft(BorderStyle.THIN);
+        style.setBorderRight(BorderStyle.THIN);
+    }
+
+    private static String nvl(String value) {
+        return value == null ? "" : value;
+    }
+
+    private static String money(BigDecimal value) {
+        return value == null ? "0" : value.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString();
+    }
+
+    private static String pct(BigDecimal value) {
+        return value == null ? "0" : value.stripTrailingZeros().toPlainString() + "%";
+    }
+}

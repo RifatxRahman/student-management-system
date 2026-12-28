@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { api } from '../api/client.js'
+import { api, apiBlob } from '../api/client.js'
 import EntityForm from '../components/EntityForm.jsx'
 import TeacherPhoto from '../components/TeacherPhoto.jsx'
 import { Alert, Badge, Button, Card, EmptyState, LoadState, Modal, PageHeader, Table, Td } from '../components/ui.jsx'
 import { useQuery } from '../hooks/useQuery.js'
 import { downloadCsv } from '../utils/csv.js'
+import { saveBlob } from '../utils/download.js'
 import { todayISO } from '../utils/format.js'
 
 // পর্দার শিক্ষক তালিকাই CSV-তে নামাই
@@ -32,6 +33,19 @@ export default function TeachersPage() {
   const users = useQuery('/api/admin/users')
   const [modal, setModal] = useState(null) // { teacher? }
   const [actionError, setActionError] = useState('')
+  const [excelBusy, setExcelBusy] = useState(false)
+
+  async function handleExportExcel() {
+    setExcelBusy(true)
+    try {
+      const blob = await apiBlob('/api/reports/export/teachers')
+      saveBlob(blob, `teachers_${todayISO()}.xlsx`)
+    } catch (err) {
+      setActionError(err.message || 'এক্সেল তৈরি করা যায়নি')
+    } finally {
+      setExcelBusy(false)
+    }
+  }
 
   async function run(action) {
     setActionError('')
@@ -99,6 +113,9 @@ export default function TeachersPage() {
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => handleExportCsv(teachers.data)} disabled={!teachers.data?.length}>
               CSV ডাউনলোড
+            </Button>
+            <Button variant="secondary" onClick={handleExportExcel} disabled={excelBusy}>
+              {excelBusy ? 'তৈরি...' : '📥 এক্সেল'}
             </Button>
             <Button onClick={() => setModal({})}>নতুন শিক্ষক</Button>
           </div>
