@@ -91,4 +91,10 @@ public class NotificationCampaignController {
         String username = authentication != null ? authentication.getName() : "ADMIN";
         return ResponseEntity.status(HttpStatus.CREATED).body(campaignService.sendCampaign(request, username));
     }
+
+    /** নির্ধারিত (এখনো না পাঠানো) ক্যাম্পেইন বাতিল করে। */
+    @PostMapping("/notification-campaigns/{id}/cancel")
+    public CampaignResponse cancelScheduled(@PathVariable Long id) {
+        return campaignService.cancelScheduled(id);
+    }
 }

@@ -11,6 +11,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -59,4 +60,21 @@ public class NotificationCampaign extends BaseEntity {
 
     @Column(name = "created_by", nullable = false, length = 100)
     private String createdBy;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private CampaignStatus status = CampaignStatus.SENT;
+
+    /** ঢাকা সময়ে কোন সময়ে পাঠানো হবে (শুধু SCHEDULED-এ থাকে)। */
+    @Column(name = "scheduled_at")
+    private LocalDateTime scheduledAt;
+
+    @Column(name = "executed_at")
+    private LocalDateTime executedAt;
+
+    @Column(name = "cancelled_at")
+    private LocalDateTime cancelledAt;
+
+    @Column(name = "failure_reason", length = 255)
+    private String failureReason;
 }

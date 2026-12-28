@@ -237,7 +237,8 @@ class NotificationCampaignServiceTest {
                 null,
                 null,
                 null,
-                "প্রিয় অভিভাবক, {student_name}-এর ৳{due_amount} বকেয়া আছে।"
+                "প্রিয় অভিভাবক, {student_name}-এর ৳{due_amount} বকেয়া আছে।",
+                null
         );
 
         CampaignResponse res = service.sendCampaign(req, "accountant");
@@ -316,12 +317,167 @@ class NotificationCampaignServiceTest {
                 null,
                 null,
                 null,
-                "প্রিয় অভিভাবক, {student_name}-এর ৳{due_amount} বকেয়া আছে।"
+                "প্রিয় অভিভাবক, {student_name}-এর ৳{due_amount} বকেয়া আছে।",
+                null
         );
 
         CampaignResponse res = service.sendCampaign(req, "79");
 
         assertNotNull(res);
         assertEquals("Verify Staff", res.createdBy());
+    }
+
+    @Test
+    void scheduleCampaign_future_savesScheduledWithoutSending() {
+        AcademicSession session = new AcademicSession();
+        session.setId(1L);
+
+        SchoolClass sc = new SchoolClass();
+        sc.setName("Class 9");
+        Section sec = new Section();
+        sec.setName("A");
+
+        Student student = new Student();
+        student.setId(10L);
+        student.setFullName("মুরাদ হোসেন");
+        Guardian guardian = new Guardian();
+        guardian.setId(20L);
+        guardian.setPhone("01811223344");
+        StudentGuardian sg = new StudentGuardian();
+        sg.setStudent(student);
+        sg.setGuardian(guardian);
+        List<StudentGuardian> links = new ArrayList<>();
+        links.add(sg);
+
+        Invoice inv = new Invoice();
+        inv.setStudent(student);
+        inv.setSchoolClass(sc);
+        inv.setSection(sec);
+        inv.setDueAmount(new BigDecimal("2500.00"));
+        inv.setStatus(InvoiceStatus.UNPAID);
+        List<Invoice> invoices = new ArrayList<>();
+        invoices.add(inv);
+
+        java.time.LocalDateTime future = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Dhaka"))
+                .plusDays(1).withSecond(0).withNano(0);
+
+        when(sessionRepository.findByActiveTrue()).thenReturn(Optional.of(session));
+        when(invoiceRepository.searchInvoices(1L, null, null, null, null, null)).thenReturn(invoices);
+        when(studentGuardianRepository.findAllWithGuardian(10L)).thenReturn(links);
+        when(campaignRepository.save(any(NotificationCampaign.class))).thenAnswer(i -> {
+            NotificationCampaign c = i.getArgument(0);
+            if (c.getId() == null) c.setId(8L);
+            return c;
+        });
+
+        SendCampaignRequest req = new SendCampaignRequest(
+                "ভবিষ্যতের ক্যাম্পেইন", NotificationChannel.SMS,
+                NotificationAudience.FEE_DEFAULTERS, null, null, null,
+                "প্রিয় অভিভাবক, {student_name}-এর ৳{due_amount} বকেয়া আছে।", future);
+
+        CampaignResponse res = service.sendCampaign(req, "admin");
+
+        assertEquals(8L, res.id());
+        assertEquals(com.sms.studentmanagement.entity.CampaignStatus.SCHEDULED, res.status());
+        assertEquals(future, res.scheduledAt());
+        assertEquals(1, res.totalRecipients());
+        assertEquals(0, res.sentCount());
+        verify(smsSender, never()).send(any(), any());
+        verify(logRepository, never()).save(any(NotificationLog.class));
+        verify(auditService).log(eq("NOTIFICATION_CAMPAIGN_SCHEDULED"), any(), any(), any());
+    }
+
+    @Test
+    void scheduleCampaign_past_throwsBadRequest() {
+        java.time.LocalDateTime past = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Dhaka"))
+                .minusMinutes(5);
+        SendCampaignRequest req = new SendCampaignRequest(
+                "পুরোনো সময়", NotificationChannel.SMS, NotificationAudience.ALL,
+                null, null, null, "বার্তা", past);
+
+        ApiException ex = assertThrows(ApiException.class, () -> service.sendCampaign(req, "admin"));
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
+        verify(campaignRepository, never()).save(any());
+    }
+
+    @Test
+    void cancelScheduled_setsCancelledAndRejectsNonScheduled() {
+        NotificationCampaign campaign = new NotificationCampaign();
+        campaign.setId(9L);
+        campaign.setTitle("পরে পাঠানোর ক্যাম্পেইন");
+        campaign.setChannel(NotificationChannel.SMS);
+        campaign.setTargetAudience(NotificationAudience.ALL);
+        campaign.setCreatedBy("admin");
+        campaign.setStatus(com.sms.studentmanagement.entity.CampaignStatus.SCHEDULED);
+        when(campaignRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(campaign));
+        when(campaignRepository.save(any(NotificationCampaign.class))).thenAnswer(i -> i.getArgument(0));
+
+        CampaignResponse res = service.cancelScheduled(9L);
+
+        assertEquals(com.sms.studentmanagement.entity.CampaignStatus.CANCELLED, res.status());
+        assertNotNull(campaign.getCancelledAt());
+        verify(auditService).log(any(), any(), any(), any());
+
+        NotificationCampaign sent = new NotificationCampaign();
+        sent.setId(10L);
+        sent.setStatus(com.sms.studentmanagement.entity.CampaignStatus.SENT);
+        when(campaignRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(sent));
+
+        ApiException ex = assertThrows(ApiException.class, () -> service.cancelScheduled(10L));
+        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+    }
+
+    @Test
+    void executeScheduled_dueCampaign_sendsSmsAndMarksSent() {
+        AcademicSession session = new AcademicSession();
+        session.setId(1L);
+        SchoolClass sc = new SchoolClass();
+        sc.setName("Class 9");
+        Section sec = new Section();
+        sec.setName("A");
+        Student student = new Student();
+        student.setId(10L);
+        student.setFullName("মুরাদ হোসেন");
+        Guardian guardian = new Guardian();
+        guardian.setId(20L);
+        guardian.setPhone("01811223344");
+        StudentGuardian sg = new StudentGuardian();
+        sg.setStudent(student);
+        sg.setGuardian(guardian);
+        List<StudentGuardian> links = new ArrayList<>();
+        links.add(sg);
+        Invoice inv = new Invoice();
+        inv.setStudent(student);
+        inv.setSchoolClass(sc);
+        inv.setSection(sec);
+        inv.setDueAmount(new BigDecimal("2500.00"));
+        inv.setStatus(InvoiceStatus.UNPAID);
+        List<Invoice> invoices = new ArrayList<>();
+        invoices.add(inv);
+
+        NotificationCampaign campaign = new NotificationCampaign();
+        campaign.setId(11L);
+        campaign.setTitle("নির্ধারিত ক্যাম্পেইন");
+        campaign.setChannel(NotificationChannel.SMS);
+        campaign.setTargetAudience(NotificationAudience.FEE_DEFAULTERS);
+        campaign.setMessage("প্রিয় অভিভাবক, {student_name}-এর ৳{due_amount} বকেয়া আছে।");
+        campaign.setStatus(com.sms.studentmanagement.entity.CampaignStatus.SCHEDULED);
+        campaign.setScheduledAt(java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Dhaka")).minusMinutes(2));
+
+        when(campaignRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(campaign));
+        when(sessionRepository.findByActiveTrue()).thenReturn(Optional.of(session));
+        when(invoiceRepository.searchInvoices(1L, null, null, null, null, null)).thenReturn(invoices);
+        when(studentGuardianRepository.findAllWithGuardian(10L)).thenReturn(links);
+        when(campaignRepository.save(any(NotificationCampaign.class))).thenAnswer(i -> i.getArgument(0));
+
+        CampaignResponse res = service.executeScheduled(11L);
+
+        assertNotNull(res);
+        assertEquals(com.sms.studentmanagement.entity.CampaignStatus.SENT, res.status());
+        assertEquals(1, res.sentCount());
+        assertNotNull(campaign.getExecutedAt());
+        verify(smsSender).send(eq("01811223344"),
+                eq("প্রিয় অভিভাবক, মুরাদ হোসেন-এর ৳2500.00 বকেয়া আছে।"));
     }
 }

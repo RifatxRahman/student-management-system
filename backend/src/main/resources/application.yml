@@ -65,6 +65,10 @@ app:
     # বকেয়া অটো SMS রিমাইন্ডার প্রতিদিন কখন চেক হবে (ঢাকা সময়); কোন তারিখে যাবে তা DB সেটিংসে।
     cron: ${FEE_REMINDER_CRON:0 0 10 * * *}
 
+  campaign:
+    # শিডিউল করা SMS ক্যাম্পেইন কত ঘন ঘন চেক হবে (ঢাকা সময়)। ডিফল্ট: প্রতি মিনিটে।
+    cron: ${CAMPAIGN_CRON:0 * * * * *}
+
   sms:
     enabled: false
     provider: greenweb

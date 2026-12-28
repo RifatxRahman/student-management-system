@@ -8,6 +8,7 @@ import com.sms.studentmanagement.dto.CampaignDtos.PreviewPlaceholderRequest;
 import com.sms.studentmanagement.dto.CampaignDtos.PreviewPlaceholderResponse;
 import com.sms.studentmanagement.dto.CampaignDtos.SendCampaignRequest;
 import com.sms.studentmanagement.entity.AcademicSession;
+import com.sms.studentmanagement.entity.CampaignStatus;
 import com.sms.studentmanagement.entity.Enrollment;
 import com.sms.studentmanagement.entity.EnrollmentStatus;
 import com.sms.studentmanagement.entity.Guardian;
@@ -36,7 +37,10 @@ import com.sms.studentmanagement.repository.SectionRepository;
 import com.sms.studentmanagement.repository.StudentGuardianRepository;
 import com.sms.studentmanagement.util.SmsCalculator;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -54,6 +58,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class NotificationCampaignService {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationCampaignService.class);
+    private static final ZoneId DHAKA = ZoneId.of("Asia/Dhaka");
+    private static final DateTimeFormatter DATE_TIME_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     private final NotificationTemplateRepository templateRepository;
     private final NotificationCampaignRepository campaignRepository;
@@ -190,26 +196,28 @@ public class NotificationCampaignService {
 
     // ==================== 3. Campaign Broadcast & Dispatch ====================
 
+    /**
+     * ক্যাম্পেইন পাঠানো বা শিডিউল করা। `scheduledAt` (ঢাকা সময়) ভবিষ্যতে দিলে তখন পাঠানোর জন্য
+     * SCHEDULED অবস্থায় জমা থাকে; null হলে এখনই SMS যায়।
+     */
     @Transactional
     public CampaignResponse sendCampaign(SendCampaignRequest request, String currentUsername) {
-        AcademicSession session = sessionRepository.findByActiveTrue()
-                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "কোনো সক্রিয় শিক্ষাবর্ষ নেই।"));
-
-        SchoolClass targetClass = null;
-        if (request.targetClassId() != null) {
-            targetClass = classRepository.findById(request.targetClassId())
-                    .orElseThrow(() -> new NotFoundException("শ্রেণি পাওয়া যায়নি: " + request.targetClassId()));
+        if (request.scheduledAt() != null) {
+            LocalDateTime now = LocalDateTime.now(DHAKA).withSecond(0).withNano(0);
+            if (!request.scheduledAt().isAfter(now)) {
+                throw new ApiException(HttpStatus.BAD_REQUEST,
+                        "শিডিউলের সময় ভবিষ্যতে হতে হবে (ঢাকা সময়)।");
+            }
+            return scheduleCampaign(request, request.scheduledAt(), currentUsername);
         }
 
-        Section targetSection = null;
-        if (request.targetSectionId() != null) {
-            targetSection = sectionRepository.findById(request.targetSectionId())
-                    .orElseThrow(() -> new NotFoundException("সেকশন পাওয়া যায়নি: " + request.targetSectionId()));
-        }
+        AcademicSession session = requireActiveSession();
+        SchoolClass targetClass = resolveTargetClass(request.targetClassId());
+        Section targetSection = resolveTargetSection(request.targetSectionId());
 
+        // এখনই পাঠানোর আগে প্রাপক আছে কি না দেখা হয় (আগের মতোই)
         List<CampaignRecipient> recipients = resolveRecipients(
                 request.targetAudience(), session.getId(), targetClass, targetSection);
-
         if (recipients.isEmpty()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "নির্বাচিত ক্যাটাগরির জন্য কোনো প্রাপক শিক্ষার্থী পাওয়া যায়নি।");
         }
@@ -223,18 +231,137 @@ public class NotificationCampaignService {
         campaign.setMessage(request.message().trim());
         campaign.setTotalRecipients(recipients.size());
         campaign.setCreatedBy(actorNameResolver.resolve(currentUsername != null ? currentUsername : "ADMIN"));
-
+        campaign.setStatus(CampaignStatus.SCHEDULED);
         NotificationCampaign savedCampaign = campaignRepository.save(campaign);
+
+        return deliver(savedCampaign, "তাৎক্ষণিক", recipients);
+    }
+
+    private CampaignResponse scheduleCampaign(
+            SendCampaignRequest request, LocalDateTime scheduledAt, String currentUsername) {
+        AcademicSession session = requireActiveSession();
+        SchoolClass targetClass = resolveTargetClass(request.targetClassId());
+        Section targetSection = resolveTargetSection(request.targetSectionId());
+
+        List<CampaignRecipient> recipients = resolveRecipients(
+                request.targetAudience(), session.getId(), targetClass, targetSection);
+        if (recipients.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "নির্বাচিত ক্যাটাগরির জন্য কোনো প্রাপক শিক্ষার্থী পাওয়া যায়নি।");
+        }
+
+        NotificationCampaign campaign = new NotificationCampaign();
+        campaign.setTitle(request.title().trim());
+        campaign.setChannel(request.channel());
+        campaign.setTargetAudience(request.targetAudience());
+        campaign.setTargetClass(targetClass);
+        campaign.setTargetSection(targetSection);
+        campaign.setMessage(request.message().trim());
+        campaign.setTotalRecipients(recipients.size());
+        campaign.setCreatedBy(actorNameResolver.resolve(currentUsername != null ? currentUsername : "ADMIN"));
+        campaign.setStatus(CampaignStatus.SCHEDULED);
+        campaign.setScheduledAt(scheduledAt);
+        NotificationCampaign savedCampaign = campaignRepository.save(campaign);
+
+        auditService.log("NOTIFICATION_CAMPAIGN_SCHEDULED", "NOTIFICATION_CAMPAIGN", savedCampaign.getId(),
+                savedCampaign.getTitle() + " | সময়: " + scheduledAt.format(DATE_TIME_FMT)
+                        + " | আনুমানিক প্রাপক: " + savedCampaign.getTotalRecipients());
+        return CampaignResponse.from(savedCampaign, actorNameResolver::resolve);
+    }
+
+    /** শিডিউলার সময় হলে ডাকে; তখনকার প্রাপক তালিকা নতুন করে বের করে SMS পাঠায়। */
+    @Transactional(readOnly = true)
+    public List<Long> findDueScheduledIds() {
+        return campaignRepository.findDueIds(CampaignStatus.SCHEDULED, LocalDateTime.now(DHAKA));
+    }
+
+    /**
+     * নির্ধারিত একটি ক্যাম্পেইন এখন পাঠায়। আগেই পাঠানো/বাতিল হলে কিছু করে না (null)।
+     * ব্যর্থ হলে exception ছড়ে, যাতে শিডিউলার FAILED করে রাখতে পারে।
+     */
+    @Transactional
+    public CampaignResponse executeScheduled(Long campaignId) {
+        NotificationCampaign campaign = campaignRepository.findByIdForUpdate(campaignId).orElse(null);
+        if (campaign == null || campaign.getStatus() != CampaignStatus.SCHEDULED) {
+            return null;
+        }
+        LocalDateTime now = LocalDateTime.now(DHAKA);
+        if (campaign.getScheduledAt() == null || campaign.getScheduledAt().isAfter(now)) {
+            return null;
+        }
+        return deliver(campaign, "নির্ধারিত", resolveRecipients(
+                campaign.getTargetAudience(), requireActiveSession().getId(),
+                campaign.getTargetClass(), campaign.getTargetSection()));
+    }
+
+    /** শিডিউল করা ক্যাম্পেইন পাঠাতে না পারলে তার কারণসহ FAILED করে রাখে। */
+    @Transactional
+    public void markScheduledFailed(Long campaignId, String error) {
+        NotificationCampaign campaign = campaignRepository.findByIdForUpdate(campaignId).orElse(null);
+        if (campaign == null || campaign.getStatus() != CampaignStatus.SCHEDULED) {
+            return;
+        }
+        String reason = truncate(error == null || error.isBlank() ? "অজানা কারণ" : error, 250);
+        campaign.setStatus(CampaignStatus.FAILED);
+        campaign.setFailureReason(reason);
+        campaign.setExecutedAt(LocalDateTime.now(DHAKA));
+        campaignRepository.save(campaign);
+        auditService.log("NOTIFICATION_CAMPAIGN_FAILED", "NOTIFICATION_CAMPAIGN", campaignId,
+                campaign.getTitle() + " | " + truncate(reason, 200));
+    }
+
+    /** নির্ধারিত (এখনো না পাঠানো) ক্যাম্পেইন বাতিল করে। */
+    @Transactional
+    public CampaignResponse cancelScheduled(Long campaignId) {
+        NotificationCampaign campaign = campaignRepository.findByIdForUpdate(campaignId)
+                .orElseThrow(() -> new NotFoundException("ক্যাম্পেইন পাওয়া যায়নি: " + campaignId));
+        if (campaign.getStatus() != CampaignStatus.SCHEDULED) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "শুধু নির্ধারিত (SCHEDULED) ক্যাম্পেইন বাতিল করা যায়।");
+        }
+        campaign.setStatus(CampaignStatus.CANCELLED);
+        campaign.setCancelledAt(LocalDateTime.now(DHAKA));
+        campaignRepository.save(campaign);
+        auditService.log("NOTIFICATION_CAMPAIGN_CANCELLED", "NOTIFICATION_CAMPAIGN", campaignId,
+                campaign.getTitle());
+        return CampaignResponse.from(campaign, actorNameResolver::resolve);
+    }
+
+    private AcademicSession requireActiveSession() {
+        return sessionRepository.findByActiveTrue()
+                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "কোনো সক্রিয় শিক্ষাবর্ষ নেই।"));
+    }
+
+    private SchoolClass resolveTargetClass(Long targetClassId) {
+        if (targetClassId == null) {
+            return null;
+        }
+        return classRepository.findById(targetClassId)
+                .orElseThrow(() -> new NotFoundException("শ্রেণি পাওয়া যায়নি: " + targetClassId));
+    }
+
+    private Section resolveTargetSection(Long targetSectionId) {
+        if (targetSectionId == null) {
+            return null;
+        }
+        return sectionRepository.findById(targetSectionId)
+                .orElseThrow(() -> new NotFoundException("সেকশন পাওয়া যায়নি: " + targetSectionId));
+    }
+
+    private CampaignResponse deliver(
+            NotificationCampaign campaign, String trigger, List<CampaignRecipient> recipients) {
+        if (recipients.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "নির্বাচিত ক্যাটাগরির জন্য কোনো প্রাপক শিক্ষার্থী পাওয়া যায়নি।");
+        }
 
         int sentCount = 0;
         int failedCount = 0;
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(DHAKA);
         String schoolName = institutionProperties.getName();
 
         for (int i = 0; i < recipients.size(); i++) {
             CampaignRecipient r = recipients.get(i);
             String personalizedMessage = renderPersonalizedMessage(
-                    request.message(), r, schoolName, today);
+                    campaign.getMessage(), r, schoolName, today);
 
             int parts = SmsCalculator.calculateParts(personalizedMessage);
             String lang = SmsCalculator.isUnicode(personalizedMessage) ? "BN" : "EN";
@@ -242,7 +369,7 @@ public class NotificationCampaignService {
             NotificationLog logEntry = new NotificationLog();
             logEntry.setStudent(r.student());
             logEntry.setGuardian(r.guardian());
-            logEntry.setNotificationType(resolveNotificationType(request.targetAudience()));
+            logEntry.setNotificationType(resolveNotificationType(campaign.getTargetAudience()));
             logEntry.setEventDate(today);
             logEntry.setPhone(r.phone());
             logEntry.setMessage(personalizedMessage);
@@ -253,7 +380,7 @@ public class NotificationCampaignService {
             try {
                 smsSender.send(r.phone(), personalizedMessage);
                 logEntry.setStatus(NotificationStatus.SENT);
-                logEntry.setSentAt(java.time.Instant.now());
+                logEntry.setSentAt(Instant.now());
                 sentCount++;
             } catch (Exception ex) {
                 log.warn("SMS send failed to {}: {}", r.phone(), ex.getMessage());
@@ -266,15 +393,25 @@ public class NotificationCampaignService {
             logRepository.save(logEntry);
         }
 
-        savedCampaign.setSentCount(sentCount);
-        savedCampaign.setFailedCount(failedCount);
-        campaignRepository.save(savedCampaign);
+        campaign.setTotalRecipients(recipients.size());
+        campaign.setSentCount(sentCount);
+        campaign.setFailedCount(failedCount);
+        campaign.setStatus(CampaignStatus.SENT);
+        campaign.setExecutedAt(LocalDateTime.now(DHAKA));
+        campaign.setFailureReason(null);
+        campaignRepository.save(campaign);
 
-        auditService.log("NOTIFICATION_CAMPAIGN_SENT", "NOTIFICATION_CAMPAIGN", savedCampaign.getId(),
-                savedCampaign.getTitle() + " | প্রাপক: " + savedCampaign.getTotalRecipients()
-                        + " জন | সফল: " + sentCount + " | ব্যর্থ: " + failedCount);
+        auditService.log("NOTIFICATION_CAMPAIGN_SENT", "NOTIFICATION_CAMPAIGN", campaign.getId(),
+                trigger + " | " + campaign.getTitle() + " | প্রাপক: " + campaign.getTotalRecipients()
+                        + " জন | সফল: " + sentCount + " | ব্যর্থ: " + failedCount
+                        + (campaign.getScheduledAt() != null
+                        ? " | নির্ধারিত সময়: " + campaign.getScheduledAt().format(DATE_TIME_FMT) : ""));
 
-        return CampaignResponse.from(savedCampaign, actorNameResolver::resolve);
+        return CampaignResponse.from(campaign, actorNameResolver::resolve);
+    }
+
+    private static String truncate(String value, int max) {
+        return value.length() <= max ? value : value.substring(0, max);
     }
 
     @Transactional(readOnly = true)

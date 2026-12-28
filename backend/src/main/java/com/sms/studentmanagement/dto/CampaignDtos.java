@@ -1,5 +1,6 @@
 package com.sms.studentmanagement.dto;
 
+import com.sms.studentmanagement.entity.CampaignStatus;
 import com.sms.studentmanagement.entity.NotificationAudience;
 import com.sms.studentmanagement.entity.NotificationChannel;
 import com.sms.studentmanagement.entity.NotificationCampaign;
@@ -8,6 +9,7 @@ import com.sms.studentmanagement.entity.NotificationType;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
+import java.time.LocalDateTime;
 
 public final class CampaignDtos {
 
@@ -65,7 +67,8 @@ public final class CampaignDtos {
             Long targetClassId,
             Long targetSectionId,
             String templateCode,
-            @NotBlank(message = "মেসেজের বিষয়বস্তু আবশ্যক") String message
+            @NotBlank(message = "মেসেজের বিষয়বস্তু আবশ্যক") String message,
+            LocalDateTime scheduledAt
     ) {}
 
     public record CampaignResponse(
@@ -83,6 +86,12 @@ public final class CampaignDtos {
             int totalRecipients,
             int sentCount,
             int failedCount,
+            CampaignStatus status,
+            String statusBangla,
+            LocalDateTime scheduledAt,
+            LocalDateTime executedAt,
+            LocalDateTime cancelledAt,
+            String failureReason,
             String createdBy,
             Instant createdAt
     ) {
@@ -106,6 +115,12 @@ public final class CampaignDtos {
                     c.getTotalRecipients(),
                     c.getSentCount(),
                     c.getFailedCount(),
+                    c.getStatus(),
+                    c.getStatus() != null ? c.getStatus().getBanglaLabel() : null,
+                    c.getScheduledAt(),
+                    c.getExecutedAt(),
+                    c.getCancelledAt(),
+                    c.getFailureReason(),
                     actorName.apply(c.getCreatedBy()),
                     c.getCreatedAt()
             );

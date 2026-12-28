@@ -193,6 +193,8 @@ function SendCampaignModal({ classes, templates, onDone, onClose }) {
   const [classId, setClassId] = useState('')
   const [sectionId, setSectionId] = useState('')
   const [message, setMessage] = useState('')
+  const [scheduleMode, setScheduleMode] = useState('now')
+  const [scheduledAt, setScheduledAt] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
@@ -226,6 +228,10 @@ function SendCampaignModal({ classes, templates, onDone, onClose }) {
 
   async function submit(e) {
     e.preventDefault()
+    if (scheduleMode === 'later' && !scheduledAt) {
+      setError('শিডিউলের তারিখ ও সময় দিন')
+      return
+    }
     setBusy(true)
     setError('')
     try {
@@ -236,6 +242,7 @@ function SendCampaignModal({ classes, templates, onDone, onClose }) {
         targetClassId: classId ? Number(classId) : null,
         targetSectionId: sectionId ? Number(sectionId) : null,
         message,
+        scheduledAt: scheduleMode === 'later' ? scheduledAt : null,
       }
       const res = await api('/api/notification-campaigns', { method: 'POST', body })
       onDone(res)
@@ -383,7 +390,48 @@ function SendCampaignModal({ classes, templates, onDone, onClose }) {
           </Badge>
         </div>
 
-        <FormActions busy={busy} onCancel={onClose} submitLabel="এসএমএস প্রেরণ করুন" />
+        <div className="rounded-[10px] border border-[var(--border-hairline)] p-3 space-y-2">
+          <p className="text-xs font-semibold text-[var(--ink-secondary)]">কখন পাঠাবেন?</p>
+          <div className="flex flex-wrap gap-4 text-sm text-[var(--ink-primary)]">
+            <label className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="modalScheduleMode"
+                checked={scheduleMode === 'now'}
+                onChange={() => setScheduleMode('now')}
+              />
+              এখনই পাঠান
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="modalScheduleMode"
+                checked={scheduleMode === 'later'}
+                onChange={() => setScheduleMode('later')}
+              />
+              ভবিষ্যতের তারিখ ও সময়ে পাঠান
+            </label>
+          </div>
+          {scheduleMode === 'later' && (
+            <div>
+              <label htmlFor="modal-scheduled-at" className="mb-1 block text-xs font-semibold text-[var(--ink-secondary)]">
+                কখন পাঠানো হবে? (ঢাকা সময়)
+              </label>
+              <input
+                id="modal-scheduled-at"
+                type="datetime-local"
+                value={scheduledAt}
+                onChange={(e) => setScheduledAt(e.target.value)}
+                className="w-full rounded-xl border border-hairline bg-subtle px-3 py-2 text-sm text-primary focus-ring outline-none"
+              />
+              <p className="mt-1 text-xs text-[var(--ink-tertiary)]">
+                নির্ধারিত সময় এলে নিজে থেকেই SMS যায়। তখনকার প্রাপক তালিকা ব্যবহার হয়।
+              </p>
+            </div>
+          )}
+        </div>
+
+        <FormActions busy={busy} onCancel={onClose} submitLabel={scheduleMode === 'later' ? 'শিডিউল করুন' : 'এসএমএস প্রেরণ করুন'} />
       </form>
     </Modal>
   )
@@ -402,6 +450,8 @@ export default function NotificationsPage() {
   const [campClassId, setCampClassId] = useState('')
   const [campSectionId, setCampSectionId] = useState('')
   const [campMessage, setCampMessage] = useState('')
+  const [campScheduleMode, setCampScheduleMode] = useState('now')
+  const [campScheduledAt, setCampScheduledAt] = useState('')
   const [campBusy, setCampBusy] = useState(false)
   const [campNotice, setCampNotice] = useState(null)
 
@@ -456,6 +506,10 @@ export default function NotificationsPage() {
 
   async function handleSendCampaign(e) {
     e.preventDefault()
+    if (campScheduleMode === 'later' && !campScheduledAt) {
+      setCampNotice({ type: 'error', text: 'শিডিউলের তারিখ ও সময় দিন' })
+      return
+    }
     setCampBusy(true)
     setCampNotice(null)
     try {
@@ -466,20 +520,41 @@ export default function NotificationsPage() {
         targetClassId: campClassId ? Number(campClassId) : null,
         targetSectionId: campSectionId ? Number(campSectionId) : null,
         message: campMessage,
+        scheduledAt: campScheduleMode === 'later' ? campScheduledAt : null,
       }
       const res = await api('/api/notification-campaigns', { method: 'POST', body })
-      setCampNotice({
-        type: res.failedCount > 0 ? 'error' : 'success',
-        text: `ক্যাম্পেইন সম্পন্ন! মোট প্রাপক: ${res.totalRecipients} জন, সফল: ${res.sentCount} টি, ব্যর্থ: ${res.failedCount} টি।`,
-      })
+      if (res.status === 'SCHEDULED') {
+        setCampNotice({
+          type: 'success',
+          text: `ক্যাম্পেইন শিডিউল হয়েছে — ${formatDateTime(res.scheduledAt)}-এ পাঠানো হবে। আনুমানিক প্রাপক: ${res.totalRecipients} জন।`,
+        })
+      } else {
+        setCampNotice({
+          type: res.failedCount > 0 ? 'error' : 'success',
+          text: `ক্যাম্পেইন সম্পন্ন! মোট প্রাপক: ${res.totalRecipients} জন, সফল: ${res.sentCount} টি, ব্যর্থ: ${res.failedCount} টি।`,
+        })
+      }
       reloadCampaigns()
       reloadLogs()
       setCampTitle('')
       setCampMessage('')
+      setCampScheduledAt('')
+      setCampScheduleMode('now')
     } catch (err) {
       setCampNotice({ type: 'error', text: err.message })
     } finally {
       setCampBusy(false)
+    }
+  }
+
+  async function cancelCampaign(id) {
+    if (!window.confirm('এই নির্ধারিত ক্যাম্পেইনটি বাতিল করবেন?')) return
+    setCampNotice(null)
+    try {
+      await api(`/api/notification-campaigns/${id}/cancel`, { method: 'POST' })
+      reloadCampaigns()
+    } catch (err) {
+      setCampNotice({ type: 'error', text: err.message })
     }
   }
 
@@ -729,9 +804,53 @@ export default function NotificationsPage() {
                   </Badge>
                 </div>
 
+                <div className="rounded-[10px] border border-[var(--border-hairline)] p-3 space-y-2">
+                  <p className="text-xs font-semibold text-[var(--ink-secondary)]">কখন পাঠাবেন?</p>
+                  <div className="flex flex-wrap gap-4 text-sm text-[var(--ink-primary)]">
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="radio"
+                        name="campScheduleMode"
+                        checked={campScheduleMode === 'now'}
+                        onChange={() => setCampScheduleMode('now')}
+                      />
+                      এখনই পাঠান
+                    </label>
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="radio"
+                        name="campScheduleMode"
+                        checked={campScheduleMode === 'later'}
+                        onChange={() => setCampScheduleMode('later')}
+                      />
+                      ভবিষ্যতের তারিখ ও সময়ে পাঠান
+                    </label>
+                  </div>
+                  {campScheduleMode === 'later' && (
+                    <div>
+                      <label htmlFor="camp-scheduled-at" className="mb-1 block text-xs font-semibold text-[var(--ink-secondary)]">
+                        কখন পাঠানো হবে? (ঢাকা সময়)
+                      </label>
+                      <input
+                        id="camp-scheduled-at"
+                        type="datetime-local"
+                        value={campScheduledAt}
+                        onChange={(e) => setCampScheduledAt(e.target.value)}
+                        className="w-full rounded-xl border border-hairline bg-subtle px-3 py-2 text-sm text-primary focus-ring outline-none"
+                      />
+                      <p className="mt-1 text-xs text-[var(--ink-tertiary)]">
+                        নির্ধারিত সময় এলে নিজে থেকেই SMS যায় (প্রতি মিনিটে চেক হয়)। তখনকার প্রাপক তালিকা ব্যবহার হয়।
+                      </p>
+                    </div>
+                  )}
+                </div>
+
                 <div className="pt-2">
-                  <Button type="submit" disabled={campBusy || !campMessage || !campTitle}>
-                    {campBusy ? 'মেসেজ প্রেরণ হচ্ছে...' : 'এসএমএস প্রেরণ করুন'}
+                  <Button
+                    type="submit"
+                    disabled={campBusy || !campMessage || !campTitle || (campScheduleMode === 'later' && !campScheduledAt)}
+                  >
+                    {campBusy ? 'পাঠানো হচ্ছে...' : campScheduleMode === 'later' ? 'শিডিউল করুন' : 'এসএমএস প্রেরণ করুন'}
                   </Button>
                 </div>
               </form>
@@ -748,7 +867,22 @@ export default function NotificationsPage() {
                 <div className="space-y-3">
                   {campaigns?.slice(0, 6).map((c) => (
                     <div key={c.id} className="rounded-[10px] border border-[var(--border-hairline)] p-3 text-xs space-y-1 bg-[var(--surface-subtle)]">
-                      <p className="font-semibold text-[var(--ink-primary)]">{c.title}</p>
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="font-semibold text-[var(--ink-primary)]">{c.title}</p>
+                        <Badge
+                          tone={
+                            c.status === 'SCHEDULED'
+                              ? 'amber'
+                              : c.status === 'CANCELLED'
+                                ? 'gray'
+                                : c.status === 'FAILED'
+                                  ? 'red'
+                                  : 'green'
+                          }
+                        >
+                          {c.statusBangla || 'প্রেরিত'}
+                        </Badge>
+                      </div>
                       <p className="text-[var(--ink-secondary)] font-mono line-clamp-2">{c.message}</p>
                       <div className="flex justify-between items-center pt-1 text-[var(--ink-tertiary)]">
                         <span>প্রাপক: {c.totalRecipients} জন</span>
@@ -757,8 +891,24 @@ export default function NotificationsPage() {
                       {c.failedCount > 0 && (
                         <p className="text-[var(--semantic-danger)]">ব্যর্থ: {c.failedCount}</p>
                       )}
+                      {c.status === 'SCHEDULED' && c.scheduledAt && (
+                        <p className="text-[var(--ink-secondary)] font-medium">
+                          পাঠানো হবে: {formatDateTime(c.scheduledAt)} (ঢাকা সময়)
+                        </p>
+                      )}
+                      {c.executedAt && c.status !== 'SCHEDULED' && (
+                        <p className="text-[var(--ink-tertiary)]">পাঠানো হয়েছে: {formatDateTime(c.executedAt)}</p>
+                      )}
+                      {c.failureReason && (
+                        <p className="text-[var(--semantic-danger)]">কারণ: {c.failureReason}</p>
+                      )}
                       <p className="text-[var(--ink-tertiary)]">তৈরিকারক: {c.createdBy || '—'}</p>
                       <p className="text-[var(--ink-tertiary)]">তৈরি: {formatDateTime(c.createdAt)}</p>
+                      {isAdmin && c.status === 'SCHEDULED' && (
+                        <Button size="sm" variant="secondary" onClick={() => cancelCampaign(c.id)}>
+                          বাতিল করুন
+                        </Button>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -892,10 +1042,17 @@ export default function NotificationsPage() {
           templates={templates}
           onDone={(res) => {
             setSendSmsModal(false)
-            setCampNotice({
-              type: res.failedCount > 0 ? 'error' : 'success',
-              text: `ক্যাম্পেইন সম্পন্ন! মোট প্রাপক: ${res.totalRecipients} জন, সফল: ${res.sentCount} টি, ব্যর্থ: ${res.failedCount} টি।`,
-            })
+            if (res.status === 'SCHEDULED') {
+              setCampNotice({
+                type: 'success',
+                text: `ক্যাম্পেইন শিডিউল হয়েছে — ${formatDateTime(res.scheduledAt)}-এ পাঠানো হবে। আনুমানিক প্রাপক: ${res.totalRecipients} জন।`,
+              })
+            } else {
+              setCampNotice({
+                type: res.failedCount > 0 ? 'error' : 'success',
+                text: `ক্যাম্পেইন সম্পন্ন! মোট প্রাপক: ${res.totalRecipients} জন, সফল: ${res.sentCount} টি, ব্যর্থ: ${res.failedCount} টি।`,
+              })
+            }
             reloadCampaigns()
             reloadLogs()
           }}
