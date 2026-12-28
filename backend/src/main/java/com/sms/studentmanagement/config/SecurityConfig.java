@@ -69,7 +69,8 @@ public class SecurityConfig {
                         // ১) সবার জন্য খোলা
                         .requestMatchers("/api/ping").permitAll()
                         .requestMatchers("/api/public/verify/**").permitAll()
-                        .requestMatchers("/api/auth/login", "/api/auth/refresh", "/api/auth/logout").permitAll()
+                        .requestMatchers("/api/auth/login", "/api/auth/refresh", "/api/auth/logout",
+                                "/api/auth/forgot-password", "/api/auth/reset-password").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         // SEC-08: health/info খোলা থাকে; বাকি actuator শুধু trusted internal network থেকে।
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()

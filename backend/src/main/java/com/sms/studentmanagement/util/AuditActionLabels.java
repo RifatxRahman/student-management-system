@@ -16,6 +16,9 @@ public final class AuditActionLabels {
             Map.entry("AUTH_LOGOUT", "লগআউট"),
             Map.entry("AUTH_PASSWORD_CHANGED", "পাসওয়ার্ড বদল"),
             Map.entry("AUTH_PASSWORD_CHANGE_FAILED", "পাসওয়ার্ড বদল ব্যর্থ"),
+            Map.entry("AUTH_PASSWORD_RESET_REQUESTED", "পাসওয়ার্ড রিসেট কোড অনুরোধ"),
+            Map.entry("AUTH_PASSWORD_RESET_SUCCESS", "পাসওয়ার্ড রিসেট (SMS কোড)"),
+            Map.entry("AUTH_PASSWORD_RESET_FAILED", "পাসওয়ার্ড রিসেট ব্যর্থ"),
             Map.entry("SECURITY_TOKEN_THEFT_DETECTED", "টোকেন চুরির সন্দেহ শনাক্ত"),
 
             // RBAC & Users
@@ -27,6 +30,7 @@ public final class AuditActionLabels {
             Map.entry("USER_PERMISSIONS_OVERRIDDEN", "কাস্টম পারমিশন ওভাররাইড"),
             Map.entry("USER_CREATED", "ইউজার তৈরি"),
             Map.entry("USER_PASSWORD_RESET", "ইউজার পাসওয়ার্ড রিসেট"),
+            Map.entry("USER_PHONE_UPDATED", "ইউজার মোবাইল নম্বর বদল"),
 
             // Students & Guardians
             Map.entry("STUDENT_CREATED", "শিক্ষার্থী তৈরি"),

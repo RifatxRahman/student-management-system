@@ -14,6 +14,7 @@ import com.sms.studentmanagement.entity.Role;
 import com.sms.studentmanagement.entity.User;
 import com.sms.studentmanagement.entity.UserStatus;
 import com.sms.studentmanagement.service.AuthService;
+import com.sms.studentmanagement.service.PasswordResetService;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -31,7 +32,8 @@ class AuthControllerCookieTest {
                 new AppProperties.Security("test-secret", 15, 7, cookieSecure, 5, 15);
 
         return MockMvcBuilders.standaloneSetup(
-                        new AuthController(mockAuthService(), new AppProperties(security, null)))
+                        new AuthController(mockAuthService(), mock(PasswordResetService.class),
+                                new AppProperties(security, null)))
                 .build();
     }
 

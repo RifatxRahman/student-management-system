@@ -35,6 +35,10 @@ public class User extends BaseEntity {
     @Column(name = "full_name", nullable = false, length = 100)
     private String fullName;
 
+    // নিজে পাসওয়ার্ড রিসেটের SMS কোড এই নম্বরে যায় (ঐচ্ছিক)
+    @Column(length = 20)
+    private String phone;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false, length = 20)

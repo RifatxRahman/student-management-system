@@ -21,7 +21,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class SameOriginFilter extends OncePerRequestFilter {
 
     private static final Set<String> PROTECTED_PATHS = Set.of(
-            "/api/auth/login", "/api/auth/refresh", "/api/auth/logout");
+            "/api/auth/login", "/api/auth/refresh", "/api/auth/logout",
+            "/api/auth/forgot-password", "/api/auth/reset-password");
     private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS");
 
     private static final String FORBIDDEN_BODY =

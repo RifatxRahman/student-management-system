@@ -4,15 +4,21 @@ import com.sms.studentmanagement.config.AppProperties;
 import com.sms.studentmanagement.dto.ChangePasswordRequest;
 import com.sms.studentmanagement.dto.LoginRequest;
 import com.sms.studentmanagement.dto.LoginResponse;
+import com.sms.studentmanagement.dto.PasswordResetDtos.ForgotPasswordRequest;
+import com.sms.studentmanagement.dto.PasswordResetDtos.ForgotPasswordResponse;
+import com.sms.studentmanagement.dto.PasswordResetDtos.ResetPasswordRequest;
 import com.sms.studentmanagement.dto.UserResponse;
 import com.sms.studentmanagement.service.AuthService;
+import com.sms.studentmanagement.service.PasswordResetService;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import java.time.Duration;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.CookieValue;
@@ -31,6 +37,7 @@ public class AuthController {
     private static final String REFRESH_COOKIE = "refresh_token";
 
     private final AuthService authService;
+    private final PasswordResetService passwordResetService;
     private final AppProperties props;
 
     @PostMapping("/login")
@@ -63,6 +70,22 @@ public class AuthController {
     @GetMapping("/me")
     public UserResponse me(@AuthenticationPrincipal Jwt jwt) {
         return UserResponse.from(authService.getUser(Long.valueOf(jwt.getSubject())));
+    }
+
+    /** নিজে পাসওয়ার্ড রিসেট — ধাপ ১: ইউজারনেমের নিবন্ধিত মোবাইলে ৬ সংখ্যার কোড পাঠায়। */
+    @PostMapping("/forgot-password")
+    public ResponseEntity<ForgotPasswordResponse> forgotPassword(
+            @Valid @RequestBody ForgotPasswordRequest request) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(passwordResetService.requestOtp(request.username()));
+    }
+
+    /** নিজে পাসওয়ার্ড রিসেট — ধাপ ২: কোড যাচাই করে নতুন পাসওয়ার্ড সেট করে। */
+    @PostMapping("/reset-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        passwordResetService.resetPassword(request.username(), request.otp(), request.newPassword());
     }
 
     @PostMapping("/change-password")

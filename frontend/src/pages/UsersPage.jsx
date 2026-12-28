@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { api } from '../api/client.js'
 import { useAuth } from '../auth/useAuth.js'
 import EntityForm from '../components/EntityForm.jsx'
-import { Alert, Badge, Button, Card, EmptyState, LoadState, Modal, PageHeader, SelectField, Table, Td } from '../components/ui.jsx'
+import { Alert, Badge, Button, Card, EmptyState, LoadState, Modal, PageHeader, SelectField, Table, Td, TextField } from '../components/ui.jsx'
 import { useFetch } from '../hooks/useFetch.js'
 import { formatDateTime, roleLabel } from '../utils/format.js'
 
@@ -14,6 +14,11 @@ const FIELDS = [
     required: true,
   },
   { name: 'fullName', label: 'পুরো নাম', required: true },
+  {
+    name: 'phone',
+    label: 'মোবাইল নম্বর',
+    hint: 'ঐচ্ছিক — পাসওয়ার্ড ভুলে গেলে এই নম্বরে SMS কোড যাবে',
+  },
   {
     name: 'role',
     label: 'ভূমিকা',
@@ -437,6 +442,51 @@ function RoleMatrixTab() {
   )
 }
 
+function PhoneModal({ user, onClose, onSaved }) {
+  const [phone, setPhone] = useState(user.phone || '')
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  async function save(event) {
+    event.preventDefault()
+    setError('')
+    setSaving(true)
+    try {
+      await api(`/api/admin/users/${user.id}/phone`, { method: 'PUT', body: { phone } })
+      onSaved?.()
+      onClose()
+    } catch (err) {
+      setError(err.message)
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal title={`${user.fullName} — মোবাইল নম্বর`} onClose={onClose}>
+      <form onSubmit={save} className="space-y-4">
+        {error && <Alert>{error}</Alert>}
+        <p className="text-sm text-[var(--ink-secondary)]">
+          পাসওয়ার্ড ভুলে গেলে এই নম্বরে SMS কোড যাবে। খালি রাখলে নম্বর মুছে যাবে।
+        </p>
+        <TextField
+          label="মোবাইল নম্বর"
+          value={phone}
+          onChange={(event) => setPhone(event.target.value)}
+          hint="যেমন: 01712345678"
+        />
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
+            বাতিল
+          </Button>
+          <Button type="submit" disabled={saving}>
+            {saving ? 'সংরক্ষণ হচ্ছে...' : 'সংরক্ষণ করুন'}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
 export default function UsersPage() {
   const { user: me } = useAuth()
   const { data, error, loading, reload } = useFetch('/api/admin/users')
@@ -445,6 +495,7 @@ export default function UsersPage() {
   const [passwordInfo, setPasswordInfo] = useState(null)
   const [actionError, setActionError] = useState('')
   const [selectedUserForPerms, setSelectedUserForPerms] = useState(null)
+  const [selectedUserForPhone, setSelectedUserForPhone] = useState(null)
   const [loginFilter, setLoginFilter] = useState('')
   const [sortBy, setSortBy] = useState('name')
 
@@ -583,7 +634,7 @@ export default function UsersPage() {
                 {data?.length === 0 ? 'কোনো ইউজার নেই।' : 'এই ফিল্টারে কোনো ইউজার নেই।'}
               </EmptyState>
             ) : (
-              <Table headers={['নাম', 'ইউজারনেম', 'ভূমিকা', 'অবস্থা', 'শেষ লগইন', 'পারমিশন', 'কাজ']}>
+              <Table headers={['নাম', 'ইউজারনেম', 'ভূমিকা', 'মোবাইল', 'অবস্থা', 'শেষ লগইন', 'পারমিশন', 'কাজ']}>
                 {visibleUsers.map((u) => (
                   <tr key={u.id}>
                     <Td className="font-medium text-[var(--ink-primary)]">{u.fullName}</Td>
@@ -592,6 +643,13 @@ export default function UsersPage() {
                       <Badge tone={u.role === 'ADMIN' ? 'red' : u.role === 'TEACHER' ? 'brand' : 'amber'}>
                         {roleLabel(u.role)}
                       </Badge>
+                    </Td>
+                    <Td className="whitespace-nowrap text-xs text-[var(--ink-secondary)]">
+                      {u.phone ? (
+                        <span className="font-mono">{u.phone}</span>
+                      ) : (
+                        <span className="text-[var(--ink-tertiary)]">নেই</span>
+                      )}
                     </Td>
                     <Td>
                       <div className="flex flex-wrap gap-1">
@@ -624,6 +682,9 @@ export default function UsersPage() {
                     </Td>
                     <Td>
                       <div className="flex flex-wrap gap-2">
+                        <Button variant="secondary" size="sm" onClick={() => setSelectedUserForPhone(u)}>
+                          মোবাইল
+                        </Button>
                         <Button variant="secondary" size="sm" onClick={() => resetPassword(u)}>
                           পাসওয়ার্ড রিসেট
                         </Button>
@@ -667,6 +728,14 @@ export default function UsersPage() {
           user={selectedUserForPerms}
           onClose={() => setSelectedUserForPerms(null)}
           onUpdated={reload}
+        />
+      )}
+
+      {selectedUserForPhone && (
+        <PhoneModal
+          user={selectedUserForPhone}
+          onClose={() => setSelectedUserForPhone(null)}
+          onSaved={reload}
         />
       )}
 

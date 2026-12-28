@@ -18,7 +18,17 @@ public final class AdminUserDtos {
                     message = "ইউজারনেমে শুধু ইংরেজি অক্ষর, সংখ্যা, ডট, আন্ডারস্কোর ও হাইফেন চলবে")
             String username,
             @NotBlank @Size(max = 100) String fullName,
+            @Size(max = 20)
+            @Pattern(regexp = "^$|^[0-9+\\- ]{6,20}$", message = "মোবাইল নম্বর সঠিক নয়")
+            String phone,
             @NotNull Role role) {
+    }
+
+    /** নিজে পাসওয়ার্ড রিসেটের SMS কোড যেখানে যাবে; খালি দিলে নম্বর মুছে যায়। */
+    public record UpdateUserPhoneRequest(
+            @Size(max = 20)
+            @Pattern(regexp = "^$|^[0-9+\\- ]{6,20}$", message = "মোবাইল নম্বর সঠিক নয়")
+            String phone) {
     }
 
     /** SEC-10: temporary password এর বদলে একবার ব্যবহারযোগ্য token যায়। */
