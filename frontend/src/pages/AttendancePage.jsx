@@ -6,6 +6,15 @@ import { ATTENDANCE_STATUSES, todayISO } from '../utils/format.js'
 
 const MIN_REASON = 5
 
+const GRID_TONE = {
+  PRESENT: 'border-status-ok text-status-ok',
+  ABSENT: 'border-status-bad text-status-bad',
+  LATE: 'border-status-warn text-status-warn',
+  LEAVE: 'border-hairline text-muted',
+}
+
+const GRID_VIEW_KEY = 'sms_attendance_view'
+
 // বাছা বোতামের স্ট্যাটাস আইকন ও স্টাইল
 function clean(text) {
   return (text ?? '').trim()
@@ -54,7 +63,7 @@ function StatusButtons({ value, disabled, onChange }) {
             disabled={disabled}
             aria-pressed={isSelected}
             onClick={() => onChange(status.value)}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition duration-150 focus-ring disabled:cursor-not-allowed disabled:opacity-40 ${
+            className={`inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium transition duration-150 focus-ring disabled:cursor-not-allowed disabled:opacity-40 ${
               isSelected
                 ? 'bg-accent text-accent-contrast shadow-xs'
                 : 'bg-subtle text-muted border border-hairline hover:bg-strong hover:text-primary'
@@ -78,6 +87,23 @@ function SheetEditor({ sheet, onSaved }) {
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [view, setView] = useState(() => {
+    try {
+      return localStorage.getItem(GRID_VIEW_KEY) === 'grid' ? 'grid' : 'list'
+    } catch {
+      return 'list'
+    }
+  })
+  const [gridStatus, setGridStatus] = useState('ABSENT')
+
+  function changeView(next) {
+    setView(next)
+    try {
+      localStorage.setItem(GRID_VIEW_KEY, next)
+    } catch {
+      // localStorage না থাকলে শুধু এই পাতা পর্যন্ত মোড চলবে
+    }
+  }
 
   const locked = !sheet.editable
 
@@ -179,6 +205,30 @@ function SheetEditor({ sheet, onSaved }) {
       ) : (
         <>
           <Card>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-4 py-3 print:hidden">
+              <div className="inline-flex rounded-xl border border-hairline bg-subtle p-0.5" role="group" aria-label="হাজিরার প্রদর্শন মোড">
+                {[
+                  { key: 'list', label: 'তালিকা' },
+                  { key: 'grid', label: 'দ্রুত গ্রিড' },
+                ].map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    aria-pressed={view === item.key}
+                    onClick={() => changeView(item.key)}
+                    className={`min-h-9 rounded-lg px-3.5 text-xs font-semibold transition-colors focus-ring ${
+                      view === item.key
+                        ? 'bg-accent text-accent-contrast shadow-xs'
+                        : 'text-muted hover:text-primary'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              <span className="text-[11px] text-muted">মোবাইলে "দ্রুত গ্রিড": নিচের অবস্থা বেছে রোল কার্ডে চাপ দিন</span>
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-4 py-3">
               <div className="flex flex-wrap gap-2">
                 <Badge tone="green">উপস্থিত {counts.PRESENT}</Badge>
@@ -195,43 +245,111 @@ function SheetEditor({ sheet, onSaved }) {
               )}
             </div>
 
-            <ul className="divide-y divide-hairline">
-              {rows.map((row) => {
-                const current = draft[row.enrollmentId]
-                return (
-                  <li key={row.enrollmentId} className="space-y-2 px-4 py-3">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-subtle border border-hairline text-sm font-bold text-primary font-display tabular-nums">
-                          {row.rollNumber}
-                        </span>
-                        <div>
-                          <p className="text-sm font-semibold text-primary">{row.studentName}</p>
-                          <p className="font-mono text-xs text-muted">{row.studentCode}</p>
-                        </div>
-                      </div>
-                      <StatusButtons
-                        value={current.status}
-                        disabled={locked}
-                        onChange={(status) => setStatus(row.enrollmentId, status)}
-                      />
+            {view === 'grid' ? (
+              <div className="space-y-3 p-4">
+                {!locked && (
+                  <div className="space-y-2 rounded-xl border border-hairline bg-subtle p-3">
+                    <p className="text-xs font-semibold text-muted">কার্ডে চাপ দিলে যে অবস্থা বসবে:</p>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {ATTENDANCE_STATUSES.map((status) => {
+                        const selected = gridStatus === status.value
+                        return (
+                          <button
+                            key={status.value}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() => setGridStatus(status.value)}
+                            className={`min-h-11 rounded-xl border px-3 text-sm font-semibold transition-colors focus-ring ${
+                              selected
+                                ? 'border-accent bg-accent text-accent-contrast shadow-xs'
+                                : 'border-hairline bg-surface text-primary hover:bg-strong'
+                            }`}
+                          >
+                            {status.label}
+                          </button>
+                        )
+                      })}
                     </div>
-                    {current.status && current.status !== 'PRESENT' && (
-                      <input
-                        type="text"
-                        maxLength={255}
-                        disabled={locked}
-                        value={current.remark}
-                        onChange={(event) => setRemark(row.enrollmentId, event.target.value)}
-                        placeholder="মন্তব্য (ঐচ্ছিক)"
-                        aria-label={`${row.studentName}-এর মন্তব্য`}
-                        className="block w-full min-h-10 rounded-xl border border-hairline px-3.5 py-2 text-sm bg-subtle text-primary placeholder:text-muted outline-none focus-ring disabled:opacity-50"
-                      />
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
+                  </div>
+                )}
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+                  {rows.map((row) => {
+                    const current = draft[row.enrollmentId]
+                    const tone = current.status ? GRID_TONE[current.status] : 'border-dashed border-line text-muted'
+                    const statusLabel = ATTENDANCE_STATUSES.find((s) => s.value === current.status)?.label
+                    return (
+                      <div key={row.enrollmentId} className="space-y-1">
+                        <button
+                          type="button"
+                          disabled={locked}
+                          aria-label={`রোল ${row.rollNumber}, ${row.studentName}: ${statusLabel ?? 'বাকি'}`}
+                          onClick={() => setStatus(row.enrollmentId, gridStatus)}
+                          className={`flex min-h-[64px] w-full flex-col items-center justify-center rounded-xl border-2 bg-surface px-2 py-2 text-center transition active:scale-[0.98] focus-ring disabled:cursor-not-allowed disabled:opacity-50 ${tone}`}
+                        >
+                          <span className="font-display text-lg font-bold tabular-nums leading-none">
+                            {row.rollNumber}
+                          </span>
+                          <span className="mt-1 line-clamp-1 max-w-full text-[11px] font-medium text-primary">
+                            {row.studentName}
+                          </span>
+                          <span className="mt-0.5 text-[10px] font-semibold">{statusLabel ?? 'বাকি'}</span>
+                        </button>
+                        {current.status && current.status !== 'PRESENT' && (
+                          <input
+                            type="text"
+                            maxLength={255}
+                            disabled={locked}
+                            value={current.remark}
+                            onChange={(event) => setRemark(row.enrollmentId, event.target.value)}
+                            placeholder="মন্তব্য"
+                            aria-label={`${row.studentName}-এর মন্তব্য`}
+                            className="block min-h-9 w-full rounded-lg border border-hairline bg-subtle px-2 py-1 text-xs text-primary placeholder:text-muted outline-none focus-ring disabled:opacity-50"
+                          />
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            ) : (
+              <ul className="divide-y divide-hairline">
+                {rows.map((row) => {
+                  const current = draft[row.enrollmentId]
+                  return (
+                    <li key={row.enrollmentId} className="space-y-2 px-4 py-3">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-subtle border border-hairline text-sm font-bold text-primary font-display tabular-nums">
+                            {row.rollNumber}
+                          </span>
+                          <div>
+                            <p className="text-sm font-semibold text-primary">{row.studentName}</p>
+                            <p className="font-mono text-xs text-muted">{row.studentCode}</p>
+                          </div>
+                        </div>
+                        <StatusButtons
+                          value={current.status}
+                          disabled={locked}
+                          onChange={(status) => setStatus(row.enrollmentId, status)}
+                        />
+                      </div>
+                      {current.status && current.status !== 'PRESENT' && (
+                        <input
+                          type="text"
+                          maxLength={255}
+                          disabled={locked}
+                          value={current.remark}
+                          onChange={(event) => setRemark(row.enrollmentId, event.target.value)}
+                          placeholder="মন্তব্য (ঐচ্ছিক)"
+                          aria-label={`${row.studentName}-এর মন্তব্য`}
+                          className="block w-full min-h-10 rounded-xl border border-hairline px-3.5 py-2 text-sm bg-subtle text-primary placeholder:text-muted outline-none focus-ring disabled:opacity-50"
+                        />
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
           </Card>
 
           {!locked && (
