@@ -6,6 +6,129 @@ import { bnNumber, formatDateTime } from '../utils/format.js'
 
 const DAY_CHOICES = Array.from({ length: 31 }, (_, i) => i + 1)
 
+// SMS খরচ ও ডেলিভারি ড্যাশবোর্ড: কত গেছে, কত ব্যর্থ, আনুমানিক খরচ
+function SmsAnalyticsCard() {
+  const [days, setDays] = useState(30)
+  const { data, loading, error, reload } = useQuery(`/api/admin/notifications/analytics?days=${days}`)
+
+  return (
+    <Card className="space-y-4 p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-base font-bold text-primary font-display">SMS খরচ ও ডেলিভারি ড্যাশবোর্ড</h2>
+          <p className="mt-1 text-xs text-muted">
+            কত SMS গেল, কত ব্যর্থ, আনুমানিক খরচ কত — খরচের হার উপরের সেটিংস থেকে নেওয়া হয়।
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[7, 30, 90].map((d) => (
+            <button
+              key={d}
+              type="button"
+              aria-pressed={days === d}
+              onClick={() => setDays(d)}
+              className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition focus-ring ${
+                days === d
+                  ? 'border-accent bg-accent text-accent-contrast'
+                  : 'border-hairline bg-surface text-muted hover:text-primary'
+              }`}
+            >
+              শেষ {d} দিন
+            </button>
+          ))}
+          <Button size="sm" variant="secondary" onClick={reload}>
+            রিফ্রেশ
+          </Button>
+        </div>
+      </div>
+
+      <LoadState loading={loading} error={error}>
+        {data && (
+          <>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-xl border border-hairline bg-subtle p-4">
+                <p className="text-xs text-muted">মোট SMS পার্ট (সব অবস্থা)</p>
+                <p className="mt-1 text-2xl font-bold text-primary font-display tabular-nums">{data.totalParts}</p>
+                <p className="mt-1 text-[11px] text-muted">{data.totalLogs} টি বার্তা</p>
+              </div>
+              <div className="rounded-xl border border-hairline bg-subtle p-4">
+                <p className="text-xs text-muted">সফলভাবে প্রেরিত</p>
+                <p className="mt-1 text-2xl font-bold text-status-ok font-display tabular-nums">{data.sent}</p>
+                <p className="mt-1 text-[11px] text-muted">{data.sentParts} টি SMS পার্ট</p>
+              </div>
+              <div className="rounded-xl border border-hairline bg-subtle p-4">
+                <p className="text-xs text-muted">ব্যর্থ / অপেক্ষমাণ</p>
+                <p className="mt-1 text-2xl font-bold text-status-bad font-display tabular-nums">
+                  {data.failed} / {data.pending}
+                </p>
+                <p className="mt-1 text-[11px] text-muted">ব্যর্থ / অপেক্ষমাণ বার্তা</p>
+              </div>
+              <div className="rounded-xl border border-hairline bg-subtle p-4">
+                <p className="text-xs text-muted">আনুমানিক খরচ (প্রেরিত)</p>
+                <p className="mt-1 text-2xl font-bold text-primary font-display tabular-nums">
+                  ৳ {Number(data.estimatedCost || 0).toLocaleString('en-US')}
+                </p>
+                <p className="mt-1 text-[11px] text-muted">প্রতি পার্ট ৳ {data.costPerSms}</p>
+              </div>
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-2">
+              <div className="overflow-x-auto rounded-xl border border-hairline">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-hairline bg-subtle text-xs text-muted">
+                      <th className="px-3 py-2">অবস্থা</th>
+                      <th className="px-3 py-2 text-right">বার্তা</th>
+                      <th className="px-3 py-2 text-right">SMS পার্ট</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-hairline tabular-nums">
+                    {(data.statusBreakdown ?? []).map((s) => (
+                      <tr key={s.status}>
+                        <td className="px-3 py-2 text-primary">{s.label}</td>
+                        <td className="px-3 py-2 text-right">{s.count}</td>
+                        <td className="px-3 py-2 text-right">{s.parts}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="overflow-x-auto rounded-xl border border-hairline">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-hairline bg-subtle text-xs text-muted">
+                      <th className="px-3 py-2">বার্তার ধরন</th>
+                      <th className="px-3 py-2 text-right">বার্তা</th>
+                      <th className="px-3 py-2 text-right">SMS পার্ট</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-hairline tabular-nums">
+                    {(data.typeBreakdown ?? []).length === 0 ? (
+                      <tr>
+                        <td colSpan={3} className="px-3 py-3 text-center text-xs text-muted">
+                          এই সময়সীমায় কোনো SMS নেই।
+                        </td>
+                      </tr>
+                    ) : (
+                      data.typeBreakdown.map((t) => (
+                        <tr key={t.type}>
+                          <td className="px-3 py-2 text-primary">{t.label}</td>
+                          <td className="px-3 py-2 text-right">{t.count}</td>
+                          <td className="px-3 py-2 text-right">{t.parts}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </>
+        )}
+      </LoadState>
+    </Card>
+  )
+}
+
 // বকেয়া ফি অটো রিমাইন্ডার: মাসের কোন তারিখে, কী লেখায় SMS যাবে
 function FeeReminderCard() {
   const { data, loading, error, reload } = useQuery('/api/admin/fee-reminder-settings')
@@ -364,6 +487,7 @@ export default function SmsSettingsPage() {
             </Card>
 
             <FeeReminderCard />
+            <SmsAnalyticsCard />
           </div>
         )}
       </LoadState>

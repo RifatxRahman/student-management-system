@@ -53,4 +53,33 @@ public interface NotificationLogRepository extends JpaRepository<NotificationLog
             order by n.id desc
             """)
     List<NotificationLog> findRecentByGuardianId(@Param("guardianId") Long guardianId, Pageable pageable);
+
+    /** SMS খরচ ও ডেলিভারি ড্যাশবোর্ড: অবস্থা অনুযায়ী বার্তা ও SMS পার্টের সংখ্যা। */
+    @Query("""
+            select n.status as status, count(n) as count, coalesce(sum(n.smsParts), 0) as parts
+            from NotificationLog n
+            where n.createdAt >= :from
+            group by n.status
+            """)
+    List<StatusSummary> summarizeByStatus(@Param("from") java.time.Instant from);
+
+    @Query("""
+            select n.notificationType as type, count(n) as count, coalesce(sum(n.smsParts), 0) as parts
+            from NotificationLog n
+            where n.createdAt >= :from
+            group by n.notificationType
+            """)
+    List<TypeSummary> summarizeByType(@Param("from") java.time.Instant from);
+
+    interface StatusSummary {
+        NotificationStatus getStatus();
+        long getCount();
+        long getParts();
+    }
+
+    interface TypeSummary {
+        NotificationType getType();
+        long getCount();
+        long getParts();
+    }
 }

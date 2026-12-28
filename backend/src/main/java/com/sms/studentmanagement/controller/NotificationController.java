@@ -3,8 +3,10 @@ package com.sms.studentmanagement.controller;
 import com.sms.studentmanagement.dto.NotificationDtos.DispatchResult;
 import com.sms.studentmanagement.dto.NotificationDtos.NotificationResponse;
 import com.sms.studentmanagement.dto.PageResponse;
+import com.sms.studentmanagement.dto.SmsAnalyticsDtos.SmsAnalyticsResponse;
 import com.sms.studentmanagement.entity.NotificationStatus;
 import com.sms.studentmanagement.service.NotificationService;
+import com.sms.studentmanagement.service.SmsAnalyticsService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class NotificationController {
 
     private final NotificationService service;
+    private final SmsAnalyticsService analyticsService;
 
     @GetMapping
     public PageResponse<NotificationResponse> list(
@@ -27,6 +30,11 @@ public class NotificationController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return service.list(status, page, size);
+    }
+
+    @GetMapping("/analytics")
+    public SmsAnalyticsResponse analytics(@RequestParam(required = false) Integer days) {
+        return analyticsService.getAnalytics(days);
     }
 
     @PostMapping("/dispatch")
