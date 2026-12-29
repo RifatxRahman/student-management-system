@@ -6,7 +6,16 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
+import com.sms.studentmanagement.dto.AdminUserDtos.CreatedUserResponse;
+import com.sms.studentmanagement.dto.PeopleDtos.StudentPortalCredentialsResponse;
+import com.sms.studentmanagement.dto.PeopleDtos.StudentPortalInfo;
+import com.sms.studentmanagement.dto.UserResponse;
 import com.sms.studentmanagement.entity.Enrollment;
+import com.sms.studentmanagement.entity.Role;
+import com.sms.studentmanagement.entity.User;
+import com.sms.studentmanagement.entity.UserStatus;
+import com.sms.studentmanagement.exception.ApiException;
+import org.springframework.http.HttpStatus;
 import com.sms.studentmanagement.entity.EnrollmentStatus;
 import com.sms.studentmanagement.entity.Student;
 import com.sms.studentmanagement.entity.StudentStatus;
@@ -89,6 +98,73 @@ class StudentServiceTest {
         service.softDelete(1L);
 
         assertNotNull(student.getDeletedAt());
+    }
+
+    @Test
+    void getPortalAccountReturnsEmptyInfoWhenNoAccount() {
+        StudentPortalInfo info = service.getPortalAccount(1L);
+
+        assertNull(info.userId());
+        assertNull(info.username());
+        assertNull(info.status());
+    }
+
+    @Test
+    void createPortalAccountRejectsAlreadyLinkedStudent() {
+        student.setUser(new User());
+
+        ApiException error = assertThrows(ApiException.class, () -> service.createPortalAccount(1L, null));
+
+        assertEquals(HttpStatus.CONFLICT, error.getStatus());
+    }
+
+    @Test
+    void createPortalAccountUsesStudentCodeAndCreatesStudentRoleUser() {
+        student.setPhone("01711000001");
+        User user = new User();
+        user.setId(50L);
+        user.setUsername("2026-00001");
+        user.setFullName("Rahim");
+        user.setRole(Role.STUDENT);
+        user.setStatus(UserStatus.ACTIVE);
+        when(adminUserService.create("2026-00001", "Rahim", Role.STUDENT, "01711000001"))
+                .thenReturn(new CreatedUserResponse(UserResponse.from(user), "reveal-token", 120));
+        when(userRepository.findById(50L)).thenReturn(Optional.of(user));
+
+        StudentPortalCredentialsResponse response = service.createPortalAccount(1L, null);
+
+        assertEquals("2026-00001", response.username());
+        assertEquals("reveal-token", response.revealToken());
+        assertEquals(user, student.getUser());
+    }
+
+    @Test
+    void resetPasswordRequiresExistingPortalAccount() {
+        ApiException error = assertThrows(ApiException.class, () -> service.resetPortalPassword(1L));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatus());
+    }
+
+    @Test
+    void togglePortalStatusDeactivatesActiveUser() {
+        User user = new User();
+        user.setId(50L);
+        user.setUsername("2026-00001");
+        user.setFullName("Rahim");
+        user.setRole(Role.STUDENT);
+        user.setStatus(UserStatus.ACTIVE);
+        student.setUser(user);
+        User deactivated = new User();
+        deactivated.setId(50L);
+        deactivated.setUsername("2026-00001");
+        deactivated.setFullName("Rahim");
+        deactivated.setRole(Role.STUDENT);
+        deactivated.setStatus(UserStatus.DEACTIVATED);
+        when(adminUserService.deactivate(50L, -1L)).thenReturn(UserResponse.from(deactivated));
+
+        StudentPortalInfo info = service.togglePortalStatus(1L);
+
+        assertEquals("DEACTIVATED", info.status());
     }
 
     @Test

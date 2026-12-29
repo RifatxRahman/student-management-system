@@ -82,12 +82,14 @@ public class DashboardService {
         boolean teacherScope = actor != null && !actor.admin();
         boolean branchScope = !teacherScope && institutionId != null;
         List<Long> branchSectionIds = new ArrayList<>();
+        Set<Long> branchClassIds = new java.util.HashSet<>();
         if (branchScope) {
-            List<Section> allSections = sectionRepository.searchOrdered(null);
-            for (int i = 0; i < allSections.size(); i++) {
-                Section sec = allSections.get(i);
+            List<Section> branchSections = sectionRepository.searchOrdered(null);
+            for (int i = 0; i < branchSections.size(); i++) {
+                Section sec = branchSections.get(i);
                 if (sec.getInstitution() != null && institutionId.equals(sec.getInstitution().getId())) {
                     branchSectionIds.add(sec.getId());
+                    branchClassIds.add(sec.getSchoolClass().getId());
                 }
             }
         }
@@ -135,15 +137,7 @@ public class DashboardService {
             java.util.Optional<AcademicSession> activeSession = academicSessionRepository.findByActiveTrue();
             sessionName = activeSession.map(AcademicSession::getName)
                     .orElse("কোনো সক্রিয় সেশন নেই");
-            java.util.Set<Long> classIds = new java.util.HashSet<>();
-            List<Section> allSections = sectionRepository.searchOrdered(null);
-            for (int i = 0; i < allSections.size(); i++) {
-                Section sec = allSections.get(i);
-                if (sec.getInstitution() != null && institutionId.equals(sec.getInstitution().getId())) {
-                    classIds.add(sec.getSchoolClass().getId());
-                }
-            }
-            totalClasses = classIds.size();
+            totalClasses = branchClassIds.size();
             totalStudents = (activeSession.isPresent() && !branchSectionIds.isEmpty())
                     ? enrollmentRepository.countActiveInSections(
                             activeSession.get().getId(), branchSectionIds, EnrollmentStatus.ACTIVE)

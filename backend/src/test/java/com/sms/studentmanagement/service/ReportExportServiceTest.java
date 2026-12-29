@@ -1,0 +1,151 @@
+package com.sms.studentmanagement.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import com.sms.studentmanagement.dto.AccountDtos.AccountsSummaryResponse;
+import com.sms.studentmanagement.dto.DocumentPrintDtos.DueListResponse;
+import com.sms.studentmanagement.dto.DocumentPrintDtos.DueListStudentRow;
+import com.sms.studentmanagement.dto.FeeDtos.FeeStructureResponse;
+import com.sms.studentmanagement.dto.PeopleDtos.TeacherResponse;
+import com.sms.studentmanagement.entity.FeeFrequency;
+import com.sms.studentmanagement.entity.Guardian;
+import com.sms.studentmanagement.repository.GuardianRepository;
+import java.io.ByteArrayInputStream;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.Sort;
+
+class ReportExportServiceTest {
+
+    FeeStructureService feeStructureService;
+    DocumentPrintService documentPrintService;
+    AccountsService accountsService;
+    TeacherService teacherService;
+    GuardianRepository guardianRepository;
+    ReportExportService service;
+
+    @BeforeEach
+    void setUp() {
+        feeStructureService = mock(FeeStructureService.class);
+        documentPrintService = mock(DocumentPrintService.class);
+        accountsService = mock(AccountsService.class);
+        teacherService = mock(TeacherService.class);
+        guardianRepository = mock(GuardianRepository.class);
+        service = new ReportExportService(
+                feeStructureService, documentPrintService, accountsService, teacherService, guardianRepository);
+    }
+
+    @Test
+    void feeStructureWorkbookHasHeaderAndRow() throws Exception {
+        when(feeStructureService.listFeeStructures(1L, 4L)).thenReturn(List.of(new FeeStructureResponse(
+                1L, 1L, "2026", 4L, "Play", 7L, "মাসিক বেতন", "TUI", new BigDecimal("800.00"),
+                FeeFrequency.MONTHLY, "মাসিক", 10, "নিয়মিত", true)));
+
+        Sheet sheet = sheet(service.exportFeeStructures(1L, 4L));
+
+        assertEquals("ক্রম", sheet.getRow(0).getCell(0).getStringCellValue());
+        assertEquals("ফি খাত", sheet.getRow(0).getCell(3).getStringCellValue());
+        Row row = sheet.getRow(1);
+        assertEquals("Play", row.getCell(2).getStringCellValue());
+        assertEquals("800.00", row.getCell(5).getStringCellValue());
+        assertEquals("সক্রিয়", row.getCell(9).getStringCellValue());
+    }
+
+    @Test
+    void dueListWorkbookKeepsAllColumnsAndTotalsRow() throws Exception {
+        List<BigDecimal> monthly = new ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            monthly.add(i == 0 ? new BigDecimal("100.00") : BigDecimal.ZERO);
+        }
+        List<BigDecimal> totals = new ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            totals.add(i == 0 ? new BigDecimal("100.00") : BigDecimal.ZERO);
+        }
+        dueListResponse(new DueListStudentRow(
+                1L, "2026-00001", "রহিম", false, "01711000001", "A", 1, monthly,
+                new BigDecimal("50.00"), new BigDecimal("150.00")), totals, new BigDecimal("150.00"));
+
+        Sheet sheet = sheet(service.exportDueList(1L, 4L, null, "2026"));
+
+        Row header = sheet.getRow(0);
+        assertEquals(21, header.getLastCellNum());
+        assertEquals("জানুয়ারি", header.getCell(7).getStringCellValue());
+        assertEquals("অন্যান্য বকেয়া (৳)", header.getCell(19).getStringCellValue());
+        assertEquals("মোট বকেয়া (৳)", header.getCell(20).getStringCellValue());
+        Row data = sheet.getRow(1);
+        assertEquals("রহিম", data.getCell(3).getStringCellValue());
+        assertEquals("150.00", data.getCell(20).getStringCellValue());
+        Row total = sheet.getRow(2);
+        assertEquals("সর্বমোট", total.getCell(0).getStringCellValue());
+        assertEquals("100.00", total.getCell(7).getStringCellValue());
+        assertEquals("150.00", total.getCell(20).getStringCellValue());
+    }
+
+    @Test
+    void monthlyStatementContainsIncomeExpenseAndNet() throws Exception {
+        when(accountsService.getAccountsSummary(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)))
+                .thenReturn(new AccountsSummaryResponse(
+                        LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31),
+                        new BigDecimal("5000.00"), new BigDecimal("3000.00"),
+                        new BigDecimal("2000.00"), true, new BigDecimal("400.00"),
+                        3, 2, null, null));
+
+        Sheet sheet = sheet(service.exportMonthlyStatement(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)));
+
+        assertEquals("মাসিক আয়-ব্যয় স্টেটমেন্ট", sheet.getSheetName());
+        assertEquals("মোট আয় (৳)", sheet.getRow(2).getCell(0).getStringCellValue());
+        assertEquals("5000.00", sheet.getRow(2).getCell(1).getStringCellValue());
+        assertEquals("উদ্বৃত্ত (৳)", sheet.getRow(4).getCell(0).getStringCellValue());
+        assertEquals("2000.00", sheet.getRow(4).getCell(1).getStringCellValue());
+    }
+
+    @Test
+    void teacherAndGuardianListsExportRows() throws Exception {
+        when(teacherService.list()).thenReturn(List.of(new TeacherResponse(
+                1L, "EMP-01", null, "t1", "শিক্ষক ক", "01711000001", "t@example.com",
+                "সহকারী শিক্ষক", "বিএ", LocalDate.of(2020, 1, 1), null, "ঢাকা", true)));
+        Guardian guardian = new Guardian();
+        guardian.setId(5L);
+        guardian.setFullName("অভিভাবক খ");
+        guardian.setPhone("01711000005");
+        when(guardianRepository.findAll(any(Sort.class))).thenReturn(List.of(guardian));
+
+        Sheet teacherSheet = sheet(service.exportTeachers());
+        assertEquals("শিক্ষক তালিকা", teacherSheet.getSheetName());
+        assertEquals("শিক্ষক ক", teacherSheet.getRow(1).getCell(2).getStringCellValue());
+
+        Sheet guardianSheet = sheet(service.exportGuardians());
+        assertEquals("অভিভাবক তালিকা", guardianSheet.getSheetName());
+        assertEquals("অভিভাবক খ", guardianSheet.getRow(1).getCell(1).getStringCellValue());
+        assertEquals("01711000005", guardianSheet.getRow(1).getCell(3).getStringCellValue());
+    }
+
+    private void dueListResponse(DueListStudentRow row, List<BigDecimal> monthlyTotals, BigDecimal grandTotal) {
+        when(documentPrintService.getDueList(1L, 4L, null, "2026", true, null, null))
+                .thenReturn(new DueListResponse(
+                        null, null, "2026", "Play", "A", null, null, "2026",
+                        List.of(row), monthlyTotals, grandTotal));
+    }
+
+    private static Sheet sheet(byte[] bytes) throws Exception {
+        assertTrue(bytes.length > 0, "এক্সেল ফাইল খালি");
+        Workbook workbook = new XSSFWorkbook(new ByteArrayInputStream(bytes));
+        try {
+            return workbook.getSheetAt(0);
+        } finally {
+            workbook.close();
+        }
+    }
+}

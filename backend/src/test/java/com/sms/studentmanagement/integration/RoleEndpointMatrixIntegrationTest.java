@@ -73,7 +73,6 @@ class RoleEndpointMatrixIntegrationTest {
     @BeforeEach
     void createUsersAndLogin() throws Exception {
         for (Role role : Role.values()) {
-            // GUARDIAN ছাড়া বাকি নতুন role-এর জন্য আগেই ব্যবহারকারী বানানো হয়
             String username = username(role);
             if (userRepository.findByUsername(username).isEmpty()) {
                 User user = new User();
@@ -87,7 +86,7 @@ class RoleEndpointMatrixIntegrationTest {
             }
         }
         tokens.clear();
-        for (Role role : new Role[] {Role.ADMIN, Role.TEACHER, Role.STAFF, Role.GUARDIAN}) {
+        for (Role role : Role.values()) {
             tokens.put(role, login(username(role)));
         }
     }
@@ -97,7 +96,9 @@ class RoleEndpointMatrixIntegrationTest {
         expect("/api/dashboard/summary", Role.ADMIN, 200);
         expect("/api/dashboard/summary", Role.TEACHER, 200);
         expect("/api/dashboard/summary", Role.STAFF, 403);
+        expect("/api/dashboard/summary", Role.ACCOUNTANT, 403);
         expect("/api/dashboard/summary", Role.GUARDIAN, 403);
+        expect("/api/dashboard/summary", Role.STUDENT, 403);
     }
 
     @Test
@@ -106,6 +107,60 @@ class RoleEndpointMatrixIntegrationTest {
         expect("/api/students", Role.STAFF, 200); // STAFF role-এ ডিফল্টে STUDENT_MANAGE আছে
         expect("/api/students", Role.TEACHER, 403);
         expect("/api/students", Role.GUARDIAN, 403);
+        expect("/api/students", Role.STUDENT, 403);
+    }
+
+    /** নতুন STUDENT রোল শুধু নিজের পোর্টাল ব্যবহার করে; অন্য কোনো রোল পোর্টালে ঢুকতে পারে না। */
+    @Test
+    void studentPortalIsOnlyForStudentRole() throws Exception {
+        expect("/api/student/me", Role.ADMIN, 403);
+        expect("/api/student/me", Role.TEACHER, 403);
+        expect("/api/student/me", Role.STAFF, 403);
+        expect("/api/student/me", Role.ACCOUNTANT, 403);
+        expect("/api/student/me", Role.GUARDIAN, 403);
+        // STUDENT অনুমোদিত, কিন্তু এই fixture ব্যবহারকারীর সাথে কোনো শিক্ষার্থী প্রোফাইল নেই
+        HttpResponse<String> response = get("/api/student/me", tokens.get(Role.STUDENT));
+        assertEquals(404, response.statusCode(), response.body());
+    }
+
+    @Test
+    void examRoutineIsNotForOfficeGuardianOrStudent() throws Exception {
+        expect("/api/exam-routine", Role.ADMIN, 200);
+        expect("/api/exam-routine", Role.STAFF, 403);
+        expect("/api/exam-routine", Role.ACCOUNTANT, 403);
+        expect("/api/exam-routine", Role.GUARDIAN, 403);
+        expect("/api/exam-routine", Role.STUDENT, 403);
+    }
+
+    @Test
+    void reportExportsAreAdminAccountantAndStaffOnly() throws Exception {
+        expect("/api/reports/export/teachers", Role.ADMIN, 200);
+        expect("/api/reports/export/teachers", Role.ACCOUNTANT, 200);
+        expect("/api/reports/export/teachers", Role.STAFF, 200);
+        expect("/api/reports/export/teachers", Role.TEACHER, 403);
+        expect("/api/reports/export/teachers", Role.GUARDIAN, 403);
+        expect("/api/reports/export/teachers", Role.STUDENT, 403);
+    }
+
+    @Test
+    void smsAnalyticsIsAdminOnly() throws Exception {
+        expect("/api/admin/notifications/analytics", Role.ADMIN, 200);
+        expect("/api/admin/notifications/analytics", Role.TEACHER, 403);
+        expect("/api/admin/notifications/analytics", Role.ACCOUNTANT, 403);
+        expect("/api/admin/notifications/analytics", Role.STAFF, 403);
+        expect("/api/admin/notifications/analytics", Role.GUARDIAN, 403);
+        expect("/api/admin/notifications/analytics", Role.STUDENT, 403);
+    }
+
+    @Test
+    void studentPortalAccountManagementRequiresStudentManage() throws Exception {
+        // ADMIN ও STAFF (STUDENT_MANAGE সহ) অনুমোদিত; এই fixture-এ শিক্ষার্থী ১ নেই তাই 404
+        expect("/api/students/1/portal-account", Role.ADMIN, 404);
+        expect("/api/students/1/portal-account", Role.STAFF, 404);
+        expect("/api/students/1/portal-account", Role.TEACHER, 403);
+        expect("/api/students/1/portal-account", Role.ACCOUNTANT, 403);
+        expect("/api/students/1/portal-account", Role.GUARDIAN, 403);
+        expect("/api/students/1/portal-account", Role.STUDENT, 403);
     }
 
     @Test

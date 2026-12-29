@@ -77,7 +77,7 @@ public class ReportExportService {
     public byte[] exportDueList(Long sessionId, Long classId, Long sectionId, String yearFilter) {
         DueListResponse due = documentPrintService.getDueList(
                 sessionId, classId, sectionId, yearFilter, true, null, null);
-        String[] headers = new String[7 + 12];
+        String[] headers = new String[21];
         headers[0] = "ক্রম";
         headers[1] = "রোল";
         headers[2] = "শিক্ষার্থী আইডি";
@@ -88,17 +88,14 @@ public class ReportExportService {
         for (int i = 0; i < 12; i++) {
             headers[7 + i] = MONTH_BN[i];
         }
-        // শেষ দুটি কলামের জায়গা: অন্যান্য বকেয়া ও মোট বকেয়া (হেডার প্রসারিত করি)
-        String[] fullHeaders = new String[headers.length + 2];
-        System.arraycopy(headers, 0, fullHeaders, 0, headers.length);
-        fullHeaders[headers.length] = "অন্যান্য বকেয়া (৳)";
-        fullHeaders[headers.length + 1] = "মোট বকেয়া (৳)";
+        headers[19] = "অন্যান্য বকেয়া (৳)";
+        headers[20] = "মোট বকেয়া (৳)";
 
         List<String[]> rows = new ArrayList<>();
         List<DueListStudentRow> list = due.rows();
         for (int i = 0; i < list.size(); i++) {
             DueListStudentRow r = list.get(i);
-            String[] row = new String[fullHeaders.length];
+            String[] row = new String[headers.length];
             row[0] = String.valueOf(i + 1);
             row[1] = String.valueOf(r.rollNumber());
             row[2] = r.studentCode() == null ? "" : r.studentCode();
@@ -111,11 +108,11 @@ public class ReportExportService {
                         ? r.monthlyDues().get(m) : BigDecimal.ZERO;
                 row[7 + m] = v == null ? "0" : v.toPlainString();
             }
-            row[headers.length] = r.otherDue() == null ? "0" : r.otherDue().toPlainString();
-            row[headers.length + 1] = r.totalDue() == null ? "0" : r.totalDue().toPlainString();
+            row[19] = r.otherDue() == null ? "0" : r.otherDue().toPlainString();
+            row[20] = r.totalDue() == null ? "0" : r.totalDue().toPlainString();
             rows.add(row);
         }
-        String[] total = new String[fullHeaders.length];
+        String[] total = new String[headers.length];
         total[0] = "সর্বমোট";
         for (int i = 1; i < total.length; i++) {
             total[i] = "";
@@ -130,13 +127,13 @@ public class ReportExportService {
                 otherTotal = otherTotal.add(list.get(i).otherDue());
             }
         }
-        total[headers.length] = otherTotal.toPlainString();
-        total[headers.length + 1] = due.grandTotalDue() == null ? "0" : due.grandTotalDue().toPlainString();
+        total[19] = otherTotal.toPlainString();
+        total[20] = due.grandTotalDue() == null ? "0" : due.grandTotalDue().toPlainString();
         rows.add(total);
 
         return buildWorkbook(
                 "বকেয়া তালিকা — " + nvl(due.className()) + " " + nvl(due.sectionName()) + " (" + nvl(due.sessionName()) + ")",
-                fullHeaders, rows);
+                headers, rows);
     }
 
     @Transactional(readOnly = true)
@@ -266,8 +263,7 @@ public class ReportExportService {
             workbook.write(out);
             return out.toByteArray();
         } catch (Exception ex) {
-            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR,
-                    "এক্সেল ফাইল তৈরিতে ব্যর্থ হয়েছে: " + ex.getMessage());
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "এক্সেল ফাইল তৈরিতে ব্যর্থ হয়েছে");
         }
     }
 

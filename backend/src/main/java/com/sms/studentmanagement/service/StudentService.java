@@ -396,8 +396,7 @@ public class StudentService {
         }
         String phone = student.getPhone();
         if (phone == null || phone.isBlank()) {
-            List<com.sms.studentmanagement.entity.StudentGuardian> links =
-                    studentGuardianRepository.findAllWithGuardian(studentId);
+            List<StudentGuardian> links = studentGuardianRepository.findAllWithGuardian(studentId);
             for (int i = 0; i < links.size(); i++) {
                 if (links.get(i).isPrimaryContact() && links.get(i).getGuardian().getPhone() != null) {
                     phone = links.get(i).getGuardian().getPhone();

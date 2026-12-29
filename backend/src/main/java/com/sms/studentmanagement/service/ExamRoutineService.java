@@ -4,6 +4,7 @@ import com.sms.studentmanagement.dto.StudentPortalDtos.ExamRoutineItem;
 import com.sms.studentmanagement.dto.StudentPortalDtos.ExamRoutineSubject;
 import com.sms.studentmanagement.entity.AcademicSession;
 import com.sms.studentmanagement.entity.Exam;
+import com.sms.studentmanagement.entity.ExamStatus;
 import com.sms.studentmanagement.entity.ExamSubject;
 import com.sms.studentmanagement.entity.Teacher;
 import com.sms.studentmanagement.entity.TeacherAssignment;
@@ -57,13 +58,20 @@ public class ExamRoutineService {
         return build(exams);
     }
 
-    /** একটি শ্রেণির (সক্রিয় সেশনের) সব পরীক্ষার রুটিন — শিক্ষার্থী ও অভিভাবক পোর্টালের জন্য। */
+    /** একটি শ্রেণির প্রকাশিত পরীক্ষার রুটিন — শিক্ষার্থী ও অভিভাবক পোর্টালের জন্য; DRAFT দেখানো হয় না। */
     @Transactional(readOnly = true)
     public List<ExamRoutineItem> forClass(Long sessionId, Long classId) {
         if (sessionId == null || classId == null) {
             return List.of();
         }
-        return build(examRepository.search(sessionId, classId));
+        List<Exam> exams = examRepository.search(sessionId, classId);
+        List<Exam> published = new ArrayList<>();
+        for (int i = 0; i < exams.size(); i++) {
+            if (exams.get(i).getStatus() == ExamStatus.PUBLISHED) {
+                published.add(exams.get(i));
+            }
+        }
+        return build(published);
     }
 
     private List<ExamRoutineItem> build(List<Exam> exams) {
