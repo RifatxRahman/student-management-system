@@ -6,7 +6,7 @@ import { Alert, Button, Card, TextField } from '../components/ui.jsx'
 import { cachedInstitutionName } from '../hooks/useInstitution.js'
 
 export default function LoginPage() {
-  const { user, login, notice, clearNotice } = useAuth()
+  const { user, login, notice, noticeType, clearNotice } = useAuth()
   const location = useLocation()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -224,7 +224,7 @@ export default function LoginPage() {
             )
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
-              {notice && <Alert type="success">{notice}</Alert>}
+              {notice && <Alert type={noticeType}>{notice}</Alert>}
               {resetDone && <Alert type="success">{resetDone}</Alert>}
               {error && <Alert>{error}</Alert>}
 
