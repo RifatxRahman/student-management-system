@@ -74,6 +74,12 @@ public class AuthController {
         return UserResponse.from(authService.getUser(Long.valueOf(jwt.getSubject())));
     }
 
+    /** হালকা session check: token ও অ্যাকাউন্ট এখনো বৈধ হলে ২০৪, নাহলে filter ৪০১ দেয়। */
+    @GetMapping("/session")
+    public ResponseEntity<Void> session() {
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+    }
+
     /** নিজে পাসওয়ার্ড রিসেট — ধাপ ১: ইউজারনেমের নিবন্ধিত মোবাইলে ৬ সংখ্যার কোড পাঠায়। */
     @PostMapping("/forgot-password")
     public ResponseEntity<ForgotPasswordResponse> forgotPassword(

@@ -85,13 +85,13 @@ export function refreshSession() {
   return refreshPromise
 }
 
-// খোলা tab-এ session এখনো বৈধ কি না দেখে; বৈধ না হলে কারণসহ তথ্য দেয়
+// খোলা tab-এ session এখনো বৈধ কি না দেখে (হালকা ২০৪ endpoint); বৈধ না হলে কারণসহ তথ্য দেয়
 export async function checkSessionAlive() {
   const headers = {}
   if (accessToken) {
     headers.Authorization = `Bearer ${accessToken}`
   }
-  const res = await fetch('/api/auth/me', { headers, credentials: 'same-origin' })
+  const res = await fetch('/api/auth/session', { headers, credentials: 'same-origin' })
   if (res.ok || res.status !== 401) {
     return null
   }
