@@ -15,7 +15,9 @@ import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.Cell;
@@ -43,6 +45,8 @@ public class ReportExportService {
             "জুলাই", "আগস্ট", "সেপ্টেম্বর", "অক্টোবর", "নভেম্বর", "ডিসেম্বর"
     };
 
+    private record NumericValue(BigDecimal value, String format) {}
+
     private final FeeStructureService feeStructureService;
     private final DocumentPrintService documentPrintService;
     private final AccountsService accountsService;
@@ -52,18 +56,18 @@ public class ReportExportService {
     @Transactional(readOnly = true)
     public byte[] exportFeeStructures(Long sessionId, Long classId) {
         List<FeeStructureResponse> list = feeStructureService.listFeeStructures(sessionId, classId);
-        List<String[]> rows = new ArrayList<>();
+        List<Object[]> rows = new ArrayList<>();
         for (int i = 0; i < list.size(); i++) {
             FeeStructureResponse f = list.get(i);
-            rows.add(new String[] {
-                    String.valueOf(i + 1),
+            rows.add(new Object[] {
+                    countValue(i + 1),
                     f.sessionName() == null ? "" : f.sessionName(),
                     f.className() == null ? "" : f.className(),
                     f.feeHeadName() == null ? "" : f.feeHeadName(),
                     f.feeHeadCode() == null ? "" : f.feeHeadCode(),
-                    f.amount() == null ? "0" : f.amount().toPlainString(),
+                    moneyValue(f.amount()),
                     f.frequencyBangla() == null ? "" : f.frequencyBangla(),
-                    String.valueOf(f.dueDay()),
+                    countValue(f.dueDay()),
                     f.description() == null ? "" : f.description(),
                     f.active() ? "সক্রিয়" : "নিষ্ক্রিয়"
             });
@@ -91,13 +95,13 @@ public class ReportExportService {
         headers[18] = "অন্যান্য বকেয়া (৳)";
         headers[19] = "মোট বকেয়া (৳)";
 
-        List<String[]> rows = new ArrayList<>();
+        List<Object[]> rows = new ArrayList<>();
         List<DueListStudentRow> list = due.rows();
         for (int i = 0; i < list.size(); i++) {
             DueListStudentRow r = list.get(i);
-            String[] row = new String[headers.length];
-            row[0] = String.valueOf(i + 1);
-            row[1] = String.valueOf(r.rollNumber());
+            Object[] row = new Object[headers.length];
+            row[0] = countValue(i + 1);
+            row[1] = countValue(r.rollNumber());
             row[2] = r.studentCode() == null ? "" : r.studentCode();
             row[3] = r.studentName() == null ? "" : r.studentName();
             row[4] = r.sectionName() == null ? "" : r.sectionName();
@@ -105,20 +109,20 @@ public class ReportExportService {
             for (int m = 0; m < 12; m++) {
                 BigDecimal v = r.monthlyDues() != null && m < r.monthlyDues().size()
                         ? r.monthlyDues().get(m) : BigDecimal.ZERO;
-                row[6 + m] = v == null ? "0" : v.toPlainString();
+                row[6 + m] = moneyValue(v);
             }
-            row[18] = r.otherDue() == null ? "0" : r.otherDue().toPlainString();
-            row[19] = r.totalDue() == null ? "0" : r.totalDue().toPlainString();
+            row[18] = moneyValue(r.otherDue());
+            row[19] = moneyValue(r.totalDue());
             rows.add(row);
         }
-        String[] total = new String[headers.length];
+        Object[] total = new Object[headers.length];
         total[0] = "সর্বমোট";
         for (int i = 1; i < total.length; i++) {
             total[i] = "";
         }
         List<BigDecimal> monthlyTotals = due.monthlyTotals();
         for (int m = 0; m < 12 && monthlyTotals != null && m < monthlyTotals.size(); m++) {
-            total[6 + m] = monthlyTotals.get(m) == null ? "0" : monthlyTotals.get(m).toPlainString();
+            total[6 + m] = moneyValue(monthlyTotals.get(m));
         }
         BigDecimal otherTotal = BigDecimal.ZERO;
         for (int i = 0; i < list.size(); i++) {
@@ -126,8 +130,8 @@ public class ReportExportService {
                 otherTotal = otherTotal.add(list.get(i).otherDue());
             }
         }
-        total[18] = otherTotal.toPlainString();
-        total[19] = due.grandTotalDue() == null ? "0" : due.grandTotalDue().toPlainString();
+        total[18] = moneyValue(otherTotal);
+        total[19] = moneyValue(due.grandTotalDue());
         rows.add(total);
 
         return buildWorkbook(
@@ -138,29 +142,29 @@ public class ReportExportService {
     @Transactional(readOnly = true)
     public byte[] exportMonthlyStatement(LocalDate startDate, LocalDate endDate) {
         AccountsSummaryResponse s = accountsService.getAccountsSummary(startDate, endDate);
-        List<String[]> rows = new ArrayList<>();
-        rows.add(new String[] {"সময়কাল", nvl(s.startDate() == null ? "" : s.startDate().toString())
+        List<Object[]> rows = new ArrayList<>();
+        rows.add(new Object[] {"সময়কাল", nvl(s.startDate() == null ? "" : s.startDate().toString())
                 + " থেকে " + nvl(s.endDate() == null ? "" : s.endDate().toString())});
-        rows.add(new String[] {"মোট আয় (৳)", money(s.totalIncome())});
-        rows.add(new String[] {"মোট ব্যয় (৳)", money(s.totalExpense())});
-        rows.add(new String[] {s.isSurplus() ? "উদ্বৃত্ত (৳)" : "ঘাটতি (৳)", money(s.netSurplus())});
-        rows.add(new String[] {"মোট বকেয়া (৳)", money(s.totalOutstandingDues())});
-        rows.add(new String[] {"আয়ের লেনদেন সংখ্যা", String.valueOf(s.totalIncomeTransactions())});
-        rows.add(new String[] {"ব্যয়ের ভাউচার সংখ্যা", String.valueOf(s.totalExpenseVouchers())});
-        rows.add(new String[] {"", ""});
-        rows.add(new String[] {"আয়ের খাত (মাধ্যম)", "টাকা (৳)", "শতাংশ"});
+        rows.add(new Object[] {"মোট আয় (৳)", moneyValue(s.totalIncome())});
+        rows.add(new Object[] {"মোট ব্যয় (৳)", moneyValue(s.totalExpense())});
+        rows.add(new Object[] {s.isSurplus() ? "উদ্বৃত্ত (৳)" : "ঘাটতি (৳)", moneyValue(s.netSurplus())});
+        rows.add(new Object[] {"মোট বকেয়া (৳)", moneyValue(s.totalOutstandingDues())});
+        rows.add(new Object[] {"আয়ের লেনদেন সংখ্যা", countValue(s.totalIncomeTransactions())});
+        rows.add(new Object[] {"ব্যয়ের ভাউচার সংখ্যা", countValue(s.totalExpenseVouchers())});
+        rows.add(new Object[] {"", ""});
+        rows.add(new Object[] {"আয়ের খাত (মাধ্যম)", "টাকা (৳)", "শতাংশ"});
         if (s.incomeBreakdown() != null) {
             for (MethodIncomeSummary m : s.incomeBreakdown()) {
-                rows.add(new String[] {
+                rows.add(new Object[] {
                         nvl(m.methodBangla() == null ? String.valueOf(m.method()) : m.methodBangla()),
-                        money(m.amount()), pct(m.percentage())});
+                        moneyValue(m.amount()), percentValue(m.percentage())});
             }
         }
-        rows.add(new String[] {"", ""});
-        rows.add(new String[] {"ব্যয়ের খাত", "টাকা (৳)", "শতাংশ"});
+        rows.add(new Object[] {"", ""});
+        rows.add(new Object[] {"ব্যয়ের খাত", "টাকা (৳)", "শতাংশ"});
         if (s.expenseBreakdown() != null) {
             for (CategoryExpenseSummary c : s.expenseBreakdown()) {
-                rows.add(new String[] {nvl(c.categoryName()), money(c.amount()), pct(c.percentage())});
+                rows.add(new Object[] {nvl(c.categoryName()), moneyValue(c.amount()), percentValue(c.percentage())});
             }
         }
         return buildWorkbook("মাসিক আয়-ব্যয় স্টেটমেন্ট", new String[] {"বিবরণ", "মান", "শতাংশ"}, rows);
@@ -169,7 +173,7 @@ public class ReportExportService {
     @Transactional(readOnly = true)
     public byte[] exportTeachers() {
         List<TeacherResponse> list = teacherService.list();
-        List<String[]> rows = new ArrayList<>();
+        List<Object[]> rows = new ArrayList<>();
         for (int i = 0; i < list.size(); i++) {
             TeacherResponse t = list.get(i);
             rows.add(new String[] {
@@ -193,7 +197,7 @@ public class ReportExportService {
     @Transactional(readOnly = true)
     public byte[] exportGuardians() {
         List<Guardian> list = guardianRepository.findAll(Sort.by("fullName").and(Sort.by("id")));
-        List<String[]> rows = new ArrayList<>();
+        List<Object[]> rows = new ArrayList<>();
         for (int i = 0; i < list.size(); i++) {
             GuardianResponse g = GuardianResponse.from(list.get(i));
             rows.add(new String[] {
@@ -215,7 +219,7 @@ public class ReportExportService {
 
     // ---------- Excel বানানোর সাধারণ অংশ ----------
 
-    private byte[] buildWorkbook(String sheetName, String[] headers, List<String[]> rows) {
+    private byte[] buildWorkbook(String sheetName, String[] headers, List<Object[]> rows) {
         try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Sheet sheet = workbook.createSheet(safeSheetName(sheetName));
 
@@ -234,6 +238,8 @@ public class ReportExportService {
             dataStyle.setWrapText(true);
             setBorders(dataStyle);
 
+            Map<String, CellStyle> numberStyles = new HashMap<>();
+
             Row headerRow = sheet.createRow(0);
             headerRow.setHeightInPoints(26);
             for (int i = 0; i < headers.length; i++) {
@@ -245,11 +251,17 @@ public class ReportExportService {
             for (int r = 0; r < rows.size(); r++) {
                 Row row = sheet.createRow(r + 1);
                 row.setHeightInPoints(20);
-                String[] values = rows.get(r);
+                Object[] values = rows.get(r);
                 for (int c = 0; c < headers.length; c++) {
                     Cell cell = row.createCell(c);
-                    cell.setCellValue(c < values.length && values[c] != null ? values[c] : "");
-                    cell.setCellStyle(dataStyle);
+                    Object raw = c < values.length ? values[c] : null;
+                    if (raw instanceof NumericValue number) {
+                        cell.setCellValue(number.value().doubleValue());
+                        cell.setCellStyle(numberStyle(workbook, numberStyles, number.format()));
+                    } else {
+                        cell.setCellValue(raw == null ? "" : raw.toString());
+                        cell.setCellStyle(dataStyle);
+                    }
                 }
             }
 
@@ -264,6 +276,29 @@ public class ReportExportService {
         } catch (Exception ex) {
             throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "এক্সেল ফাইল তৈরিতে ব্যর্থ হয়েছে");
         }
+    }
+
+    private static CellStyle numberStyle(Workbook workbook, Map<String, CellStyle> styles, String format) {
+        return styles.computeIfAbsent(format, f -> {
+            CellStyle style = workbook.createCellStyle();
+            style.setVerticalAlignment(VerticalAlignment.CENTER);
+            style.setWrapText(true);
+            setBorders(style);
+            style.setDataFormat(workbook.createDataFormat().getFormat(f));
+            return style;
+        });
+    }
+
+    private static NumericValue moneyValue(BigDecimal value) {
+        return new NumericValue(value == null ? BigDecimal.ZERO : value, "#,##0.00");
+    }
+
+    private static NumericValue countValue(long value) {
+        return new NumericValue(BigDecimal.valueOf(value), "0");
+    }
+
+    private static NumericValue percentValue(BigDecimal value) {
+        return new NumericValue(value == null ? BigDecimal.ZERO : value.movePointLeft(2), "0.00%");
     }
 
     private static String safeSheetName(String title) {
@@ -294,11 +329,4 @@ public class ReportExportService {
         return value == null ? "" : value;
     }
 
-    private static String money(BigDecimal value) {
-        return value == null ? "0" : value.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString();
-    }
-
-    private static String pct(BigDecimal value) {
-        return value == null ? "0" : value.stripTrailingZeros().toPlainString() + "%";
-    }
 }

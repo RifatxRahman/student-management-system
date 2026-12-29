@@ -21,6 +21,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -61,8 +62,30 @@ class ReportExportServiceTest {
         assertEquals("ফি খাত", sheet.getRow(0).getCell(3).getStringCellValue());
         Row row = sheet.getRow(1);
         assertEquals("Play", row.getCell(2).getStringCellValue());
-        assertEquals("800.00", row.getCell(5).getStringCellValue());
+        assertEquals(CellType.NUMERIC, row.getCell(0).getCellType());
+        assertEquals(1.0, row.getCell(0).getNumericCellValue(), 0.001);
+        assertEquals(CellType.NUMERIC, row.getCell(5).getCellType());
+        assertEquals(800.00, row.getCell(5).getNumericCellValue(), 0.001);
+        assertEquals(CellType.NUMERIC, row.getCell(7).getCellType());
+        assertEquals(10.0, row.getCell(7).getNumericCellValue(), 0.001);
         assertEquals("সক্রিয়", row.getCell(9).getStringCellValue());
+    }
+
+    @Test
+    void feeStructureAmountWorksInExcelSumFormula() throws Exception {
+        when(feeStructureService.listFeeStructures(1L, 4L)).thenReturn(List.of(new FeeStructureResponse(
+                1L, 1L, "2026", 4L, "Play", 7L, "মাসিক বেতন", "TUI", new BigDecimal("800.00"),
+                FeeFrequency.MONTHLY, "মাসিক", 10, "নিয়মিত", true)));
+
+        byte[] bytes = service.exportFeeStructures(1L, 4L);
+        try (Workbook workbook = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
+            Sheet sheet = workbook.getSheetAt(0);
+            sheet.getRow(1).createCell(10).setCellFormula("SUM(F2:F2)");
+            assertEquals(800.00,
+                    workbook.getCreationHelper().createFormulaEvaluator()
+                            .evaluate(sheet.getRow(1).getCell(10)).getNumberValue(),
+                    0.001);
+        }
     }
 
     @Test
@@ -92,12 +115,22 @@ class ReportExportServiceTest {
         }
         Row data = sheet.getRow(1);
         assertEquals("রহিম", data.getCell(3).getStringCellValue());
-        assertEquals("100.00", data.getCell(6).getStringCellValue());
-        assertEquals("150.00", data.getCell(19).getStringCellValue());
+        assertEquals(CellType.NUMERIC, data.getCell(0).getCellType());
+        assertEquals(1.0, data.getCell(0).getNumericCellValue(), 0.001);
+        assertEquals(CellType.NUMERIC, data.getCell(1).getCellType());
+        assertEquals(1.0, data.getCell(1).getNumericCellValue(), 0.001);
+        assertEquals(CellType.NUMERIC, data.getCell(6).getCellType());
+        assertEquals(100.00, data.getCell(6).getNumericCellValue(), 0.001);
+        assertEquals(CellType.NUMERIC, data.getCell(18).getCellType());
+        assertEquals(50.00, data.getCell(18).getNumericCellValue(), 0.001);
+        assertEquals(CellType.NUMERIC, data.getCell(19).getCellType());
+        assertEquals(150.00, data.getCell(19).getNumericCellValue(), 0.001);
         Row total = sheet.getRow(2);
         assertEquals("সর্বমোট", total.getCell(0).getStringCellValue());
-        assertEquals("100.00", total.getCell(6).getStringCellValue());
-        assertEquals("150.00", total.getCell(19).getStringCellValue());
+        assertEquals(CellType.NUMERIC, total.getCell(6).getCellType());
+        assertEquals(100.00, total.getCell(6).getNumericCellValue(), 0.001);
+        assertEquals(CellType.NUMERIC, total.getCell(19).getCellType());
+        assertEquals(150.00, total.getCell(19).getNumericCellValue(), 0.001);
     }
 
     @Test
@@ -138,9 +171,15 @@ class ReportExportServiceTest {
 
         assertEquals("মাসিক আয়-ব্যয় স্টেটমেন্ট", sheet.getSheetName());
         assertEquals("মোট আয় (৳)", sheet.getRow(2).getCell(0).getStringCellValue());
-        assertEquals("5000.00", sheet.getRow(2).getCell(1).getStringCellValue());
+        assertEquals(CellType.NUMERIC, sheet.getRow(2).getCell(1).getCellType());
+        assertEquals(5000.00, sheet.getRow(2).getCell(1).getNumericCellValue(), 0.001);
+        assertEquals("মোট ব্যয় (৳)", sheet.getRow(3).getCell(0).getStringCellValue());
+        assertEquals(3000.00, sheet.getRow(3).getCell(1).getNumericCellValue(), 0.001);
         assertEquals("উদ্বৃত্ত (৳)", sheet.getRow(4).getCell(0).getStringCellValue());
-        assertEquals("2000.00", sheet.getRow(4).getCell(1).getStringCellValue());
+        assertEquals(2000.00, sheet.getRow(4).getCell(1).getNumericCellValue(), 0.001);
+        assertEquals(400.00, sheet.getRow(5).getCell(1).getNumericCellValue(), 0.001);
+        assertEquals(3.0, sheet.getRow(6).getCell(1).getNumericCellValue(), 0.001);
+        assertEquals(2.0, sheet.getRow(7).getCell(1).getNumericCellValue(), 0.001);
     }
 
     @Test
