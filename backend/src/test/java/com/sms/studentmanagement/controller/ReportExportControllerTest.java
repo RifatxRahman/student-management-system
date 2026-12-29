@@ -39,17 +39,25 @@ class ReportExportControllerTest {
     }
 
     @Test
-    void dueListExportPassesFiltersAndRequiresSessionAndClass() throws Exception {
-        when(service.exportDueList(1L, 4L, 3L, "2026")).thenReturn(new byte[] {1});
+    void dueListExportPassesFiltersAndOnlyWithDueFlag() throws Exception {
+        when(service.exportDueList(1L, 4L, 3L, "2026", true)).thenReturn(new byte[] {1});
 
         mvc.perform(get("/api/reports/export/due-list")
                         .param("sessionId", "1")
                         .param("classId", "4")
                         .param("sectionId", "3")
-                        .param("yearFilter", "2026"))
+                        .param("yearFilter", "2026")
+                        .param("onlyWithDue", "true"))
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, containsString("due_list.xlsx")));
-        verify(service).exportDueList(1L, 4L, 3L, "2026");
+        verify(service).exportDueList(1L, 4L, 3L, "2026", true);
+
+        when(service.exportDueList(1L, 4L, null, null, false)).thenReturn(new byte[] {1});
+        mvc.perform(get("/api/reports/export/due-list")
+                        .param("sessionId", "1")
+                        .param("classId", "4"))
+                .andExpect(status().isOk());
+        verify(service).exportDueList(1L, 4L, null, null, false);
 
         mvc.perform(get("/api/reports/export/due-list")).andExpect(status().isBadRequest());
     }

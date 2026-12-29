@@ -37,8 +37,9 @@ public class ReportExportController {
             @RequestParam Long sessionId,
             @RequestParam Long classId,
             @RequestParam(required = false) Long sectionId,
-            @RequestParam(required = false) String yearFilter) {
-        return xlsx(service.exportDueList(sessionId, classId, sectionId, yearFilter), "due_list.xlsx");
+            @RequestParam(required = false) String yearFilter,
+            @RequestParam(defaultValue = "false") boolean onlyWithDue) {
+        return xlsx(service.exportDueList(sessionId, classId, sectionId, yearFilter, onlyWithDue), "due_list.xlsx");
     }
 
     @GetMapping("/monthly-statement")

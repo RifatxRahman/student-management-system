@@ -113,6 +113,7 @@ export default function DueListPage() {
       params.set('classId', activeClassId)
       if (sectionId) params.set('sectionId', sectionId)
       if (year.trim()) params.set('yearFilter', year.trim())
+      params.set('onlyWithDue', onlyWithDue ? 'true' : 'false')
       const blob = await apiBlob(`/api/reports/export/due-list?${params.toString()}`)
       saveBlob(blob, `due_list_${todayISO()}.xlsx`)
     } catch (err) {

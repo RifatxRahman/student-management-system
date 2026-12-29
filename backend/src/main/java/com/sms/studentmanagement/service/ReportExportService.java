@@ -74,22 +74,22 @@ public class ReportExportService {
     }
 
     @Transactional(readOnly = true)
-    public byte[] exportDueList(Long sessionId, Long classId, Long sectionId, String yearFilter) {
+    public byte[] exportDueList(
+            Long sessionId, Long classId, Long sectionId, String yearFilter, boolean onlyWithDue) {
         DueListResponse due = documentPrintService.getDueList(
-                sessionId, classId, sectionId, yearFilter, true, null, null);
-        String[] headers = new String[21];
+                sessionId, classId, sectionId, yearFilter, onlyWithDue, null, null);
+        String[] headers = new String[20];
         headers[0] = "ক্রম";
         headers[1] = "রোল";
         headers[2] = "শিক্ষার্থী আইডি";
         headers[3] = "শিক্ষার্থীর নাম";
         headers[4] = "শাখা";
         headers[5] = "অভিভাবকের মোবাইল";
-        headers[6] = "মাস অনুযায়ী বকেয়া (৳)";
         for (int i = 0; i < 12; i++) {
-            headers[7 + i] = MONTH_BN[i];
+            headers[6 + i] = MONTH_BN[i];
         }
-        headers[19] = "অন্যান্য বকেয়া (৳)";
-        headers[20] = "মোট বকেয়া (৳)";
+        headers[18] = "অন্যান্য বকেয়া (৳)";
+        headers[19] = "মোট বকেয়া (৳)";
 
         List<String[]> rows = new ArrayList<>();
         List<DueListStudentRow> list = due.rows();
@@ -102,14 +102,13 @@ public class ReportExportService {
             row[3] = r.studentName() == null ? "" : r.studentName();
             row[4] = r.sectionName() == null ? "" : r.sectionName();
             row[5] = r.phone() == null ? "" : r.phone();
-            row[6] = "";
             for (int m = 0; m < 12; m++) {
                 BigDecimal v = r.monthlyDues() != null && m < r.monthlyDues().size()
                         ? r.monthlyDues().get(m) : BigDecimal.ZERO;
-                row[7 + m] = v == null ? "0" : v.toPlainString();
+                row[6 + m] = v == null ? "0" : v.toPlainString();
             }
-            row[19] = r.otherDue() == null ? "0" : r.otherDue().toPlainString();
-            row[20] = r.totalDue() == null ? "0" : r.totalDue().toPlainString();
+            row[18] = r.otherDue() == null ? "0" : r.otherDue().toPlainString();
+            row[19] = r.totalDue() == null ? "0" : r.totalDue().toPlainString();
             rows.add(row);
         }
         String[] total = new String[headers.length];
@@ -119,7 +118,7 @@ public class ReportExportService {
         }
         List<BigDecimal> monthlyTotals = due.monthlyTotals();
         for (int m = 0; m < 12 && monthlyTotals != null && m < monthlyTotals.size(); m++) {
-            total[7 + m] = monthlyTotals.get(m) == null ? "0" : monthlyTotals.get(m).toPlainString();
+            total[6 + m] = monthlyTotals.get(m) == null ? "0" : monthlyTotals.get(m).toPlainString();
         }
         BigDecimal otherTotal = BigDecimal.ZERO;
         for (int i = 0; i < list.size(); i++) {
@@ -127,8 +126,8 @@ public class ReportExportService {
                 otherTotal = otherTotal.add(list.get(i).otherDue());
             }
         }
-        total[19] = otherTotal.toPlainString();
-        total[20] = due.grandTotalDue() == null ? "0" : due.grandTotalDue().toPlainString();
+        total[18] = otherTotal.toPlainString();
+        total[19] = due.grandTotalDue() == null ? "0" : due.grandTotalDue().toPlainString();
         rows.add(total);
 
         return buildWorkbook(
@@ -218,7 +217,7 @@ public class ReportExportService {
 
     private byte[] buildWorkbook(String sheetName, String[] headers, List<String[]> rows) {
         try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            Sheet sheet = workbook.createSheet(sheetName.length() > 31 ? sheetName.substring(0, 31) : sheetName);
+            Sheet sheet = workbook.createSheet(safeSheetName(sheetName));
 
             CellStyle headerStyle = workbook.createCellStyle();
             Font headerFont = workbook.createFont();
@@ -265,6 +264,23 @@ public class ReportExportService {
         } catch (Exception ex) {
             throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "এক্সেল ফাইল তৈরিতে ব্যর্থ হয়েছে");
         }
+    }
+
+    private static String safeSheetName(String title) {
+        String clean = title == null ? "" : title.replaceAll("[\\\\/?*\\[\\]:]", " ").replaceAll("\\s+", " ").trim();
+        if (clean.isEmpty()) {
+            return "Sheet1";
+        }
+        if (clean.length() <= 31) {
+            return clean;
+        }
+        String cut = clean.substring(0, 31);
+        int lastSpace = cut.lastIndexOf(' ');
+        if (lastSpace > 0) {
+            cut = cut.substring(0, lastSpace);
+        }
+        cut = cut.trim();
+        return cut.isEmpty() ? clean.substring(0, 31) : cut;
     }
 
     private static void setBorders(CellStyle style) {

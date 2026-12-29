@@ -1,9 +1,11 @@
 package com.sms.studentmanagement.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.sms.studentmanagement.dto.AccountDtos.AccountsSummaryResponse;
@@ -73,24 +75,54 @@ class ReportExportServiceTest {
         for (int i = 0; i < 12; i++) {
             totals.add(i == 0 ? new BigDecimal("100.00") : BigDecimal.ZERO);
         }
-        dueListResponse(new DueListStudentRow(
+        dueListResponse(true, new DueListStudentRow(
                 1L, "2026-00001", "রহিম", false, "01711000001", "A", 1, monthly,
                 new BigDecimal("50.00"), new BigDecimal("150.00")), totals, new BigDecimal("150.00"));
 
-        Sheet sheet = sheet(service.exportDueList(1L, 4L, null, "2026"));
+        Sheet sheet = sheet(service.exportDueList(1L, 4L, null, "2026", true));
 
         Row header = sheet.getRow(0);
-        assertEquals(21, header.getLastCellNum());
-        assertEquals("জানুয়ারি", header.getCell(7).getStringCellValue());
-        assertEquals("অন্যান্য বকেয়া (৳)", header.getCell(19).getStringCellValue());
-        assertEquals("মোট বকেয়া (৳)", header.getCell(20).getStringCellValue());
+        assertEquals(20, header.getLastCellNum());
+        assertEquals("জানুয়ারি", header.getCell(6).getStringCellValue());
+        assertEquals("ডিসেম্বর", header.getCell(17).getStringCellValue());
+        assertEquals("অন্যান্য বকেয়া (৳)", header.getCell(18).getStringCellValue());
+        assertEquals("মোট বকেয়া (৳)", header.getCell(19).getStringCellValue());
+        for (int c = 0; c < 20; c++) {
+            assertFalse(header.getCell(c).getStringCellValue().isBlank(), "ফাঁকা হেডার কলাম: " + c);
+        }
         Row data = sheet.getRow(1);
         assertEquals("রহিম", data.getCell(3).getStringCellValue());
-        assertEquals("150.00", data.getCell(20).getStringCellValue());
+        assertEquals("100.00", data.getCell(6).getStringCellValue());
+        assertEquals("150.00", data.getCell(19).getStringCellValue());
         Row total = sheet.getRow(2);
         assertEquals("সর্বমোট", total.getCell(0).getStringCellValue());
-        assertEquals("100.00", total.getCell(7).getStringCellValue());
-        assertEquals("150.00", total.getCell(20).getStringCellValue());
+        assertEquals("100.00", total.getCell(6).getStringCellValue());
+        assertEquals("150.00", total.getCell(19).getStringCellValue());
+    }
+
+    @Test
+    void dueListPassesOnlyWithDueFilterAndShortensSheetNameCleanly() throws Exception {
+        List<BigDecimal> zero = new ArrayList<>();
+        List<BigDecimal> totals = new ArrayList<>();
+        for (int i = 0; i < 12; i++) {
+            zero.add(BigDecimal.ZERO);
+            totals.add(BigDecimal.ZERO);
+        }
+        DueListStudentRow row = new DueListStudentRow(
+                2L, "2026-00002", "করিম", false, "01711000002", "A", 2, zero,
+                BigDecimal.ZERO, BigDecimal.ZERO);
+        when(documentPrintService.getDueList(1L, 4L, null, "2026", false, null, null))
+                .thenReturn(new DueListResponse(
+                        null, null, "2026", "Play", "সব শাখা", null, null, "2026",
+                        List.of(row), totals, BigDecimal.ZERO));
+
+        Sheet sheet = sheet(service.exportDueList(1L, 4L, null, "2026", false));
+
+        verify(documentPrintService).getDueList(1L, 4L, null, "2026", false, null, null);
+        assertEquals("করিম", sheet.getRow(1).getCell(3).getStringCellValue());
+        assertEquals("সর্বমোট", sheet.getRow(2).getCell(0).getStringCellValue());
+        assertTrue(sheet.getSheetName().length() <= 31);
+        assertEquals("বকেয়া তালিকা — Play সব শাখা", sheet.getSheetName());
     }
 
     @Test
@@ -132,8 +164,9 @@ class ReportExportServiceTest {
         assertEquals("01711000005", guardianSheet.getRow(1).getCell(3).getStringCellValue());
     }
 
-    private void dueListResponse(DueListStudentRow row, List<BigDecimal> monthlyTotals, BigDecimal grandTotal) {
-        when(documentPrintService.getDueList(1L, 4L, null, "2026", true, null, null))
+    private void dueListResponse(boolean onlyWithDue, DueListStudentRow row,
+            List<BigDecimal> monthlyTotals, BigDecimal grandTotal) {
+        when(documentPrintService.getDueList(1L, 4L, null, "2026", onlyWithDue, null, null))
                 .thenReturn(new DueListResponse(
                         null, null, "2026", "Play", "A", null, null, "2026",
                         List.of(row), monthlyTotals, grandTotal));
