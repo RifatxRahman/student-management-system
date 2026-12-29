@@ -18,7 +18,7 @@ import {
   TextField,
 } from '../components/ui.jsx'
 import { useQuery } from '../hooks/useQuery.js'
-import { plain } from '../utils/format.js'
+import { plain, toISODate, todayISO } from '../utils/format.js'
 
 const PAYMENT_METHODS = [
   { value: 'CASH', label: 'নগদ (Cash)' },
@@ -243,8 +243,8 @@ export default function AccountsPage() {
 
   // Date state for Accounts Summary
   const today = new Date()
-  const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().split('T')[0]
-  const todayStr = today.toISOString().split('T')[0]
+  const firstDayOfMonth = toISODate(new Date(today.getFullYear(), today.getMonth(), 1))
+  const todayStr = todayISO()
 
   const [startDate, setStartDate] = useState(firstDayOfMonth)
   const [endDate, setEndDate] = useState(todayStr)
