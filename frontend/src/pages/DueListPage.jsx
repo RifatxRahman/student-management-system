@@ -15,6 +15,20 @@ const MONTHS_BN = ['জানু', 'ফেব্রু', 'মার্চ', 'এ
 const DEFAULT_SMS_MESSAGE =
   'প্রিয় অভিভাবক, {student_name} ({class_name}, রোল {roll_no})-এর মোট বকেয়া ৳{due_amount}। অনুগ্রহ করে দ্রুত পরিশোধ করুন। — {school_name}'
 
+// Accent রঙের ওপর সাদা লেখা AA (4.5:1) না হলে গাঢ় লেখা নিই
+function accentTextColor(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex ?? '').trim())
+  if (!m) return '#071416'
+  const n = parseInt(m[1], 16)
+  const channel = (v) => {
+    const s = v / 255
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+  }
+  const lum = 0.2126 * channel((n >> 16) & 255) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255)
+  const contrastWithWhite = 1.05 / (lum + 0.05)
+  return contrastWithWhite >= 4.5 ? '#FFFFFF' : '#071416'
+}
+
 const DEFAULT_CFG = {
   language: 'BILINGUAL',
   accentColor: '#1F9D55',
@@ -322,8 +336,8 @@ export default function DueListPage() {
                     <p className="text-xs text-gray-600">{isEn && inst.addressEn ? inst.addressEn : inst.address}</p>
                   )}
                   <span
-                    style={{ backgroundColor: accent }}
-                    className="mt-1 inline-block rounded px-5 py-0.5 text-xs font-bold text-white"
+                    style={{ backgroundColor: accent, color: accentTextColor(accent) }}
+                    className="mt-1 inline-block rounded px-5 py-0.5 text-xs font-bold"
                   >
                     {cfg.titleText || 'Due List'}
                   </span>

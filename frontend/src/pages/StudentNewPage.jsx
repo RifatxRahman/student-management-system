@@ -426,7 +426,7 @@ export default function StudentNewPage() {
             <select
               value={activeInst?.id ? String(activeInst.id) : ''}
               onChange={(e) => setSelectedInstId(e.target.value)}
-              className="rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-xs text-primary outline-none"
+              className="rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-xs text-primary outline-none focus-ring"
             >
               {(institutions.data ?? []).map((inst) => (
                 <option key={inst.id} value={String(inst.id)} className="bg-surface text-primary">

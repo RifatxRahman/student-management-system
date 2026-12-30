@@ -296,7 +296,7 @@ function StaffDashboard({ user }) {
             </div>
           </div>
           {user.role === 'ADMIN' && (
-            <Link to="/notices" className="shrink-0 text-[11px] font-semibold text-muted hover:text-primary transition-colors">
+            <Link to="/notices" className="shrink-0 rounded text-[11px] font-semibold text-muted hover:text-primary transition-colors focus-ring">
               পরিচালনা →
             </Link>
           )}
@@ -310,7 +310,7 @@ function StaffDashboard({ user }) {
               <h3 className="text-base font-bold text-primary font-display">আপনার ক্লাস ও বিষয়</h3>
               <p className="text-xs text-muted mt-0.5">Admin আপনার জন্য যে ক্লাস, সেকশন ও বিষয় বরাদ্দ করেছেন</p>
             </div>
-            <Link to="/attendance" className="text-xs font-semibold text-muted hover:text-primary transition-colors">
+            <Link to="/attendance" className="rounded text-xs font-semibold text-muted hover:text-primary transition-colors focus-ring">
               হাজিরা নিন →
             </Link>
           </div>
@@ -419,7 +419,7 @@ function StaffDashboard({ user }) {
                   </div>
                   <Link
                     to="/attendance/report"
-                    className="text-xs font-semibold text-muted hover:text-primary transition-colors"
+                    className="rounded text-xs font-semibold text-muted hover:text-primary transition-colors focus-ring"
                   >
                     মাসিক রিপোর্ট →
                   </Link>
@@ -437,7 +437,7 @@ function StaffDashboard({ user }) {
                   <div className="mt-4 divide-y divide-hairline rounded-xl border border-hairline overflow-hidden">
                     <Link
                       to="/attendance"
-                      className="flex items-center justify-between px-3.5 py-3 text-sm font-medium text-primary hover:bg-subtle transition-colors"
+                      className="flex items-center justify-between px-3.5 py-3 text-sm font-medium text-primary hover:bg-subtle transition-colors focus-ring"
                     >
                       <span className="flex items-center gap-3">
                         <svg className="h-[18px] w-[18px] text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -452,7 +452,7 @@ function StaffDashboard({ user }) {
                       <>
                         <Link
                           to="/students/new"
-                          className="flex items-center justify-between px-3.5 py-3 text-sm font-medium text-primary hover:bg-subtle transition-colors"
+                          className="flex items-center justify-between px-3.5 py-3 text-sm font-medium text-primary hover:bg-subtle transition-colors focus-ring"
                         >
                           <span className="flex items-center gap-3">
                             <svg className="h-[18px] w-[18px] text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -465,7 +465,7 @@ function StaffDashboard({ user }) {
 
                         <Link
                           to="/notifications"
-                          className="flex items-center justify-between px-3.5 py-3 text-sm font-medium text-primary hover:bg-subtle transition-colors"
+                          className="flex items-center justify-between px-3.5 py-3 text-sm font-medium text-primary hover:bg-subtle transition-colors focus-ring"
                         >
                           <span className="flex items-center gap-3">
                             <svg className="h-[18px] w-[18px] text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -480,7 +480,7 @@ function StaffDashboard({ user }) {
                       <>
                         <Link
                           to="/exams/marks"
-                          className="flex items-center justify-between px-3.5 py-3 text-sm font-medium text-primary hover:bg-subtle transition-colors"
+                          className="flex items-center justify-between px-3.5 py-3 text-sm font-medium text-primary hover:bg-subtle transition-colors focus-ring"
                         >
                           <span className="flex items-center gap-3">
                             <svg className="h-[18px] w-[18px] text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -493,7 +493,7 @@ function StaffDashboard({ user }) {
 
                         <Link
                           to="/exams/results"
-                          className="flex items-center justify-between px-3.5 py-3 text-sm font-medium text-primary hover:bg-subtle transition-colors"
+                          className="flex items-center justify-between px-3.5 py-3 text-sm font-medium text-primary hover:bg-subtle transition-colors focus-ring"
                         >
                           <span className="flex items-center gap-3">
                             <svg className="h-[18px] w-[18px] text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -508,7 +508,7 @@ function StaffDashboard({ user }) {
 
                     <Link
                       to="/routine"
-                      className="flex items-center justify-between px-3.5 py-3 text-sm font-medium text-primary hover:bg-subtle transition-colors"
+                      className="flex items-center justify-between px-3.5 py-3 text-sm font-medium text-primary hover:bg-subtle transition-colors focus-ring"
                     >
                       <span className="flex items-center gap-3">
                         <svg className="h-[18px] w-[18px] text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -564,7 +564,7 @@ function StaffDashboard({ user }) {
                   {isAdmin && (
                     <Link
                       to="/audit-logs"
-                      className="text-xs font-semibold text-muted hover:text-primary transition-colors"
+                      className="rounded text-xs font-semibold text-muted hover:text-primary transition-colors focus-ring"
                     >
                       সব অডিট লগ →
                     </Link>
@@ -598,7 +598,7 @@ function StaffDashboard({ user }) {
                   </h3>
                   <Link
                     to={isAdmin ? '/holidays' : '/calendar'}
-                    className="text-xs font-semibold text-muted hover:text-primary transition-colors"
+                    className="rounded text-xs font-semibold text-muted hover:text-primary transition-colors focus-ring"
                   >
                     ছুটির ক্যালেন্ডার →
                   </Link>

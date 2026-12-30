@@ -28,7 +28,7 @@ export default function PrintFrame({
             {backTo && (
               <Link
                 to={backTo}
-                className="rounded-[10px] bg-[var(--surface-subtle)] px-4 py-2 text-sm font-medium text-[var(--ink-primary)] border border-[var(--border-hairline)] hover:bg-[var(--surface-hover)] transition min-h-[40px]"
+                className="rounded-[10px] bg-[var(--surface-subtle)] px-4 py-2 text-sm font-medium text-[var(--ink-primary)] border border-[var(--border-hairline)] hover:bg-[var(--surface-hover)] transition min-h-[40px] focus-ring"
               >
                 ← ফিরে যান
               </Link>

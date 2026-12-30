@@ -545,7 +545,7 @@ export default function Sidebar({ open, onClose, collapsed = false, onToggleColl
         {/* Header with Institutional Teal Emblem & Collapse Toggle */}
         <div className="flex h-14 items-center justify-between gap-2 border-b border-hairline px-3.5 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent text-white">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent text-accent-contrast">
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
                 <path
                   strokeLinecap="round"

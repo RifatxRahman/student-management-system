@@ -124,7 +124,7 @@ function StudentAttendanceTab({ enrollments }) {
           <select
             value={effId}
             onChange={(e) => setEnrollmentId(e.target.value)}
-            className="rounded-lg border border-hairline bg-subtle px-3 py-1.5 text-primary outline-none"
+            className="rounded-lg border border-hairline bg-subtle px-3 py-1.5 text-primary outline-none focus-ring"
           >
             {enrollments.map((e) => (
               <option key={e.id} value={String(e.id)}>

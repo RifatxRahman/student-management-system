@@ -244,7 +244,7 @@ function FeeReminderCard() {
                       onClick={() => toggleDay(day)}
                       className={`h-8 w-8 rounded-lg border text-xs font-semibold tabular-nums transition ${
                         selected
-                          ? 'border-transparent bg-accent text-white'
+                          ? 'border-transparent bg-accent text-accent-contrast'
                           : 'border-hairline bg-surface text-primary hover:bg-subtle'
                       }`}
                     >
