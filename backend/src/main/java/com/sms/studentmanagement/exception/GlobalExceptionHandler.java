@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @Slf4j
 @RestControllerAdvice
@@ -26,6 +27,14 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleNotFound(NotFoundException ex) {
         ErrorResponse body = new ErrorResponse(
                 404, "Not Found", ex.getMessage(), Instant.now(), null);
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
+    }
+
+    // SEC-04/QUA: নেই এমন route বা বন্ধ করা static resource-এ 500 নয়, 404 ফেরত দিই।
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNoResource(NoResourceFoundException ex) {
+        ErrorResponse body = new ErrorResponse(
+                404, "Not Found", "এই ঠিকানা বা তথ্য পাওয়া যায়নি", Instant.now(), null);
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
     }
 

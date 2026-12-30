@@ -47,12 +47,12 @@ export default function VerifyCertificatePage() {
   return (
     <div className="min-h-screen bg-canvas px-4 py-10 text-primary">
       <div className="mx-auto max-w-2xl space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <PageHeader
             title="সার্টিফিকেট ভেরিফিকেশন"
             subtitle="QR কোড বা ভেরিফিকেশন কোড দিয়ে ডকুমেন্টের সত্যতা যাচাই করুন"
           />
-          <Link to="/login" className="text-xs font-medium text-muted hover:text-primary underline">
+          <Link to="/login" className="shrink-0 whitespace-nowrap rounded text-xs font-medium text-muted underline hover:text-primary focus-ring">
             লগইন পাতা
           </Link>
         </div>
