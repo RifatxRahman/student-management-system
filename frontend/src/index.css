@@ -118,7 +118,8 @@
   --accent-hover: #19B2B8;
   --accent-soft: rgba(20, 154, 159, 0.12);
   --accent-solid: #149A9F;
-  --accent-contrast: #FFFFFF;
+  /* গা dark teal-এ সাদা লেখার contrast 3.41 — AA-র জন্য গাঢ় লেখা (≈6.1:1) */
+  --accent-contrast: #071416;
   --margin-line: rgba(20, 154, 159, 0.45);
 
   --status-ok: #6EE7B7;

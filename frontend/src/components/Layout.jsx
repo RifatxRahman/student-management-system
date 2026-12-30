@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/useAuth.js'
 import { useInstitutionName } from '../hooks/useInstitution.js'
@@ -85,9 +85,29 @@ export default function Layout() {
   const [collapsed, setCollapsed] = useState(false)
   const location = useLocation()
   const institutionName = useInstitutionName()
+  const menuButtonRef = useRef(null)
+
+  // মোবাইল মেনু Escape দিয়ে বন্ধ হয়, focus হ্যামবার্গার বোতামে ফেরে
+  useEffect(() => {
+    if (!open) return undefined
+    function onKey(event) {
+      if (event.key === 'Escape') {
+        setOpen(false)
+        menuButtonRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
 
   return (
     <div className="min-h-screen bg-canvas text-primary">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary focus-ring"
+      >
+        মূল কন্টেন্টে যান
+      </a>
       <Sidebar
         open={open}
         onClose={() => setOpen(false)}
@@ -99,8 +119,11 @@ export default function Layout() {
         <header className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-surface border-b border-hairline px-4 py-3 lg:hidden print:hidden">
           <div className="flex items-center gap-3">
             <button
+              ref={menuButtonRef}
               type="button"
               aria-label="মেনু খুলুন"
+              aria-expanded={open}
+              aria-controls="app-sidebar"
               className="rounded-[7px] border border-hairline px-2.5 py-1 text-lg text-primary transition-colors duration-200 hover:bg-subtle focus-ring"
               onClick={() => setOpen(true)}
             >
@@ -112,7 +135,7 @@ export default function Layout() {
           </div>
         </header>
 
-        <main className="mx-auto max-w-6xl px-5 py-7 sm:px-8 lg:px-10">
+        <main id="main-content" tabIndex={-1} className="mx-auto max-w-6xl px-5 py-7 sm:px-8 lg:px-10 outline-none">
           <div key={location.pathname} className="sms-page-enter">
             <PhoneSetupBanner />
             <Outlet />

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Badge, Button, Card, EmptyState, LoadState, PageHeader, Table, Td } from '../components/ui.jsx'
+import { useTabList } from '../hooks/useTabList.js'
 import { useQuery } from '../hooks/useQuery.js'
 import ExamRoutineList from '../components/ExamRoutineList.jsx'
 import RoutineGrid from '../components/RoutineGrid.jsx'
@@ -18,6 +19,14 @@ const INV_STATUS = {
   UNPAID: { label: 'বকেয়া', tone: 'red' },
   CANCELLED: { label: 'বাতিল', tone: 'gray' },
 }
+
+const PORTAL_TABS = [
+  { key: 'attendance', label: 'হাজিরা' },
+  { key: 'results', label: 'ফলাফল' },
+  { key: 'fees', label: 'ফি ও বকেয়া' },
+  { key: 'routine', label: 'ক্লাস রুটিন' },
+  { key: 'exam-routine', label: 'পরীক্ষার রুটিন' },
+]
 
 function currentMonthIso() {
   const now = new Date()
@@ -46,6 +55,7 @@ export default function StudentPortalPage() {
   const me = useQuery('/api/student/me')
   const [tab, setTab] = useState('attendance')
   const [month, setMonth] = useState(currentMonthIso)
+  const portalTabs = useTabList(PORTAL_TABS, tab, setTab, 'শিক্ষার্থী পোর্টালের তথ্য')
 
   const profile = me.data?.profile
   const monthAttendance = me.data?.monthAttendance
@@ -123,27 +133,15 @@ export default function StudentPortalPage() {
               </Card>
             ) : (
               <div className="space-y-4">
-                <div className="flex flex-wrap gap-6 border-b border-hairline" role="tablist">
-                  {[
-                    { key: 'attendance', label: 'হাজিরা' },
-                    { key: 'results', label: 'ফলাফল' },
-                    { key: 'fees', label: 'ফি ও বকেয়া' },
-                    { key: 'routine', label: 'ক্লাস রুটিন' },
-                    { key: 'exam-routine', label: 'পরীক্ষার রুটিন' },
-                  ].map((item) => (
-                    <button
-                      key={item.key}
-                      type="button"
-                      role="tab"
-                      aria-selected={tab === item.key}
-                      onClick={() => setTab(item.key)}
-                      className={`u-tab ${tab === item.key ? 'active' : ''}`}
-                    >
+                <div {...portalTabs.tabListProps} className="flex flex-wrap gap-6 border-b border-hairline">
+                  {PORTAL_TABS.map((item, index) => (
+                    <button key={item.key} {...portalTabs.getTabProps(item, index)}>
                       {item.label}
                     </button>
                   ))}
                 </div>
 
+                <div {...portalTabs.tabPanelProps} className="rounded-lg focus-ring">
                 {tab === 'attendance' && (
                   <Card className="space-y-4 p-5">
                     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -299,6 +297,7 @@ export default function StudentPortalPage() {
                     </LoadState>
                   </div>
                 )}
+                </div>
               </div>
             )}
           </>

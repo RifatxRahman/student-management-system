@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Badge, Card, EmptyState, LoadState, PageHeader, Table, Td } from '../components/ui.jsx'
+import { useTabList } from '../hooks/useTabList.js'
 import ExamRoutineList from '../components/ExamRoutineList.jsx'
 import { useQuery } from '../hooks/useQuery.js'
 import { formatDate, relationLabel } from '../utils/format.js'
@@ -18,6 +19,13 @@ const INV_STATUS = {
   CANCELLED: { label: 'বাতিল', tone: 'gray' },
 }
 
+const PORTAL_TABS = [
+  { key: 'attendance', label: 'হাজিরা (Attendance)' },
+  { key: 'results', label: 'ফলাফল (Results)' },
+  { key: 'fees', label: 'ফি ও বকেয়া (Fees)' },
+  { key: 'exam-routine', label: 'পরীক্ষার রুটিন' },
+]
+
 function currentMonthIso() {
   const now = new Date()
   const y = now.getFullYear()
@@ -30,6 +38,7 @@ export default function ParentPortalPage() {
   const [selectedStudentId, setSelectedStudentId] = useState(null)
   const [tab, setTab] = useState('attendance')
   const [month, setMonth] = useState(currentMonthIso)
+  const portalTabs = useTabList(PORTAL_TABS, tab, setTab, 'সন্তানের তথ্য')
 
   const guardian = data?.guardian
   const children = data?.children ?? []
@@ -87,7 +96,7 @@ export default function ParentPortalPage() {
         ) : (
           <>
             {/* সন্তানের কার্ড / সিলেক্টর */}
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div role="group" aria-label="সন্তান নির্বাচন" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {children.map((ch) => {
                 const isSelected = ch.studentId === activeChild?.studentId
                 const att = ch.monthAttendance
@@ -99,6 +108,7 @@ export default function ParentPortalPage() {
                   <button
                     key={ch.studentId}
                     type="button"
+                    aria-pressed={isSelected}
                     onClick={() => setSelectedStudentId(ch.studentId)}
                     className={`text-left rounded-2xl border p-4 transition-all focus-ring ${
                       isSelected
@@ -136,26 +146,15 @@ export default function ParentPortalPage() {
             {activeChild && (
               <div className="space-y-4">
                 {/* ট্যাব বার (Underline Tabs) */}
-                <div className="flex flex-wrap gap-6 border-b border-hairline" role="tablist">
-                  {[
-                    { key: 'attendance', label: 'হাজিরা (Attendance)' },
-                    { key: 'results', label: 'ফলাফল (Results)' },
-                    { key: 'fees', label: 'ফি ও বকেয়া (Fees)' },
-                    { key: 'exam-routine', label: 'পরীক্ষার রুটিন' },
-                  ].map((item) => (
-                    <button
-                      key={item.key}
-                      type="button"
-                      role="tab"
-                      aria-selected={tab === item.key}
-                      onClick={() => setTab(item.key)}
-                      className={`u-tab ${tab === item.key ? 'active' : ''}`}
-                    >
+                <div {...portalTabs.tabListProps} className="flex flex-wrap gap-6 border-b border-hairline">
+                  {PORTAL_TABS.map((item, index) => (
+                    <button key={item.key} {...portalTabs.getTabProps(item, index)}>
                       {item.label}
                     </button>
                   ))}
                 </div>
 
+                <div {...portalTabs.tabPanelProps} className="space-y-4 rounded-lg focus-ring">
                 {/* ১. হাজিরা ট্যাব */}
                 {tab === 'attendance' && (
                   <Card className="p-5 space-y-4">
@@ -303,6 +302,7 @@ export default function ParentPortalPage() {
                     <ExamRoutineList items={examRoutineQuery.data} />
                   </LoadState>
                 )}
+                </div>
               </div>
             )}
           </>

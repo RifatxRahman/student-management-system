@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink } from 'react-router'
 import { useAuth } from '../auth/useAuth.js'
 import { useInstitutionName } from '../hooks/useInstitution.js'
@@ -457,6 +457,14 @@ export default function Sidebar({ open, onClose, collapsed = false, onToggleColl
   const institutionName = useInstitutionName()
   const { theme, toggleTheme } = useTheme()
   const [quickSearchOpen, setQuickSearchOpen] = useState(false)
+  const asideRef = useRef(null)
+
+  // মোবাইলে সাইডবার খুললে প্রথম লিংকে focus যায়, যাতে keyboard ব্যবহারকারী সরাসরি মেনুতে ঢোকেন
+  useEffect(() => {
+    if (!open) return
+    const first = asideRef.current?.querySelector('nav a, nav button')
+    if (first) first.focus()
+  }, [open])
 
   // সার্বজনীন শর্টকাট: যেকোনো পাতায় Ctrl/Cmd+K চাপলে শিক্ষার্থী খোঁজার বাক্স খোলে
   useEffect(() => {
@@ -527,9 +535,12 @@ export default function Sidebar({ open, onClose, collapsed = false, onToggleColl
       />
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex flex-col bg-sidebar border-r border-hairline text-primary transition-[translate,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform lg:translate-x-0 print:hidden ${
+        ref={asideRef}
+        id="app-sidebar"
+        aria-label="সাইডবার"
+        className={`fixed inset-y-0 left-0 z-40 flex flex-col bg-sidebar border-r border-hairline text-primary transition-[translate,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform lg:translate-x-0 lg:visible print:hidden ${
           collapsed ? 'w-[68px]' : 'w-[256px]'
-        } ${open ? 'translate-x-0' : '-translate-x-full'}`}
+        } ${open ? 'translate-x-0' : '-translate-x-full invisible'}`}
       >
         {/* Header with Institutional Teal Emblem & Collapse Toggle */}
         <div className="flex h-14 items-center justify-between gap-2 border-b border-hairline px-3.5 shrink-0">
@@ -591,7 +602,7 @@ export default function Sidebar({ open, onClose, collapsed = false, onToggleColl
         )}
 
         {/* Categorized Navigation with Curved 1px Tree-Lines */}
-        <nav className="flex-1 space-y-2 overflow-y-auto px-2.5 py-3 sidebar-scroll text-[13.5px]">
+        <nav aria-label="প্রধান নেভিগেশন" className="flex-1 space-y-2 overflow-y-auto px-2.5 py-3 sidebar-scroll text-[13.5px]">
           {visibleGroups.map((group, idx) => (
             <div key={group.title || idx} className={group.title ? 'pt-2' : ''}>
               {group.title && !collapsed && (
@@ -679,7 +690,7 @@ export default function Sidebar({ open, onClose, collapsed = false, onToggleColl
                 <NavLink
                   to="/change-password"
                   onClick={onClose}
-                  className="text-xs text-muted hover:text-primary transition-colors"
+                  className="rounded-[4px] text-xs text-muted hover:text-primary transition-colors focus-ring"
                 >
                   পাসওয়ার্ড বদলান
                 </NavLink>

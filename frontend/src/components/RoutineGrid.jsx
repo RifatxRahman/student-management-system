@@ -16,9 +16,9 @@ export default function RoutineGrid({ entries, slots, mode, canEdit, onCellClick
       <table className="w-full min-w-[640px] border-collapse text-sm">
         <thead>
           <tr className="bg-subtle">
-            <th className="border border-hairline px-3 py-2 text-left font-semibold text-primary">পিরিয়ড</th>
+            <th scope="col" className="border border-hairline px-3 py-2 text-left font-semibold text-primary">পিরিয়ড</th>
             {days.map((day) => (
-              <th key={day} className="border border-hairline px-3 py-2 text-left font-semibold text-primary">
+              <th key={day} scope="col" className="border border-hairline px-3 py-2 text-left font-semibold text-primary">
                 {dayLabel(day)}
               </th>
             ))}
